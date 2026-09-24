@@ -1,1 +1,71 @@
-# MEDCONNECT-X
+# MEDCONNECT X
+
+MEDCONNECT X is a healthcare communication and care-coordination platform for doctors and patients. The initial repository is a modular-monolith scaffold: it establishes ownership boundaries and development guidance without implementing application business logic.
+
+## Technology Stack
+
+- Flutter and Dart for mobile applications
+- Python and FastAPI for the backend modular monolith
+- PostgreSQL through Supabase
+- SQLAlchemy and Pydantic
+- Supabase Auth, Realtime, and Storage
+- Firebase Cloud Messaging for notifications
+- PyTorch, scikit-learn, and Hugging Face Transformers for isolated ML work
+- React or Next.js for the admin dashboard
+- Docker and Git/GitHub
+
+## High-Level Architecture
+
+The repository is one project and one Git repository. The FastAPI backend is organized by responsibility and will remain a modular monolith initially. Flutter code is feature-oriented, while ML experiments and inference remain isolated under `ml/` so the backend can call inference through a deliberate boundary later. Supabase provides hosted PostgreSQL and platform services; no separate microservices are introduced at this stage.
+
+## Folder Structure
+
+```text
+mobile/    Flutter application structure and mobile tests
+backend/   FastAPI modular monolith structure and backend tests
+ml/        Datasets, notebooks, training, inference, and evaluation
+admin/     Admin dashboard structure
+docs/      Architecture, API, database, security, ML, and development notes
+tests/     Cross-module integration and end-to-end test areas
+.github/   GitHub Actions workflow area
+```
+
+## Development Phases
+
+1. Architecture
+2. Database design
+3. Backend foundation
+4. Flutter foundation
+5. Authentication
+6. Doctor/patient profiles
+7. Doctor-patient connections
+8. Chat and realtime communication
+9. Appointments
+10. Medical records
+11. Prescriptions and medications
+12. Notifications
+13. AI/ML features
+14. Admin dashboard
+15. Security and audit logging
+16. Testing
+17. Deployment
+
+## Working as a Two-Developer Team
+
+Both developers work across the whole product rather than permanently dividing into frontend and backend roles. For each phase, agree on the contract first, make small vertical changes, review one another's work, and keep module boundaries explicit. Use feature branches and pull requests in this single repository. Pair on cross-cutting concerns such as authentication, data contracts, security, and integration tests.
+
+## Security Rules
+
+- Never commit passwords, API keys, Supabase service-role keys, Firebase secrets, or real patient data.
+- Keep local secrets in ignored `.env` files; use the checked-in `.env.example` files only for variable names.
+- Use least-privilege credentials and server-side access for protected operations.
+- Treat medical data as sensitive and include auditability in feature design.
+- Do not place production credentials in Docker Compose, documentation, tests, or notebooks.
+
+## Local Setup
+
+Setup commands will be documented as each application foundation is introduced. Start by reviewing the relevant module README, creating local environment files from the examples, and confirming that no secret values are staged.
+
+## Testing
+
+Backend, mobile, ML, integration, and end-to-end test commands will be added with their respective foundations. Cross-module tests belong under `tests/`.

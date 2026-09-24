@@ -1,0 +1,48 @@
+
+# Environment files and local secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Dart and Flutter
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+build/
+
+# JavaScript and admin tooling
+node_modules/
+dist/
+.next/
+.turbo/
+
+# ML and notebook artifacts
+.ipynb_checkpoints/
+ml/artifacts/
+ml/outputs/
+ml/wandb/
+
+# IDE and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Coverage and logs
+.coverage
+htmlcov/
+coverage/
+*.log

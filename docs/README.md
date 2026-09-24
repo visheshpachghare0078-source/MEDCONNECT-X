@@ -1,0 +1,10 @@
+# Documentation
+
+Project documentation is grouped by concern so both developers can find and update the same design decisions while working across the stack.
+
+- `architecture/`: system boundaries and design decisions
+- `api/`: API contracts and endpoint conventions
+- `database/`: schema and data ownership notes
+- `security/`: security, privacy, and audit requirements
+- `ai-ml/`: ML assumptions, datasets, and inference contracts
+- `development/`: local workflows, testing, and contribution practices
