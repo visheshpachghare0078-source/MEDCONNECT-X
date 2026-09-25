@@ -28,6 +28,7 @@ node_modules/
 dist/
 .next/
 .turbo/
+*.tsbuildinfo
 
 # ML and notebook artifacts
 .ipynb_checkpoints/

@@ -64,7 +64,28 @@ Both developers work across the whole product rather than permanently dividing i
 
 ## Local Setup
 
-Setup commands will be documented as each application foundation is introduced. Start by reviewing the relevant module README, creating local environment files from the examples, and confirming that no secret values are staged.
+Copy `.env.example` to `.env` for local values. The current foundation can be
+verified with:
+
+```powershell
+Push-Location backend
+python -m pip install -r requirements.txt
+python -m pytest
+Pop-Location
+
+Push-Location mobile
+flutter pub get
+flutter analyze
+flutter test
+Pop-Location
+```
+
+Use `docker compose up --build` to run the API and local PostgreSQL container.
+The API health check is available at `http://localhost:8000/api/v1/health`.
+
+The first milestone intentionally stops at project foundations and a health
+endpoint. Authentication, roles, profiles, and domain workflows follow in later
+phases.
 
 ## Testing
 

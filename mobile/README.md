@@ -1,6 +1,10 @@
 # Mobile
 
-This directory contains the Flutter and Dart mobile applications for doctors and patients.
+This directory contains the Flutter and Dart mobile application for doctors and patients.
+
+Run the foundation with `flutter pub get` followed by `flutter run`. The generated
+platform folders are intentionally kept in this repository so local development can
+start before feature work begins.
 
 ## Structure
 

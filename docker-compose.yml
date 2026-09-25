@@ -1,11 +1,21 @@
 services:
+  api:
+    build:
+      context: ./backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://medconnect_local:medconnect_local@postgres:5432/medconnect}
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+
   # Optional local PostgreSQL for development. Hosted environments use Supabase.
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-medconnect_local}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in a local .env file}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-medconnect_local}
       POSTGRES_DB: ${POSTGRES_DB:-medconnect}
     ports:
       - "5432:5432"
