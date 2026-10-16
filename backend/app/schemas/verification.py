@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 VerificationStatus = Literal["pending", "approved", "rejected"]
@@ -13,6 +13,14 @@ class VerificationSubmission(BaseModel):
     specialty: str = Field(min_length=1, max_length=255)
     license_number: str = Field(min_length=1, max_length=128)
     issuing_region: str = Field(min_length=1, max_length=128)
+
+    @field_validator("specialty", "license_number", "issuing_region")
+    @classmethod
+    def strip_required_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("This field cannot be blank.")
+        return value
 
 
 class VerificationDecision(BaseModel):

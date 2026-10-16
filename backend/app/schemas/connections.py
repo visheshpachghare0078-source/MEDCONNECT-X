@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 ConnectionStatus = Literal["pending", "accepted", "rejected", "revoked"]
@@ -11,6 +11,11 @@ ConnectionStatus = Literal["pending", "accepted", "rejected", "revoked"]
 
 class ConnectionRequestCreate(BaseModel):
     doctor_id: str = Field(min_length=1, max_length=64)
+
+    @field_validator("doctor_id")
+    @classmethod
+    def strip_doctor_id(cls, value: str) -> str:
+        return value.strip()
 
 
 class ConnectionDecision(BaseModel):
