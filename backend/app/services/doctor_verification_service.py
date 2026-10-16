@@ -5,9 +5,9 @@ from __future__ import annotations
 from uuid import uuid4
 
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal, init_db
+from app.models.doctor_verification import DoctorVerification
 from app.models.user import User
 from app.repositories.doctor_verification_repository import DoctorVerificationRepository
 from app.repositories.user_repository import UserRepository
@@ -114,21 +114,21 @@ class DoctorVerificationService:
         cls.initialize()
         with SessionLocal() as session:
             statement = (
-                session.query(User, DoctorVerificationRepositoryModel)
+                session.query(User, DoctorVerification)
                 .join(
-                    DoctorVerificationRepositoryModel,
-                    DoctorVerificationRepositoryModel.doctor_id == User.id,
+                    DoctorVerification,
+                    DoctorVerification.doctor_id == User.id,
                 )
                 .filter(
                     User.role == "doctor",
-                    DoctorVerificationRepositoryModel.status == "approved",
+                    DoctorVerification.status == "approved",
                 )
             )
             if query:
                 statement = statement.filter(User.full_name.ilike(f"%{query.strip()}%"))
             if specialty:
                 statement = statement.filter(
-                    DoctorVerificationRepositoryModel.specialty.ilike(f"%{specialty.strip()}%")
+                    DoctorVerification.specialty.ilike(f"%{specialty.strip()}%")
                 )
             rows = statement.order_by(User.full_name.asc()).limit(limit).all()
             return [
@@ -153,6 +153,3 @@ class DoctorVerificationService:
             reviewed_at=request.reviewed_at,
             reviewer_note=request.reviewer_note,
         )
-
-
-from app.models.doctor_verification import DoctorVerification as DoctorVerificationRepositoryModel

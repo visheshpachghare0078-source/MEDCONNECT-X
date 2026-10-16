@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from sqlalchemy.orm import Session
 
 from app.models.doctor_verification import DoctorVerification
@@ -78,8 +80,6 @@ class DoctorVerificationRepository:
         reviewer_id: str,
         note: str | None,
     ) -> DoctorVerification:
-        from datetime import datetime, timezone
-
         request.status = decision
         request.reviewed_at = datetime.now(timezone.utc)
         request.reviewed_by_user_id = reviewer_id

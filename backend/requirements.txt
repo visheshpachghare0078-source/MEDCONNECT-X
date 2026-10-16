@@ -4,6 +4,7 @@ sqlalchemy
 psycopg[binary]
 pydantic
 pydantic-settings
+PyJWT
 supabase
 python-dotenv
 pytest

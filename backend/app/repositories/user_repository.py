@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
+from app.models.care_connection import CareConnection
+from app.models.doctor_verification import DoctorVerification
+from app.models.profile import Profile
 from app.models.user import User
 
 
@@ -44,5 +47,8 @@ class UserRepository:
 
     def delete_all(self) -> None:
         """Delete all users. Primarily useful for test isolation."""
+        self.session.query(CareConnection).delete()
+        self.session.query(DoctorVerification).delete()
+        self.session.query(Profile).delete()
         self.session.query(User).delete()
         self.session.commit()
