@@ -16,3 +16,11 @@ This directory contains the FastAPI modular monolith. It is one deployable backe
 - `tests/`: backend-focused tests
 
 Business logic will be introduced phase by phase. Keep secrets in a local `.env` file based on `.env.example`; never commit real credentials.
+
+## Current foundation
+
+The backend now includes a minimal authentication foundation:
+
+- `POST /api/v1/register` creates a user and returns a JWT access token.
+- `POST /api/v1/login` validates credentials and returns the same token shape.
+- The in-memory user store is intentionally simple for the current milestone and will be replaced with database-backed persistence in the next phase.

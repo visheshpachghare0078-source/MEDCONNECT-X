@@ -1,0 +1,31 @@
+"""Patient and doctor connection request contracts."""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+ConnectionStatus = Literal["pending", "accepted", "rejected", "revoked"]
+
+
+class ConnectionRequestCreate(BaseModel):
+    doctor_id: str = Field(min_length=1, max_length=64)
+
+
+class ConnectionDecision(BaseModel):
+    decision: Literal["accepted", "rejected"]
+
+
+class ConnectionResponse(BaseModel):
+    id: str
+    patient_id: str
+    patient_name: str
+    doctor_id: str
+    doctor_name: str
+    specialty: str
+    status: ConnectionStatus
+    requested_at: datetime
+    responded_at: datetime | None = None
+    revoked_at: datetime | None = None
+    closed_by_user_id: str | None = None

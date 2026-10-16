@@ -1,0 +1,158 @@
+"""Doctor verification and verified-directory use cases."""
+
+from __future__ import annotations
+
+from uuid import uuid4
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.db.session import SessionLocal, init_db
+from app.models.user import User
+from app.repositories.doctor_verification_repository import DoctorVerificationRepository
+from app.repositories.user_repository import UserRepository
+from app.schemas.verification import (
+    DoctorDirectoryItem,
+    DoctorVerificationQueueItem,
+    DoctorVerificationResponse,
+    VerificationSubmission,
+)
+from app.services.errors import ConflictError, ResourceNotFoundError
+
+
+class DoctorVerificationService:
+    @classmethod
+    def initialize(cls) -> None:
+        init_db()
+
+    @classmethod
+    def submit(
+        cls,
+        doctor: User,
+        payload: VerificationSubmission,
+    ) -> DoctorVerificationResponse:
+        cls.initialize()
+        with SessionLocal() as session:
+            repository = DoctorVerificationRepository(session)
+            if repository.get_active_for_doctor(doctor.id):
+                raise ConflictError("A pending or approved verification already exists.")
+            try:
+                request = repository.create(
+                    request_id=str(uuid4()),
+                    doctor_id=doctor.id,
+                    specialty=payload.specialty,
+                    license_number=payload.license_number,
+                    issuing_region=payload.issuing_region,
+                )
+            except IntegrityError as exc:
+                session.rollback()
+                raise ConflictError("A pending or approved verification already exists.") from exc
+            return cls._response(request)
+
+    @classmethod
+    def get_mine(cls, doctor_id: str) -> DoctorVerificationResponse:
+        cls.initialize()
+        with SessionLocal() as session:
+            request = DoctorVerificationRepository(session).get_latest_for_doctor(doctor_id)
+            if request is None:
+                raise ResourceNotFoundError("No doctor verification request was found.")
+            return cls._response(request)
+
+    @classmethod
+    def list_queue(cls, status_filter: str | None) -> list[DoctorVerificationQueueItem]:
+        cls.initialize()
+        with SessionLocal() as session:
+            verification_repository = DoctorVerificationRepository(session)
+            user_repository = UserRepository(session)
+            items: list[DoctorVerificationQueueItem] = []
+            for request in verification_repository.list_requests(status_filter):
+                doctor = user_repository.get_by_id(request.doctor_id)
+                if doctor is None:
+                    continue
+                items.append(
+                    DoctorVerificationQueueItem(
+                        **cls._response(request).model_dump(),
+                        doctor_name=doctor.full_name or "Doctor",
+                        doctor_email=doctor.email,
+                    )
+                )
+            return items
+
+    @classmethod
+    def review(
+        cls,
+        request_id: str,
+        *,
+        reviewer_id: str,
+        decision: str,
+        note: str | None,
+    ) -> DoctorVerificationResponse:
+        cls.initialize()
+        with SessionLocal() as session:
+            repository = DoctorVerificationRepository(session)
+            request = repository.get_by_id(request_id)
+            if request is None:
+                raise ResourceNotFoundError("Doctor verification request not found.")
+            if request.status != "pending":
+                raise ConflictError("Only pending verification requests can be reviewed.")
+            request = repository.review(
+                request,
+                decision=decision,
+                reviewer_id=reviewer_id,
+                note=note,
+            )
+            return cls._response(request)
+
+    @classmethod
+    def list_verified_doctors(
+        cls,
+        *,
+        query: str | None,
+        specialty: str | None,
+        limit: int,
+    ) -> list[DoctorDirectoryItem]:
+        cls.initialize()
+        with SessionLocal() as session:
+            statement = (
+                session.query(User, DoctorVerificationRepositoryModel)
+                .join(
+                    DoctorVerificationRepositoryModel,
+                    DoctorVerificationRepositoryModel.doctor_id == User.id,
+                )
+                .filter(
+                    User.role == "doctor",
+                    DoctorVerificationRepositoryModel.status == "approved",
+                )
+            )
+            if query:
+                statement = statement.filter(User.full_name.ilike(f"%{query.strip()}%"))
+            if specialty:
+                statement = statement.filter(
+                    DoctorVerificationRepositoryModel.specialty.ilike(f"%{specialty.strip()}%")
+                )
+            rows = statement.order_by(User.full_name.asc()).limit(limit).all()
+            return [
+                DoctorDirectoryItem(
+                    doctor_id=doctor.id,
+                    name=doctor.full_name or "Doctor",
+                    specialty=verification.specialty,
+                )
+                for doctor, verification in rows
+            ]
+
+    @staticmethod
+    def _response(request) -> DoctorVerificationResponse:
+        return DoctorVerificationResponse(
+            id=request.id,
+            doctor_id=request.doctor_id,
+            specialty=request.specialty,
+            license_number=request.license_number,
+            issuing_region=request.issuing_region,
+            status=request.status,
+            submitted_at=request.submitted_at,
+            reviewed_at=request.reviewed_at,
+            reviewer_note=request.reviewer_note,
+        )
+
+
+from app.models.doctor_verification import DoctorVerification as DoctorVerificationRepositoryModel

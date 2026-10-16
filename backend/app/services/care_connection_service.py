@@ -1,0 +1,131 @@
+"""Consent-based patient and doctor connection workflows."""
+
+from __future__ import annotations
+
+from uuid import uuid4
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.db.session import SessionLocal, init_db
+from app.models.care_connection import CareConnection
+from app.models.user import User
+from app.repositories.care_connection_repository import CareConnectionRepository
+from app.repositories.doctor_verification_repository import DoctorVerificationRepository
+from app.repositories.user_repository import UserRepository
+from app.schemas.connections import ConnectionResponse
+from app.services.errors import ConflictError, ResourceNotFoundError
+
+
+class CareConnectionService:
+    @classmethod
+    def initialize(cls) -> None:
+        init_db()
+
+    @classmethod
+    def create_request(cls, patient: User, doctor_id: str) -> ConnectionResponse:
+        cls.initialize()
+        with SessionLocal() as session:
+            users = UserRepository(session)
+            doctor = users.get_by_id(doctor_id)
+            if doctor is None or doctor.role != "doctor":
+                raise ResourceNotFoundError("Verified doctor not found.")
+
+            verifications = DoctorVerificationRepository(session)
+            if not verifications.is_verified(doctor.id):
+                raise ConflictError("Only verified doctors can receive connection requests.")
+
+            connections = CareConnectionRepository(session)
+            if connections.get_active_pair(patient.id, doctor.id):
+                raise ConflictError("A pending or accepted connection already exists.")
+
+            try:
+                connection = connections.create(
+                    connection_id=str(uuid4()),
+                    patient_id=patient.id,
+                    doctor_id=doctor.id,
+                )
+            except IntegrityError as exc:
+                session.rollback()
+                raise ConflictError("A pending or accepted connection already exists.") from exc
+            return cls._response(session, connection)
+
+    @classmethod
+    def list_incoming(cls, doctor: User) -> list[ConnectionResponse]:
+        cls.initialize()
+        with SessionLocal() as session:
+            if not DoctorVerificationRepository(session).is_verified(doctor.id):
+                raise ConflictError("Doctor verification is required to review connection requests.")
+            connections = CareConnectionRepository(session).list_incoming(doctor.id)
+            return [cls._response(session, connection) for connection in connections]
+
+    @classmethod
+    def respond(
+        cls,
+        doctor: User,
+        request_id: str,
+        decision: str,
+    ) -> ConnectionResponse:
+        cls.initialize()
+        with SessionLocal() as session:
+            repository = CareConnectionRepository(session)
+            connection = repository.get_by_id(request_id)
+            if connection is None or connection.doctor_id != doctor.id:
+                raise ResourceNotFoundError("Connection request not found.")
+            if connection.status != "pending":
+                raise ConflictError("Only pending connection requests can be answered.")
+            if decision == "accepted" and not DoctorVerificationRepository(session).is_verified(doctor.id):
+                raise ConflictError("Doctor verification is required to accept connection requests.")
+            connection = repository.update_status(
+                connection,
+                status=decision,
+                actor_id=doctor.id,
+            )
+            return cls._response(session, connection)
+
+    @classmethod
+    def list_for_user(cls, user: User) -> list[ConnectionResponse]:
+        cls.initialize()
+        with SessionLocal() as session:
+            connections = CareConnectionRepository(session).list_for_user(user.id)
+            return [cls._response(session, connection) for connection in connections]
+
+    @classmethod
+    def revoke(cls, user: User, connection_id: str) -> ConnectionResponse:
+        cls.initialize()
+        with SessionLocal() as session:
+            repository = CareConnectionRepository(session)
+            connection = repository.get_by_id(connection_id)
+            if connection is None or user.id not in {connection.patient_id, connection.doctor_id}:
+                raise ResourceNotFoundError("Connection not found.")
+            if connection.status not in {"pending", "accepted"}:
+                raise ConflictError("Only pending or accepted connections can be revoked.")
+            connection = repository.update_status(
+                connection,
+                status="revoked",
+                actor_id=user.id,
+            )
+            return cls._response(session, connection)
+
+    @staticmethod
+    def _response(session: Session, connection: CareConnection) -> ConnectionResponse:
+        users = UserRepository(session)
+        patient = users.get_by_id(connection.patient_id)
+        doctor = users.get_by_id(connection.doctor_id)
+        if patient is None or doctor is None:
+            raise ResourceNotFoundError("Connection participant not found.")
+        verification = DoctorVerificationRepository(session).get_active_for_doctor(doctor.id)
+        specialty = verification.specialty if verification else ""
+        return ConnectionResponse(
+            id=connection.id,
+            patient_id=patient.id,
+            patient_name=patient.full_name or "Patient",
+            doctor_id=doctor.id,
+            doctor_name=doctor.full_name or "Doctor",
+            specialty=specialty,
+            status=connection.status,
+            requested_at=connection.requested_at,
+            responded_at=connection.responded_at,
+            revoked_at=connection.revoked_at,
+            closed_by_user_id=connection.closed_by_user_id,
+        )
