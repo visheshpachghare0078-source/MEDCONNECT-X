@@ -27,10 +27,21 @@ The backend currently includes these API workflows:
 - `POST /api/v1/doctor-verifications` lets a doctor submit their specialty and license details for review. `GET /api/v1/doctor-verifications/me` shows their latest request.
 - `GET /api/v1/admin/doctor-verifications` lists requests for review; `PATCH /api/v1/admin/doctor-verifications/{request_id}` approves or rejects one.
 - `GET /api/v1/doctors` lists verified doctors, with optional `query`, `specialty`, and `limit` filters.
-- `POST /api/v1/connections/requests` lets a patient request a connection with a verified doctor. Doctors can list requests with `GET /api/v1/connections/requests/incoming` and accept or reject them with `PATCH /api/v1/connections/requests/{request_id}`.
+- `POST /api/v1/connections/requests` lets a patient request a connection with a verified doctor. Patients can check request status with `GET /api/v1/connections/requests/outgoing`; doctors can list pending requests with `GET /api/v1/connections/requests/incoming` and accept or reject them with `PATCH /api/v1/connections/requests/{request_id}`.
 - `GET /api/v1/connections` lists accepted connections for the signed-in patient or doctor. Either participant can revoke a pending or accepted connection with `DELETE /api/v1/connections/{connection_id}`.
 
 The API uses the configured `DATABASE_URL`; without one, it uses an in-memory SQLite database for local development. Docker Compose configures local PostgreSQL. Tables are currently created from SQLAlchemy metadata, so production database migrations still need to be added.
+
+The React admin app can call the API from the local Vite origins listed in `CORS_ORIGINS`. Set that comma-separated setting to the deployed admin origins when hosting the dashboard elsewhere.
+
+### Verification and connection flow
+
+1. A doctor registers with `{"role":"doctor"}` and submits `specialty`, `license_number`, and `issuing_region` to `/api/v1/doctor-verifications`.
+2. An administrator reviews pending items from `/api/v1/admin/doctor-verifications` and sends `{"decision":"approved"}` or `{"decision":"rejected","note":"..."}` to the review endpoint.
+3. A patient finds an approved doctor in `/api/v1/doctors` and sends that doctor's `doctor_id` to `/api/v1/connections/requests`.
+4. The doctor accepts or rejects the request. Patients can check sent-request status, and either participant can revoke an active connection.
+
+All of these endpoints use the access token returned by register or login in the `Authorization: Bearer <token>` header. Admin review requires a separately provisioned admin account.
 
 Doctor verification routes expose license details only to the submitting doctor and users with the `admin` role. Public registration accepts only `patient` or `doctor`; provision administrator accounts through a trusted operator-controlled process before enabling verification review.
 

@@ -2,9 +2,19 @@
 
 This directory contains the Flutter and Dart mobile application for doctors and patients.
 
-Run the foundation with `flutter pub get` followed by `flutter run`. The generated
-platform folders are intentionally kept in this repository so local development can
-start before feature work begins.
+The current app includes account registration/sign-in, doctor credential submission,
+patient doctor discovery, and patient-doctor connection requests and decisions. Access
+tokens are kept in memory for the current session; sign in again after closing the app.
+
+Run the API first, then start the Android emulator app with:
+
+```sh
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+```
+
+For the iOS simulator use `http://127.0.0.1:8000/api/v1`. For a physical device, use
+the development computer's LAN address. Use HTTPS for deployed environments.
 
 ## Structure
 
@@ -17,4 +27,6 @@ start before feature work begins.
 - `lib/widgets/`: reusable presentation components
 - `test/`: mobile unit, widget, and integration tests
 
-Keep feature code cohesive and use the shared layers only for genuinely reusable concerns. This scaffold intentionally contains no application behavior yet.
+The current app entry point hosts the authentication, patient, and doctor workflows.
+The API client lives in `lib/services/medconnect_api.dart`; as the app grows, the
+screens can be split into the feature and shared layers above.

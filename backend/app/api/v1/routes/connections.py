@@ -49,6 +49,18 @@ def list_incoming_connection_requests(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
+@router.get(
+    "/connections/requests/outgoing",
+    response_model=list[ConnectionResponse],
+    tags=["connections"],
+)
+def list_outgoing_connection_requests(
+    patient: User = Depends(require_roles("patient")),
+) -> list[ConnectionResponse]:
+    """List the signed-in patient's connection request history and status."""
+    return CareConnectionService.list_outgoing(patient)
+
+
 @router.patch(
     "/connections/requests/{request_id}",
     response_model=ConnectionResponse,

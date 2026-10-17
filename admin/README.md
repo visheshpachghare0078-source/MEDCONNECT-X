@@ -1,6 +1,7 @@
 # Admin Dashboard
 
-This directory will contain the React or Next.js dashboard for administrative workflows, operational visibility, and security review. It is kept as a separate application within the same repository and will use backend contracts rather than direct database access.
+This directory contains the React dashboard for administrative workflows. It uses the
+backend API and does not connect directly to the database.
 
 ## Structure
 
@@ -11,4 +12,8 @@ This directory will contain the React or Next.js dashboard for administrative wo
 - `src/utils/`: small shared utilities
 - `public/`: static assets
 
-The dashboard scaffold intentionally contains no feature implementation yet.
+The current dashboard supports administrator sign-in and doctor verification review.
+Provision an administrator with the backend CLI before signing in. Start the backend,
+then run `npm install` and `npm run dev`. The default API address is
+`http://localhost:8000/api/v1`; set `VITE_API_BASE_URL` to change it. The admin token is
+kept in memory and cleared when you sign out or close the page.

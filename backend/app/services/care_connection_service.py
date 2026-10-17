@@ -60,6 +60,13 @@ class CareConnectionService:
             return [cls._response(session, connection) for connection in connections]
 
     @classmethod
+    def list_outgoing(cls, patient: User) -> list[ConnectionResponse]:
+        cls.initialize()
+        with SessionLocal() as session:
+            connections = CareConnectionRepository(session).list_outgoing(patient.id)
+            return [cls._response(session, connection) for connection in connections]
+
+    @classmethod
     def respond(
         cls,
         doctor: User,
@@ -114,7 +121,7 @@ class CareConnectionService:
         doctor = users.get_by_id(connection.doctor_id)
         if patient is None or doctor is None:
             raise ResourceNotFoundError("Connection participant not found.")
-        verification = DoctorVerificationRepository(session).get_active_for_doctor(doctor.id)
+        verification = DoctorVerificationRepository(session).get_latest_for_doctor(doctor.id)
         specialty = verification.specialty if verification else ""
         return ConnectionResponse(
             id=connection.id,

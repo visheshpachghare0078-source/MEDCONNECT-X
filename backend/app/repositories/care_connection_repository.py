@@ -47,6 +47,14 @@ class CareConnectionRepository:
             .all()
         )
 
+    def list_outgoing(self, patient_id: str) -> list[CareConnection]:
+        return (
+            self.session.query(CareConnection)
+            .filter(CareConnection.patient_id == patient_id)
+            .order_by(CareConnection.requested_at.desc())
+            .all()
+        )
+
     def list_for_user(self, user_id: str) -> list[CareConnection]:
         return (
             self.session.query(CareConnection)

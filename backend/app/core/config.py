@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     environment: str = "development"
     api_version: str = "v1"
     database_url: str | None = None
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     supabase_url: str | None = None
     supabase_anon_key: str | None = None
     supabase_service_role_key: str | None = None

@@ -15,7 +15,10 @@ class ConnectionRequestCreate(BaseModel):
     @field_validator("doctor_id")
     @classmethod
     def strip_doctor_id(cls, value: str) -> str:
-        return value.strip()
+        value = value.strip()
+        if not value:
+            raise ValueError("Doctor ID cannot be blank.")
+        return value
 
 
 class ConnectionDecision(BaseModel):
