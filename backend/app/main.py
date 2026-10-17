@@ -12,11 +12,13 @@ from app.api.v1.routes import (
 )
 from app.core.config import settings
 from app.db.session import init_db
+from app.services.firebase_service import initialize_firebase_admin
 
 
 def create_app() -> FastAPI:
     """Build the FastAPI application with modular routers."""
     init_db()
+    initialize_firebase_admin()
     application = FastAPI(
         title=settings.app_name,
         version="0.1.0",

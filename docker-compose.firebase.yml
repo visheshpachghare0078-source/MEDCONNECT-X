@@ -1,0 +1,6 @@
+services:
+  api:
+    environment:
+      FIREBASE_CREDENTIALS_PATH: /run/secrets/firebase-service-account.json
+    volumes:
+      - ./backend/secrets/firebase-service-account.json:/run/secrets/firebase-service-account.json:ro
