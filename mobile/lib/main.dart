@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 
 import 'firebase_options.dart';
+import 'services/firebase_messaging_service.dart';
 import 'services/medconnect_api.dart';
 
 Future<void> main() async {
@@ -21,17 +25,43 @@ class MedConnectApp extends StatefulWidget {
 
 class _MedConnectAppState extends State<MedConnectApp> {
   final _api = MedConnectApi();
+  final _notifications = FirebaseMessagingService();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  StreamSubscription<RemoteMessage>? _foregroundMessages;
   String? _token;
   Map<String, dynamic>? _user;
+
+  @override
+  void initState() {
+    super.initState();
+    _foregroundMessages = FirebaseMessaging.onMessage.listen((message) {
+      final notification = message.notification;
+      final text = notification?.body ?? notification?.title;
+      if (text != null) {
+        _messengerKey.currentState?.showSnackBar(SnackBar(content: Text(text)));
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_foregroundMessages?.cancel());
+    super.dispose();
+  }
 
   void _signIn(String token, Map<String, dynamic> user) {
     setState(() {
       _token = token;
       _user = user;
     });
+    unawaited(_notifications.registerDevice(api: _api, accessToken: token));
   }
 
   void _signOut() {
+    final token = _token;
+    if (token != null) {
+      unawaited(_notifications.unregisterDevice(api: _api, accessToken: token));
+    }
     setState(() {
       _token = null;
       _user = null;
@@ -41,6 +71,7 @@ class _MedConnectAppState extends State<MedConnectApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      scaffoldMessengerKey: _messengerKey,
       title: 'MEDCONNECT X',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff087e78)),

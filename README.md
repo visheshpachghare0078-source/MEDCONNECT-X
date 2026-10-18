@@ -1,6 +1,6 @@
 # MEDCONNECT X
 
-MEDCONNECT X is a healthcare communication and care-coordination platform for doctors and patients. The initial repository is a modular-monolith scaffold: it establishes ownership boundaries and development guidance without implementing application business logic.
+MEDCONNECT X is a healthcare communication and care-coordination platform for doctors and patients. The repository contains a modular-monolith FastAPI backend and Flutter app, including JWT-based account access, profiles, doctor verification, and patient-doctor connection workflows.
 
 ## Technology Stack
 
@@ -8,8 +8,8 @@ MEDCONNECT X is a healthcare communication and care-coordination platform for do
 - Python and FastAPI for the backend modular monolith
 - PostgreSQL through Supabase
 - SQLAlchemy and Pydantic
-- Supabase Auth, Realtime, and Storage
-- Firebase Cloud Messaging for notifications
+- FastAPI-managed JWT authentication
+- Firebase Core and Firebase Admin configured; Firebase Messaging flows are not yet implemented
 - PyTorch, scikit-learn, and Hugging Face Transformers for isolated ML work
 - React or Next.js for the admin dashboard
 - Docker and Git/GitHub
@@ -64,28 +64,15 @@ Both developers work across the whole product rather than permanently dividing i
 
 ## Local Setup
 
-Copy `.env.example` to `.env` for local values. The current foundation can be
-verified with:
+See [docs/development/local-setup.md](docs/development/local-setup.md) for the
+current backend, Supabase, Firebase, and Android emulator setup instructions.
+Keep local credentials in ignored `.env` files and keep the Firebase Admin
+service-account file under the ignored `backend/secrets/` directory.
 
-```powershell
-Push-Location backend
-python -m pip install -r requirements.txt
-python -m pytest
-Pop-Location
-
-Push-Location mobile
-flutter pub get
-flutter analyze
-flutter test
-Pop-Location
-```
-
-Use `docker compose up --build` to run the API and local PostgreSQL container.
-The API health check is available at `http://localhost:8000/api/v1/health`.
-
-The first milestone intentionally stops at project foundations and a health
-endpoint. Authentication, roles, profiles, and domain workflows follow in later
-phases.
+The API liveness check is available at
+`http://localhost:8000/api/v1/health`. The mobile app uses the backend's
+registration/login JWT flow; Firebase Authentication and Supabase Auth are not
+used for app sign-in.
 
 ## Testing
 

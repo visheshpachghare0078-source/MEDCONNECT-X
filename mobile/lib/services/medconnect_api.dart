@@ -49,8 +49,15 @@ class MedConnectApi {
   }) =>
       _send('PATCH', path, token: token, body: body);
 
-  Future<dynamic> delete(String path, {String? token}) =>
-      _send('DELETE', path, token: token);
+  Future<dynamic> put(
+    String path, {
+    String? token,
+    Object? body,
+  }) =>
+      _send('PUT', path, token: token, body: body);
+
+  Future<dynamic> delete(String path, {String? token, Object? body}) =>
+      _send('DELETE', path, token: token, body: body);
 
   Future<dynamic> _send(
     String method,

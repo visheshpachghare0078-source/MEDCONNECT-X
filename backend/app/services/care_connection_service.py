@@ -15,6 +15,7 @@ from app.repositories.doctor_verification_repository import DoctorVerificationRe
 from app.repositories.user_repository import UserRepository
 from app.schemas.connections import ConnectionResponse
 from app.services.errors import ConflictError, ResourceNotFoundError
+from app.services.notification_service import NotificationService
 
 
 class CareConnectionService:
@@ -48,7 +49,14 @@ class CareConnectionService:
             except IntegrityError as exc:
                 session.rollback()
                 raise ConflictError("A pending or accepted connection already exists.") from exc
-            return cls._response(session, connection)
+            response = cls._response(session, connection)
+
+        NotificationService.send_to_user(
+            doctor_id,
+            title="New connection request",
+            body="A patient has requested to connect with you.",
+        )
+        return response
 
     @classmethod
     def list_incoming(cls, doctor: User) -> list[ConnectionResponse]:
@@ -74,6 +82,7 @@ class CareConnectionService:
         decision: str,
     ) -> ConnectionResponse:
         cls.initialize()
+        patient_id: str | None = None
         with SessionLocal() as session:
             repository = CareConnectionRepository(session)
             connection = repository.get_by_id(request_id)
@@ -88,7 +97,16 @@ class CareConnectionService:
                 status=decision,
                 actor_id=doctor.id,
             )
-            return cls._response(session, connection)
+            response = cls._response(session, connection)
+            patient_id = connection.patient_id
+
+        if decision == "accepted" and patient_id is not None:
+            NotificationService.send_to_user(
+                patient_id,
+                title="Connection request accepted",
+                body="Your doctor accepted your connection request.",
+            )
+        return response
 
     @classmethod
     def list_for_user(cls, user: User) -> list[ConnectionResponse]:

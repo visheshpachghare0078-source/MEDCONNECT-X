@@ -7,6 +7,7 @@ from app.api.v1.routes import (
     auth_router,
     connections_router,
     doctors_router,
+    notifications_router,
     profile_router,
     system_router,
 )
@@ -40,6 +41,7 @@ def create_app() -> FastAPI:
     application.include_router(auth_router, prefix="/api/v1")
     application.include_router(profile_router, prefix="/api/v1")
     application.include_router(doctors_router, prefix="/api/v1")
+    application.include_router(notifications_router, prefix="/api/v1")
     application.include_router(connections_router, prefix="/api/v1")
     return application
 
