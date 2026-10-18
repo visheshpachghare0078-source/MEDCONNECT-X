@@ -10,9 +10,7 @@ import 'services/medconnect_api.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const MedConnectApp());
 }
 
@@ -70,34 +68,109 @@ class _MedConnectAppState extends State<MedConnectApp> {
 
   @override
   Widget build(BuildContext context) {
+    const brand = Color(0xff087e78);
     return MaterialApp(
       scaffoldMessengerKey: _messengerKey,
       title: 'MEDCONNECT X',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff087e78)),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: brand,
+          surface: const Color(0xfff7faf9),
+        ),
         useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xfff5f8f7),
+        scaffoldBackgroundColor: const Color(0xfff3f7f6),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xfff3f7f6),
+          foregroundColor: Color(0xff173b3a),
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          centerTitle: false,
+          toolbarHeight: 72,
+        ),
+        cardTheme: CardThemeData(
+          color: Colors.white,
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: Color(0xffe4ece9)),
+          ),
+        ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: Colors.white,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 16,
+          ),
+          labelStyle: const TextStyle(color: Color(0xff607674)),
+          hintStyle: const TextStyle(color: Color(0xff8a9a98)),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Color(0xffdce7e4)),
+          ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xffdce6e3)),
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Color(0xffdce7e4)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: brand, width: 1.6),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(48, 50),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(15),
+            ),
+            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            foregroundColor: brand,
+            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        tabBarTheme: const TabBarThemeData(
+          labelColor: brand,
+          unselectedLabelColor: Color(0xff718381),
+          indicatorColor: brand,
+          dividerColor: Colors.transparent,
+          labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+          unselectedLabelStyle: TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 12,
           ),
         ),
       ),
       home: _token == null || _user == null
           ? AuthScreen(api: _api, onAuthenticated: _signIn)
           : _user!['role'] == 'doctor'
-              ? DoctorDashboard(api: _api, token: _token!, user: _user!, onSignOut: _signOut)
-              : PatientDashboard(api: _api, token: _token!, user: _user!, onSignOut: _signOut),
+          ? DoctorDashboard(
+              api: _api,
+              token: _token!,
+              user: _user!,
+              onSignOut: _signOut,
+            )
+          : PatientDashboard(
+              api: _api,
+              token: _token!,
+              user: _user!,
+              onSignOut: _signOut,
+            ),
     );
   }
 }
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({required this.api, required this.onAuthenticated, super.key});
+  const AuthScreen({
+    required this.api,
+    required this.onAuthenticated,
+    super.key,
+  });
 
   final MedConnectApi api;
   final void Function(String token, Map<String, dynamic> user) onAuthenticated;
@@ -113,6 +186,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _name = TextEditingController();
   bool _register = false;
   bool _busy = false;
+  bool _obscurePassword = true;
   String _role = 'patient';
   String? _error;
 
@@ -132,26 +206,33 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     try {
       final result = _register
-          ? await widget.api.post('register', body: {
-              'email': _email.text.trim(),
-              'password': _password.text,
-              'full_name': _name.text.trim(),
-              'role': _role,
-            })
-          : await widget.api.post('login', body: {
-              'email': _email.text.trim(),
-              'password': _password.text,
-            });
+          ? await widget.api.post(
+              'register',
+              body: {
+                'email': _email.text.trim(),
+                'password': _password.text,
+                'full_name': _name.text.trim(),
+                'role': _role,
+              },
+            )
+          : await widget.api.post(
+              'login',
+              body: {'email': _email.text.trim(), 'password': _password.text},
+            );
       final response = Map<String, dynamic>.from(result as Map);
       final user = Map<String, dynamic>.from(response['user'] as Map);
       if (user['role'] == 'admin') {
-        throw const ApiException('Use the MEDCONNECT X Admin dashboard to review credentials.');
+        throw const ApiException(
+          'Use the MEDCONNECT X Admin dashboard to review credentials.',
+        );
       }
       widget.onAuthenticated(response['access_token'] as String, user);
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Something went wrong. Please try again.');
+      if (mounted) {
+        setState(() => _error = 'Something went wrong. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -168,77 +249,155 @@ class _AuthScreenState extends State<AuthScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Card(
-                elevation: 0,
-                color: Colors.white,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  side: const BorderSide(color: Color(0xffe1eae7)),
+                  borderRadius: BorderRadius.circular(28),
+                  side: const BorderSide(color: Color(0xffe4ece9)),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(28),
+                  padding: const EdgeInsets.all(26),
                   child: Form(
                     key: _formKey,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        CircleAvatar(
-                          radius: 27,
-                          backgroundColor: colors.primary,
-                          child: const Text('M', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
+                        Row(
+                          children: [
+                            _BrandMark(color: colors.primary, size: 48),
+                            const SizedBox(width: 12),
+                            Text(
+                              'MEDCONNECT X',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: const Color(0xff173b3a),
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: .4,
+                                  ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 22),
-                        Text(_register ? 'Create your account' : 'Welcome back', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 30),
+                        Text(
+                          _register ? 'Create your account' : 'Welcome back',
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(
+                                color: const Color(0xff173b3a),
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -.5,
+                              ),
+                        ),
                         const SizedBox(height: 7),
-                        Text('Secure care coordination for patients and doctors.', style: TextStyle(color: Colors.blueGrey.shade600)),
-                        const SizedBox(height: 24),
+                        Text(
+                          'Secure care coordination for patients and doctors.',
+                          style: TextStyle(
+                            color: Colors.blueGrey.shade600,
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 26),
                         if (_register) ...[
                           TextFormField(
                             controller: _name,
-                            decoration: const InputDecoration(labelText: 'Full name'),
+                            decoration: const InputDecoration(
+                              labelText: 'Full name',
+                            ),
                             textCapitalization: TextCapitalization.words,
-                            validator: (value) => value == null || value.trim().isEmpty ? 'Enter your name.' : null,
+                            textInputAction: TextInputAction.next,
+                            autofillHints: const [AutofillHints.name],
+                            validator: (value) =>
+                                value == null || value.trim().isEmpty
+                                ? 'Enter your name.'
+                                : null,
                           ),
                           const SizedBox(height: 14),
                           DropdownButtonFormField<String>(
-                            value: _role,
-                            decoration: const InputDecoration(labelText: 'I am a'),
+                            initialValue: _role,
+                            decoration: const InputDecoration(
+                              labelText: 'I am a',
+                            ),
                             items: const [
-                              DropdownMenuItem(value: 'patient', child: Text('Patient')),
-                              DropdownMenuItem(value: 'doctor', child: Text('Doctor')),
+                              DropdownMenuItem(
+                                value: 'patient',
+                                child: Text('Patient'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'doctor',
+                                child: Text('Doctor'),
+                              ),
                             ],
-                            onChanged: (value) => setState(() => _role = value ?? 'patient'),
+                            onChanged: (value) =>
+                                setState(() => _role = value ?? 'patient'),
                           ),
                           const SizedBox(height: 14),
                         ],
                         TextFormField(
                           controller: _email,
-                          decoration: const InputDecoration(labelText: 'Email address'),
+                          decoration: const InputDecoration(
+                            labelText: 'Email address',
+                          ),
                           keyboardType: TextInputType.emailAddress,
                           autocorrect: false,
-                          validator: (value) => value == null || !value.contains('@') ? 'Enter a valid email.' : null,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const [AutofillHints.email],
+                          validator: (value) =>
+                              value == null || !value.contains('@')
+                              ? 'Enter a valid email.'
+                              : null,
                         ),
                         const SizedBox(height: 14),
                         TextFormField(
                           controller: _password,
-                          decoration: const InputDecoration(labelText: 'Password'),
-                          obscureText: true,
-                          validator: (value) => value == null || value.length < 8 ? 'Use at least 8 characters.' : null,
+                          decoration: InputDecoration(
+                            labelText: 'Password',
+                            suffixIcon: IconButton(
+                              tooltip: _obscurePassword
+                                  ? 'Show password'
+                                  : 'Hide password',
+                              onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword,
+                              ),
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                            ),
+                          ),
+                          obscureText: _obscurePassword,
+                          textInputAction: TextInputAction.done,
+                          autofillHints: const [AutofillHints.password],
+                          validator: (value) =>
+                              value == null || value.length < 8
+                              ? 'Use at least 8 characters.'
+                              : null,
                         ),
                         if (_error != null) ...[
                           const SizedBox(height: 14),
-                          Text(_error!, style: TextStyle(color: colors.error)),
+                          _Notice(message: _error!, isError: true),
                         ],
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 22),
                         FilledButton(
                           onPressed: _busy ? null : _submit,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Text(_busy ? 'Please wait…' : _register ? 'Create account' : 'Sign in'),
+                          child: Text(
+                            _busy
+                                ? 'Please wait…'
+                                : _register
+                                ? 'Create account'
+                                : 'Sign in',
                           ),
                         ),
                         TextButton(
-                          onPressed: _busy ? null : () => setState(() { _register = !_register; _error = null; }),
-                          child: Text(_register ? 'Already have an account? Sign in' : 'New to MEDCONNECT X? Create an account'),
+                          onPressed: _busy
+                              ? null
+                              : () => setState(() {
+                                  _register = !_register;
+                                  _error = null;
+                                }),
+                          child: Text(
+                            _register
+                                ? 'Already have an account? Sign in'
+                                : 'New to MEDCONNECT X? Create an account',
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       ],
                     ),
@@ -254,7 +413,13 @@ class _AuthScreenState extends State<AuthScreen> {
 }
 
 class PatientDashboard extends StatefulWidget {
-  const PatientDashboard({required this.api, required this.token, required this.user, required this.onSignOut, super.key});
+  const PatientDashboard({
+    required this.api,
+    required this.token,
+    required this.user,
+    required this.onSignOut,
+    super.key,
+  });
 
   final MedConnectApi api;
   final String token;
@@ -286,16 +451,24 @@ class _PatientDashboardState extends State<PatientDashboard> {
     super.dispose();
   }
 
-  List<Map<String, dynamic>> _asRecords(dynamic value) =>
-      (value as List).map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  List<Map<String, dynamic>> _asRecords(dynamic value) => (value as List)
+      .map((item) => Map<String, dynamic>.from(item as Map))
+      .toList();
 
   Future<void> _load() async {
     if (!mounted) return;
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final query = _search.text.trim();
       final results = await Future.wait([
-        widget.api.get('doctors', token: widget.token, query: query.isEmpty ? null : {'query': query}),
+        widget.api.get(
+          'doctors',
+          token: widget.token,
+          query: query.isEmpty ? null : {'query': query},
+        ),
         widget.api.get('connections/requests/outgoing', token: widget.token),
         widget.api.get('connections', token: widget.token),
       ]);
@@ -308,7 +481,9 @@ class _PatientDashboardState extends State<PatientDashboard> {
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Unable to load your care dashboard.');
+      if (mounted) {
+        setState(() => _error = 'Unable to load your care dashboard.');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -325,7 +500,11 @@ class _PatientDashboardState extends State<PatientDashboard> {
   Future<void> _requestConnection(String doctorId) async {
     setState(() => _busyId = doctorId);
     try {
-      await widget.api.post('connections/requests', token: widget.token, body: {'doctor_id': doctorId});
+      await widget.api.post(
+        'connections/requests',
+        token: widget.token,
+        body: {'doctor_id': doctorId},
+      );
       if (mounted) _showMessage('Connection request sent.');
       await _load();
     } on ApiException catch (error) {
@@ -349,10 +528,12 @@ class _PatientDashboardState extends State<PatientDashboard> {
   }
 
   void _showMessage(String message, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(message),
-      backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
+      ),
+    );
   }
 
   @override
@@ -360,13 +541,17 @@ class _PatientDashboardState extends State<PatientDashboard> {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('MEDCONNECT X'),
-          actions: [
-            IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh)),
-            IconButton(tooltip: 'Sign out', onPressed: widget.onSignOut, icon: const Icon(Icons.logout)),
+        appBar: _DashboardAppBar(
+          user: widget.user,
+          onRefresh: _loading ? null : _load,
+          onSignOut: widget.onSignOut,
+        ),
+        bottomNavigationBar: const _DashboardTabs(
+          tabs: [
+            Tab(icon: Icon(Icons.search_rounded), text: 'Find care'),
+            Tab(icon: Icon(Icons.outgoing_mail), text: 'Requests'),
+            Tab(icon: Icon(Icons.link_rounded), text: 'Connected'),
           ],
-          bottom: const TabBar(tabs: [Tab(text: 'Find doctors'), Tab(text: 'Requests'), Tab(text: 'Connected')]),
         ),
         body: Column(
           children: [
@@ -374,11 +559,13 @@ class _PatientDashboardState extends State<PatientDashboard> {
             Expanded(
               child: _loading && _doctors.isEmpty
                   ? const Center(child: CircularProgressIndicator())
-                  : TabBarView(children: [
-                      _buildDirectory(),
-                      _buildRequests(),
-                      _buildConnections(),
-                    ]),
+                  : TabBarView(
+                      children: [
+                        _buildDirectory(),
+                        _buildRequests(),
+                        _buildConnections(),
+                      ],
+                    ),
             ),
           ],
         ),
@@ -391,43 +578,113 @@ class _PatientDashboardState extends State<PatientDashboard> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
         children: [
-          Text('Find a doctor', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          const Text('Only doctors with approved credentials appear here.'),
-          const SizedBox(height: 16),
+          const _IntroPanel(
+            icon: Icons.health_and_safety_outlined,
+            eyebrow: 'CARE, CONNECTED',
+            title: 'Find care that fits you',
+            subtitle:
+                'Connect with verified doctors and keep your care team close.',
+          ),
+          const SizedBox(height: 20),
           TextField(
             controller: _search,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _load(),
             decoration: InputDecoration(
-              hintText: 'Search by doctor name',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(tooltip: 'Search', onPressed: _load, icon: const Icon(Icons.arrow_forward)),
+              hintText: 'Search doctors by name',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: IconButton(
+                tooltip: 'Search',
+                onPressed: _load,
+                icon: const Icon(Icons.arrow_forward_rounded),
+              ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 22),
+          const _SectionHeading(
+            title: 'Verified doctors',
+            subtitle: 'Credentials reviewed by our team',
+          ),
+          const SizedBox(height: 12),
           if (_doctors.isEmpty)
-            const _EmptyCard(icon: Icons.medical_services_outlined, title: 'No doctors found', subtitle: 'Try another name or check back later.')
+            const _EmptyCard(
+              icon: Icons.medical_services_outlined,
+              title: 'No doctors found',
+              subtitle: 'Try another name or check back later.',
+            )
           else
             ..._doctors.map((doctor) {
               final id = doctor['doctor_id'] as String;
               final status = latest[id]?['status'] as String?;
               final hasActive = status == 'pending' || status == 'accepted';
               return Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  leading: CircleAvatar(child: Text(_firstCharacter(doctor['name'] as String))),
-                  title: Text(doctor['name'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('${doctor['specialty']} · Verified doctor'),
-                  trailing: hasActive
-                      ? _StatusChip(status: status!)
-                      : FilledButton.tonal(
-                          onPressed: _busyId == id ? null : () => _requestConnection(id),
-                          child: Text(_busyId == id ? 'Sending…' : status == null ? 'Request' : 'Request again'),
+                margin: const EdgeInsets.only(bottom: 11),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 25,
+                        backgroundColor: const Color(0xffe7f4f1),
+                        foregroundColor: Theme.of(context).colorScheme.primary,
+                        child: Text(
+                          _firstCharacter(doctor['name'] as String),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              doctor['name'] as String,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              doctor['specialty'] as String,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.blueGrey.shade600,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const _VerifiedLabel(),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      if (hasActive)
+                        _StatusChip(status: status!)
+                      else
+                        FilledButton.tonal(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 42),
+                            padding: const EdgeInsets.symmetric(horizontal: 13),
+                          ),
+                          onPressed: _busyId == id
+                              ? null
+                              : () => _requestConnection(id),
+                          child: Text(
+                            _busyId == id
+                                ? 'Sending…'
+                                : status == null
+                                ? 'Request'
+                                : 'Again',
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               );
             }),
@@ -437,62 +694,98 @@ class _PatientDashboardState extends State<PatientDashboard> {
   }
 
   Widget _buildRequests() => RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text('Your requests', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            if (_requests.isEmpty)
-              const _EmptyCard(icon: Icons.outgoing_mail, title: 'No requests yet', subtitle: 'Find a verified doctor to start a connection.')
-            else
-              ..._requests.map((request) => Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: ListTile(
-                      title: Text(request['doctor_name'] as String),
-                      subtitle: Text('${request['specialty']} · Sent ${_dateLabel(request['requested_at'])}'),
-                      leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-                      trailing: _requestCanBeRevoked(request['status'] as String)
-                          ? TextButton(
-                              onPressed: _busyId == request['id'] ? null : () => _revoke(request['id'] as String),
-                              child: Text(_busyId == request['id'] ? 'Saving…' : 'Withdraw'),
-                            )
-                          : _StatusChip(status: request['status'] as String),
-                    ),
-                  )),
-          ],
+    onRefresh: _load,
+    child: ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+      children: [
+        const _SectionHeading(
+          title: 'Your requests',
+          subtitle: 'Track the status of your care connections',
         ),
-      );
+        const SizedBox(height: 16),
+        if (_requests.isEmpty)
+          const _EmptyCard(
+            icon: Icons.outgoing_mail,
+            title: 'No requests yet',
+            subtitle: 'Find a verified doctor to start a connection.',
+          )
+        else
+          ..._requests.map(
+            (request) => Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                title: Text(request['doctor_name'] as String),
+                subtitle: Text(
+                  '${request['specialty']} · Sent ${_dateLabel(request['requested_at'])}',
+                ),
+                leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+                trailing: _requestCanBeRevoked(request['status'] as String)
+                    ? TextButton(
+                        onPressed: _busyId == request['id']
+                            ? null
+                            : () => _revoke(request['id'] as String),
+                        child: Text(
+                          _busyId == request['id'] ? 'Saving…' : 'Withdraw',
+                        ),
+                      )
+                    : _StatusChip(status: request['status'] as String),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 
   Widget _buildConnections() => RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text('Connected doctors', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            if (_connections.isEmpty)
-              const _EmptyCard(icon: Icons.link_off, title: 'No active connections', subtitle: 'Accepted doctor connections will appear here.')
-            else
-              ..._connections.map((connection) => Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: ListTile(
-                      title: Text(connection['doctor_name'] as String),
-                      subtitle: Text(connection['specialty'] as String),
-                      leading: const CircleAvatar(child: Icon(Icons.verified_user_outlined)),
-                      trailing: TextButton(
-                        onPressed: _busyId == connection['id'] ? null : () => _revoke(connection['id'] as String),
-                        child: Text(_busyId == connection['id'] ? 'Saving…' : 'Revoke'),
-                      ),
-                    ),
-                  )),
-          ],
+    onRefresh: _load,
+    child: ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+      children: [
+        const _SectionHeading(
+          title: 'Connected doctors',
+          subtitle: 'Your active care team',
         ),
-      );
+        const SizedBox(height: 16),
+        if (_connections.isEmpty)
+          const _EmptyCard(
+            icon: Icons.link_off,
+            title: 'No active connections',
+            subtitle: 'Accepted doctor connections will appear here.',
+          )
+        else
+          ..._connections.map(
+            (connection) => Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                title: Text(connection['doctor_name'] as String),
+                subtitle: Text(connection['specialty'] as String),
+                leading: const CircleAvatar(
+                  child: Icon(Icons.verified_user_outlined),
+                ),
+                trailing: TextButton(
+                  onPressed: _busyId == connection['id']
+                      ? null
+                      : () => _revoke(connection['id'] as String),
+                  child: Text(
+                    _busyId == connection['id'] ? 'Saving…' : 'Revoke',
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class DoctorDashboard extends StatefulWidget {
-  const DoctorDashboard({required this.api, required this.token, required this.user, required this.onSignOut, super.key});
+  const DoctorDashboard({
+    required this.api,
+    required this.token,
+    required this.user,
+    required this.onSignOut,
+    super.key,
+  });
 
   final MedConnectApi api;
   final String token;
@@ -529,16 +822,23 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     super.dispose();
   }
 
-  List<Map<String, dynamic>> _asRecords(dynamic value) =>
-      (value as List).map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  List<Map<String, dynamic>> _asRecords(dynamic value) => (value as List)
+      .map((item) => Map<String, dynamic>.from(item as Map))
+      .toList();
 
   Future<void> _load() async {
     if (!mounted) return;
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       Map<String, dynamic>? verification;
       try {
-        final result = await widget.api.get('doctor-verifications/me', token: widget.token);
+        final result = await widget.api.get(
+          'doctor-verifications/me',
+          token: widget.token,
+        );
         verification = Map<String, dynamic>.from(result as Map);
       } on ApiException catch (error) {
         if (error.statusCode != 404) rethrow;
@@ -567,24 +867,32 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Unable to load your doctor dashboard.');
+      if (mounted) {
+        setState(() => _error = 'Unable to load your doctor dashboard.');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
   Future<void> _submitVerification() async {
-    if (_specialty.text.trim().isEmpty || _license.text.trim().isEmpty || _region.text.trim().isEmpty) {
+    if (_specialty.text.trim().isEmpty ||
+        _license.text.trim().isEmpty ||
+        _region.text.trim().isEmpty) {
       _showMessage('Complete all credential fields.', isError: true);
       return;
     }
     setState(() => _submitting = true);
     try {
-      await widget.api.post('doctor-verifications', token: widget.token, body: {
-        'specialty': _specialty.text.trim(),
-        'license_number': _license.text.trim(),
-        'issuing_region': _region.text.trim(),
-      });
+      await widget.api.post(
+        'doctor-verifications',
+        token: widget.token,
+        body: {
+          'specialty': _specialty.text.trim(),
+          'license_number': _license.text.trim(),
+          'issuing_region': _region.text.trim(),
+        },
+      );
       if (mounted) _showMessage('Credentials submitted for review.');
       await _load();
     } on ApiException catch (error) {
@@ -597,7 +905,11 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   Future<void> _respond(String requestId, String decision) async {
     setState(() => _busyId = requestId);
     try {
-      await widget.api.patch('connections/requests/$requestId', token: widget.token, body: {'decision': decision});
+      await widget.api.patch(
+        'connections/requests/$requestId',
+        token: widget.token,
+        body: {'decision': decision},
+      );
       if (mounted) _showMessage('Request $decision.');
       await _load();
     } on ApiException catch (error) {
@@ -621,10 +933,12 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   }
 
   void _showMessage(String message, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(message),
-      backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
+      ),
+    );
   }
 
   @override
@@ -632,13 +946,17 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('MEDCONNECT X'),
-          actions: [
-            IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh)),
-            IconButton(tooltip: 'Sign out', onPressed: widget.onSignOut, icon: const Icon(Icons.logout)),
+        appBar: _DashboardAppBar(
+          user: widget.user,
+          onRefresh: _loading ? null : _load,
+          onSignOut: widget.onSignOut,
+        ),
+        bottomNavigationBar: const _DashboardTabs(
+          tabs: [
+            Tab(icon: Icon(Icons.verified_user_outlined), text: 'Verify'),
+            Tab(icon: Icon(Icons.inbox_outlined), text: 'Requests'),
+            Tab(icon: Icon(Icons.people_outline), text: 'Connected'),
           ],
-          bottom: const TabBar(tabs: [Tab(text: 'Verification'), Tab(text: 'Requests'), Tab(text: 'Connected')]),
         ),
         body: Column(
           children: [
@@ -646,11 +964,13 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             Expanded(
               child: _loading && _verification == null
                   ? const Center(child: CircularProgressIndicator())
-                  : TabBarView(children: [
-                      _buildVerification(),
-                      _buildRequests(),
-                      _buildConnections(),
-                    ]),
+                  : TabBarView(
+                      children: [
+                        _buildVerification(),
+                        _buildRequests(),
+                        _buildConnections(),
+                      ],
+                    ),
             ),
           ],
         ),
@@ -661,95 +981,530 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   Widget _buildVerification() {
     final status = _verification?['status'] as String?;
     if (status == 'approved') {
-      return ListView(padding: const EdgeInsets.all(18), children: [
-        _StatusCard(icon: Icons.verified, title: 'Your doctor account is verified', subtitle: 'Patients can now find you and request a care connection.'),
-        const SizedBox(height: 14),
-        Card(child: ListTile(title: Text(_verification?['specialty'] as String? ?? ''), subtitle: const Text('Approved specialty'), leading: const Icon(Icons.medical_services_outlined))),
-      ]);
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+        children: [
+          const _SectionHeading(
+            title: 'Your credentials',
+            subtitle: 'Your professional status at a glance',
+          ),
+          const SizedBox(height: 16),
+          _StatusCard(
+            icon: Icons.verified,
+            title: 'Your doctor account is verified',
+            subtitle:
+                'Patients can now find you and request a care connection.',
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: ListTile(
+              title: Text(_verification?['specialty'] as String? ?? ''),
+              subtitle: const Text('Approved specialty'),
+              leading: const Icon(Icons.medical_services_outlined),
+            ),
+          ),
+        ],
+      );
     }
     if (status == 'pending') {
-      return ListView(padding: const EdgeInsets.all(18), children: [
-        _StatusCard(icon: Icons.hourglass_top, title: 'Verification is pending', subtitle: 'An administrator will review your credentials before you can receive connection requests.'),
-        const SizedBox(height: 14),
-        Card(child: Column(children: [
-          ListTile(title: Text(_verification?['specialty'] as String? ?? ''), subtitle: const Text('Specialty')),
-          ListTile(title: Text(_verification?['license_number'] as String? ?? ''), subtitle: const Text('License number')),
-          ListTile(title: Text(_verification?['issuing_region'] as String? ?? ''), subtitle: const Text('Issuing region')),
-        ])),
-      ]);
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+        children: [
+          const _SectionHeading(
+            title: 'Verification status',
+            subtitle: 'We’ll update you after your details are reviewed',
+          ),
+          const SizedBox(height: 16),
+          _StatusCard(
+            icon: Icons.hourglass_top,
+            title: 'Verification is pending',
+            subtitle: 'An administrator will review your credentials before you can receive connection requests.',
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  title: Text(_verification?['specialty'] as String? ?? ''),
+                  subtitle: const Text('Specialty'),
+                ),
+                ListTile(
+                  title: Text(
+                    _verification?['license_number'] as String? ?? '',
+                  ),
+                  subtitle: const Text('License number'),
+                ),
+                ListTile(
+                  title: Text(
+                    _verification?['issuing_region'] as String? ?? '',
+                  ),
+                  subtitle: const Text('Issuing region'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
     }
-    return ListView(padding: const EdgeInsets.all(18), children: [
-      Text(status == 'rejected' ? 'Update your credentials' : 'Verify your doctor account', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-      const SizedBox(height: 6),
-      const Text('Submit your license details for an administrator to review.'),
-      if (status == 'rejected' && (_verification?['reviewer_note'] as String?) != null) ...[
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+      children: [
+        _SectionHeading(
+          title: status == 'rejected'
+              ? 'Update your credentials'
+              : 'Verify your account',
+          subtitle: 'Submit your professional details for review.',
+        ),
+        if (status == 'rejected' &&
+            (_verification?['reviewer_note'] as String?) != null) ...[
+          const SizedBox(height: 12),
+          _Notice(
+            message: 'Review note: ${_verification!['reviewer_note']}',
+            isWarning: true,
+          ),
+        ],
+        const SizedBox(height: 20),
+        TextField(
+          controller: _specialty,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Medical specialty',
+            prefixIcon: Icon(Icons.medical_services_outlined),
+          ),
+        ),
         const SizedBox(height: 12),
-        _Notice(message: 'Review note: ${_verification!['reviewer_note']}'),
+        TextField(
+          controller: _license,
+          decoration: const InputDecoration(
+            labelText: 'Professional license number',
+            prefixIcon: Icon(Icons.badge_outlined),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _region,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Issuing region or jurisdiction',
+            prefixIcon: Icon(Icons.location_on_outlined),
+          ),
+        ),
+        const SizedBox(height: 18),
+        FilledButton.icon(
+          onPressed: _submitting ? null : _submitVerification,
+          icon: const Icon(Icons.send_outlined),
+          label: Text(_submitting ? 'Submitting…' : 'Submit for review'),
+        ),
+        const SizedBox(height: 14),
+        const Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.lock_outline, size: 16, color: Color(0xff718381)),
+            SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                'Your license details are visible only to you and authorized administrators.',
+                style: TextStyle(
+                  color: Color(0xff718381),
+                  fontSize: 12,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ],
+        ),
       ],
-      const SizedBox(height: 18),
-      TextField(controller: _specialty, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Medical specialty')),
-      const SizedBox(height: 12),
-      TextField(controller: _license, decoration: const InputDecoration(labelText: 'Professional license number')),
-      const SizedBox(height: 12),
-      TextField(controller: _region, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Issuing region or jurisdiction')),
-      const SizedBox(height: 16),
-      FilledButton.icon(onPressed: _submitting ? null : _submitVerification, icon: const Icon(Icons.send_outlined), label: Text(_submitting ? 'Submitting…' : 'Submit for review')),
-      const SizedBox(height: 10),
-      const Text('Your license details are visible only to you and authorized administrators.', style: TextStyle(color: Colors.blueGrey, fontSize: 12)),
-    ]);
+    );
   }
 
   Widget _buildRequests() {
     if (_verification?['status'] != 'approved') {
-      return const _EmptyCard(icon: Icons.lock_outline, title: 'Verification required', subtitle: 'Connection requests appear here after your credentials are approved.');
+      return const Padding(
+        padding: EdgeInsets.all(18),
+        child: _EmptyCard(
+          icon: Icons.lock_outline,
+          title: 'Verification required',
+          subtitle: 'Connection requests appear here after your credentials are approved.',
+        ),
+      );
     }
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('Patient requests', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 12),
-        if (_requests.isEmpty) const _EmptyCard(icon: Icons.inbox_outlined, title: 'No pending requests', subtitle: 'New patient requests will appear here.')
-        else ..._requests.map((request) => Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: Padding(
-            padding: const EdgeInsets.all(15),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [const CircleAvatar(child: Icon(Icons.person_outline)), const SizedBox(width: 12), Expanded(child: Text(request['patient_name'] as String, style: const TextStyle(fontWeight: FontWeight.w700))), Text(_dateLabel(request['requested_at']))]),
-              const SizedBox(height: 14),
-              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                TextButton(onPressed: _busyId == request['id'] ? null : () => _respond(request['id'] as String, 'rejected'), child: const Text('Reject')),
-                const SizedBox(width: 8),
-                FilledButton(onPressed: _busyId == request['id'] ? null : () => _respond(request['id'] as String, 'accepted'), child: Text(_busyId == request['id'] ? 'Saving…' : 'Accept')),
-              ]),
-            ]),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+        children: [
+          const _SectionHeading(
+            title: 'Patient requests',
+            subtitle: 'Review requests to connect with your practice',
           ),
-        )),
-      ]),
+          const SizedBox(height: 16),
+          if (_requests.isEmpty)
+            const _EmptyCard(
+              icon: Icons.inbox_outlined,
+              title: 'No pending requests',
+              subtitle: 'New patient requests will appear here.',
+            )
+          else
+            ..._requests.map(
+              (request) => Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: Padding(
+                  padding: const EdgeInsets.all(15),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const CircleAvatar(child: Icon(Icons.person_outline)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              request['patient_name'] as String,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Text(_dateLabel(request['requested_at'])),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton(
+                            onPressed: _busyId == request['id']
+                                ? null
+                                : () => _respond(
+                                    request['id'] as String,
+                                    'rejected',
+                                  ),
+                            child: const Text('Reject'),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton(
+                            onPressed: _busyId == request['id']
+                                ? null
+                                : () => _respond(
+                                    request['id'] as String,
+                                    'accepted',
+                                  ),
+                            child: Text(
+                              _busyId == request['id'] ? 'Saving…' : 'Accept',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
   Widget _buildConnections() {
     if (_verification?['status'] != 'approved') {
-      return const _EmptyCard(icon: Icons.lock_outline, title: 'Verification required', subtitle: 'Patient connections become available after approval.');
+      return const Padding(
+        padding: EdgeInsets.all(18),
+        child: _EmptyCard(
+          icon: Icons.lock_outline,
+          title: 'Verification required',
+          subtitle: 'Patient connections become available after approval.',
+        ),
+      );
     }
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('Connected patients', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 12),
-        if (_connections.isEmpty) const _EmptyCard(icon: Icons.link_off, title: 'No active connections', subtitle: 'Patients who accept your connection will appear here.')
-        else ..._connections.map((connection) => Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-            title: Text(connection['patient_name'] as String),
-            subtitle: Text('Connected ${_dateLabel(connection['responded_at'])}'),
-            trailing: TextButton(onPressed: _busyId == connection['id'] ? null : () => _revoke(connection['id'] as String), child: Text(_busyId == connection['id'] ? 'Saving…' : 'Revoke')),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+        children: [
+          const _SectionHeading(
+            title: 'Connected patients',
+            subtitle: 'Patients currently connected to your care',
           ),
-        )),
-      ]),
+          const SizedBox(height: 16),
+          if (_connections.isEmpty)
+            const _EmptyCard(
+              icon: Icons.link_off,
+              title: 'No active connections',
+              subtitle: 'Patients who accept your connection will appear here.',
+            )
+          else
+            ..._connections.map(
+              (connection) => Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.person_outline),
+                  ),
+                  title: Text(connection['patient_name'] as String),
+                  subtitle: Text(
+                    'Connected ${_dateLabel(connection['responded_at'])}',
+                  ),
+                  trailing: TextButton(
+                    onPressed: _busyId == connection['id']
+                        ? null
+                        : () => _revoke(connection['id'] as String),
+                    child: Text(
+                      _busyId == connection['id'] ? 'Saving…' : 'Revoke',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
+}
+
+class _BrandMark extends StatelessWidget {
+  const _BrandMark({required this.color, this.size = 42});
+
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(size * .32),
+    ),
+    child: Icon(
+      Icons.health_and_safety_rounded,
+      color: Colors.white,
+      size: size * .62,
+    ),
+  );
+}
+
+class _DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const _DashboardAppBar({
+    required this.user,
+    required this.onRefresh,
+    required this.onSignOut,
+  });
+
+  final Map<String, dynamic> user;
+  final VoidCallback? onRefresh;
+  final VoidCallback onSignOut;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(72);
+
+  @override
+  Widget build(BuildContext context) {
+    final name = user['full_name'] as String? ?? 'there';
+    return AppBar(
+      titleSpacing: 18,
+      title: Row(
+        children: [
+          _BrandMark(color: Theme.of(context).colorScheme.primary, size: 42),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'MEDCONNECT X',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: .3,
+                  ),
+                ),
+                Text(
+                  'Welcome, $name',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xff718381),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        IconButton(
+          tooltip: 'Refresh',
+          onPressed: onRefresh,
+          icon: const Icon(Icons.refresh_rounded),
+        ),
+        IconButton(
+          tooltip: 'Sign out',
+          onPressed: onSignOut,
+          icon: const Icon(Icons.logout_rounded),
+        ),
+        const SizedBox(width: 4),
+      ],
+    );
+  }
+}
+
+class _DashboardTabs extends StatelessWidget {
+  const _DashboardTabs({required this.tabs});
+
+  final List<Widget> tabs;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: Color(0xffe4ece9))),
+      ),
+      child: TabBar(
+        tabs: tabs,
+        indicatorSize: TabBarIndicatorSize.label,
+        indicatorWeight: 3,
+        splashBorderRadius: BorderRadius.circular(14),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        labelPadding: const EdgeInsets.symmetric(vertical: 8),
+      ),
+    ),
+  );
+}
+
+class _IntroPanel extends StatelessWidget {
+  const _IntroPanel({
+    required this.icon,
+    required this.eyebrow,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String eyebrow;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [Color(0xff087e78), Color(0xff116b70)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      borderRadius: BorderRadius.circular(24),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                eyebrow,
+                style: const TextStyle(
+                  color: Color(0xffb9e4dc),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.1,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 21,
+                  height: 1.15,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.3,
+                ),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  color: Color(0xffe0f1ee),
+                  fontSize: 12,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Container(
+          width: 54,
+          height: 54,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .14),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Icon(icon, color: Colors.white, size: 30),
+        ),
+      ],
+    ),
+  );
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        title,
+        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+          color: const Color(0xff173b3a),
+          fontWeight: FontWeight.w800,
+          letterSpacing: -.3,
+        ),
+      ),
+      const SizedBox(height: 3),
+      Text(
+        subtitle,
+        style: TextStyle(color: Colors.blueGrey.shade600, fontSize: 13),
+      ),
+    ],
+  );
+}
+
+class _VerifiedLabel extends StatelessWidget {
+  const _VerifiedLabel();
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(
+        Icons.verified_rounded,
+        size: 14,
+        color: Theme.of(context).colorScheme.primary,
+      ),
+      const SizedBox(width: 4),
+      Text(
+        'Verified doctor',
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.primary,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ],
+  );
 }
 
 class _StatusChip extends StatelessWidget {
@@ -765,52 +1520,126 @@ class _StatusChip extends StatelessWidget {
       _ => const Color(0xff956517),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: color.withOpacity(.1), borderRadius: BorderRadius.circular(20)),
-      child: Text(status, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .1),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        '${status[0].toUpperCase()}${status.substring(1)}',
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
     );
   }
 }
 
 class _EmptyCard extends StatelessWidget {
-  const _EmptyCard({required this.icon, required this.title, required this.subtitle});
+  const _EmptyCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
   final IconData icon;
   final String title;
   final String subtitle;
 
   @override
   Widget build(BuildContext context) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(children: [
-            Icon(icon, size: 34, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 10),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 5),
-            Text(subtitle, textAlign: TextAlign.center, style: TextStyle(color: Colors.blueGrey.shade600)),
-          ]),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
+      child: Column(
+        children: [
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              color: const Color(0xffe9f5f2),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Icon(
+              icon,
+              size: 29,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.blueGrey.shade600,
+              height: 1.4,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _StatusCard extends StatelessWidget {
-  const _StatusCard({required this.icon, required this.title, required this.subtitle});
+  const _StatusCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
   final IconData icon;
   final String title;
   final String subtitle;
 
   @override
   Widget build(BuildContext context) => Card(
-        color: const Color(0xffe9f6f3),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(width: 13),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontWeight: FontWeight.w800)), const SizedBox(height: 5), Text(subtitle)])),
-          ]),
-        ),
-      );
+    color: const Color(0xffe9f6f3),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: const BorderSide(color: Color(0xffd5ebe5)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, color: Theme.of(context).colorScheme.primary),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(subtitle, style: const TextStyle(height: 1.4)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _ErrorBanner extends StatelessWidget {
@@ -820,26 +1649,72 @@ class _ErrorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialBanner(
-        content: Text(message),
-        leading: const Icon(Icons.error_outline),
-        actions: [TextButton(onPressed: onRetry, child: const Text('Retry'))],
-      );
+    content: Text(message),
+    leading: const Icon(Icons.error_outline),
+    actions: [TextButton(onPressed: onRetry, child: const Text('Retry'))],
+  );
 }
 
 class _Notice extends StatelessWidget {
-  const _Notice({required this.message});
+  const _Notice({
+    required this.message,
+    this.isError = false,
+    this.isWarning = false,
+  });
   final String message;
+  final bool isError;
+  final bool isWarning;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: const Color(0xfffff4dd), borderRadius: BorderRadius.circular(10)),
-        child: Text(message),
-      );
+  Widget build(BuildContext context) {
+    final foreground = isError
+        ? Theme.of(context).colorScheme.error
+        : isWarning
+        ? const Color(0xff815b18)
+        : const Color(0xff31514f);
+    final background = isError
+        ? Theme.of(context).colorScheme.errorContainer
+        : isWarning
+        ? const Color(0xfffff4dd)
+        : const Color(0xffe9f6f3);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            isError
+                ? Icons.error_outline
+                : isWarning
+                ? Icons.info_outline
+                : Icons.check_circle_outline,
+            size: 19,
+            color: foreground,
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: foreground,
+                height: 1.4,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-bool _requestCanBeRevoked(String status) => status == 'pending' || status == 'accepted';
+bool _requestCanBeRevoked(String status) =>
+    status == 'pending' || status == 'accepted';
 
 String _dateLabel(dynamic value) {
   if (value is! String) return 'recently';
@@ -848,4 +1723,5 @@ String _dateLabel(dynamic value) {
   return '${date.day}/${date.month}/${date.year}';
 }
 
-String _firstCharacter(String value) => value.isEmpty ? 'D' : String.fromCharCode(value.runes.first).toUpperCase();
+String _firstCharacter(String value) =>
+    value.isEmpty ? 'D' : String.fromCharCode(value.runes.first).toUpperCase();
