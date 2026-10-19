@@ -2,9 +2,18 @@
 
 from .appointment import Appointment
 from .care_connection import CareConnection
+from .chat_message import ChatMessage
 from .device_token import DeviceToken
 from .doctor_verification import DoctorVerification
 from .profile import Profile
 from .user import User
 
-__all__ = ["Appointment", "CareConnection", "DeviceToken", "DoctorVerification", "Profile", "User"]
+__all__ = [
+    "Appointment",
+    "CareConnection",
+    "ChatMessage",
+    "DeviceToken",
+    "DoctorVerification",
+    "Profile",
+    "User",
+]

@@ -30,8 +30,11 @@ The backend currently includes these API workflows:
 - `POST /api/v1/connections/requests` lets a patient request a connection with a verified doctor. Patients can check request status with `GET /api/v1/connections/requests/outgoing`; doctors can list pending requests with `GET /api/v1/connections/requests/incoming` and accept or reject them with `PATCH /api/v1/connections/requests/{request_id}`.
 - `GET /api/v1/connections` lists accepted connections for the signed-in patient or doctor. Either participant can revoke a pending or accepted connection with `DELETE /api/v1/connections/{connection_id}`.
 - Patients can request a future appointment on an accepted connection with `POST /api/v1/appointments`. Both participants can list appointments with `GET /api/v1/appointments`; doctors confirm or decline pending requests with `PATCH /api/v1/appointments/{appointment_id}`, and either participant can cancel a pending or confirmed visit with `DELETE /api/v1/appointments/{appointment_id}`.
+- Connected patients and doctors can read and send text messages with `GET` and `POST /api/v1/connections/{connection_id}/messages`. Access is limited to participants while the connection is accepted; message lists return at most 100 items per request.
 
 The API uses the configured `DATABASE_URL`; without one, it uses an in-memory SQLite database for local development. Docker Compose configures local PostgreSQL. Tables are currently created from SQLAlchemy metadata, so production database migrations still need to be added.
+
+Chat currently uses client polling rather than WebSockets. Message content is stored as plain text in the configured database; do not use this prototype for real patient records or urgent medical advice.
 
 The React admin app can call the API from the local Vite origins listed in `CORS_ORIGINS`. Set that comma-separated setting to the deployed admin origins when hosting the dashboard elsewhere.
 

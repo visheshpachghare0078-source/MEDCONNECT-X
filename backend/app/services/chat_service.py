@@ -1,0 +1,86 @@
+"""Use cases for text chat between accepted care-connection participants."""
+
+from __future__ import annotations
+
+from datetime import timezone
+from uuid import uuid4
+
+from sqlalchemy.orm import Session
+
+from app.db.session import SessionLocal, init_db
+from app.models.care_connection import CareConnection
+from app.models.chat_message import ChatMessage
+from app.models.user import User
+from app.repositories.chat_message_repository import ChatMessageRepository
+from app.schemas.chat import ChatMessageResponse
+from app.services.errors import ResourceNotFoundError
+
+
+class ChatService:
+    @classmethod
+    def list_messages(
+        cls,
+        user: User,
+        connection_id: str,
+        *,
+        limit: int,
+    ) -> list[ChatMessageResponse]:
+        init_db()
+        with SessionLocal() as session:
+            cls._require_active_participant(session, user.id, connection_id)
+            messages = ChatMessageRepository(session).list_for_connection(
+                connection_id, limit=limit
+            )
+            return [cls._response(session, message) for message in messages]
+
+    @classmethod
+    def send_message(
+        cls,
+        user: User,
+        connection_id: str,
+        body: str,
+    ) -> ChatMessageResponse:
+        init_db()
+        with SessionLocal() as session:
+            cls._require_active_participant(session, user.id, connection_id)
+            message = ChatMessage(
+                id=str(uuid4()),
+                connection_id=connection_id,
+                sender_id=user.id,
+                body=body,
+            )
+            message = ChatMessageRepository(session).create(message)
+            return cls._response(session, message)
+
+    @staticmethod
+    def _require_active_participant(
+        session: Session,
+        user_id: str,
+        connection_id: str,
+    ) -> CareConnection:
+        connection = session.get(CareConnection, connection_id)
+        if (
+            connection is None
+            or connection.status != "accepted"
+            or user_id not in {connection.patient_id, connection.doctor_id}
+        ):
+            # Do not reveal whether another user's connection exists.
+            raise ResourceNotFoundError("Active care connection not found.")
+        return connection
+
+    @classmethod
+    def _response(cls, session: Session, message: ChatMessage) -> ChatMessageResponse:
+        sender = session.get(User, message.sender_id)
+        if sender is None:
+            raise ResourceNotFoundError("Message sender not found.")
+        created_at = message.created_at
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        return ChatMessageResponse(
+            id=message.id,
+            connection_id=message.connection_id,
+            sender_id=message.sender_id,
+            sender_name=sender.full_name or ("Doctor" if sender.role == "doctor" else "Patient"),
+            body=message.body,
+            created_at=created_at.astimezone(timezone.utc),
+        )

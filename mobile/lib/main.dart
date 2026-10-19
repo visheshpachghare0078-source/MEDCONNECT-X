@@ -589,6 +589,20 @@ class _PatientDashboardState extends State<PatientDashboard> {
     }
   }
 
+  Future<void> _openChat(Map<String, dynamic> connection) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatScreen(
+          api: widget.api,
+          token: widget.token,
+          connectionId: connection['id'] as String,
+          peerName: connection['doctor_name'] as String,
+          userId: widget.user['id'] as String,
+        ),
+      ),
+    );
+  }
+
   Future<void> _scheduleAppointment(Map<String, dynamic> connection) async {
     final now = DateTime.now();
     final initial = now.add(const Duration(days: 1));
@@ -846,7 +860,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
                   '${request['specialty']} · Sent ${_dateLabel(request['requested_at'])}',
                 ),
                 leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-                trailing: _requestCanBeRevoked(request['status'] as String)
+                trailing: _requestCanBeWithdrawn(request['status'] as String)
                     ? TextButton(
                         onPressed: _busyId == request['id']
                             ? null
@@ -891,12 +905,22 @@ class _PatientDashboardState extends State<PatientDashboard> {
                     leading: const CircleAvatar(
                       child: Icon(Icons.verified_user_outlined),
                     ),
-                    trailing: IconButton(
-                      tooltip: 'Request appointment',
-                      onPressed: _busyId == connection['id']
-                          ? null
-                          : () => _scheduleAppointment(connection),
-                      icon: const Icon(Icons.calendar_month_outlined),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Message doctor',
+                          onPressed: () => _openChat(connection),
+                          icon: const Icon(Icons.chat_bubble_outline_rounded),
+                        ),
+                        IconButton(
+                          tooltip: 'Request appointment',
+                          onPressed: _busyId == connection['id']
+                              ? null
+                              : () => _scheduleAppointment(connection),
+                          icon: const Icon(Icons.calendar_month_outlined),
+                        ),
+                      ],
                     ),
                   ),
                   Align(
@@ -1137,6 +1161,20 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     } finally {
       if (mounted) setState(() => _busyId = null);
     }
+  }
+
+  Future<void> _openChat(Map<String, dynamic> connection) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatScreen(
+          api: widget.api,
+          token: widget.token,
+          connectionId: connection['id'] as String,
+          peerName: connection['patient_name'] as String,
+          userId: widget.user['id'] as String,
+        ),
+      ),
+    );
   }
 
   Future<void> _respondToAppointment(
@@ -1497,22 +1535,34 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             ..._connections.map(
               (connection) => Card(
                 margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.person_outline),
-                  ),
-                  title: Text(connection['patient_name'] as String),
-                  subtitle: Text(
-                    'Connected ${_dateLabel(connection['responded_at'])}',
-                  ),
-                  trailing: TextButton(
-                    onPressed: _busyId == connection['id']
-                        ? null
-                        : () => _revoke(connection['id'] as String),
-                    child: Text(
-                      _busyId == connection['id'] ? 'Saving…' : 'Revoke',
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const CircleAvatar(
+                        child: Icon(Icons.person_outline),
+                      ),
+                      title: Text(connection['patient_name'] as String),
+                      subtitle: Text(
+                        'Connected ${_dateLabel(connection['responded_at'])}',
+                      ),
+                      trailing: IconButton(
+                        tooltip: 'Message patient',
+                        onPressed: () => _openChat(connection),
+                        icon: const Icon(Icons.chat_bubble_outline_rounded),
+                      ),
                     ),
-                  ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _busyId == connection['id']
+                            ? null
+                            : () => _revoke(connection['id'] as String),
+                        child: Text(
+                          _busyId == connection['id'] ? 'Saving…' : 'Revoke',
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -1625,6 +1675,292 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       ),
     );
   }
+}
+
+class ChatScreen extends StatefulWidget {
+  const ChatScreen({
+    required this.api,
+    required this.token,
+    required this.connectionId,
+    required this.peerName,
+    required this.userId,
+    super.key,
+  });
+
+  final MedConnectApi api;
+  final String token;
+  final String connectionId;
+  final String peerName;
+  final String userId;
+
+  @override
+  State<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends State<ChatScreen> {
+  final _composer = TextEditingController();
+  final List<Map<String, dynamic>> _messages = [];
+  Timer? _refreshTimer;
+  bool _loading = true;
+  bool _fetching = false;
+  bool _sending = false;
+  String? _error;
+
+  String get _messagesPath => 'connections/${widget.connectionId}/messages';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMessages();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _loadMessages(silent: true),
+    );
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    _composer.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadMessages({bool silent = false}) async {
+    if (_fetching) return;
+    _fetching = true;
+    if (!silent && mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final result = await widget.api.get(
+        _messagesPath,
+        token: widget.token,
+        query: const {'limit': 100},
+      );
+      if (!mounted) return;
+      setState(() {
+        _messages
+          ..clear()
+          ..addAll(
+            (result as List).map(
+              (item) => Map<String, dynamic>.from(item as Map),
+            ),
+          );
+        _error = null;
+      });
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to load this conversation.');
+    } finally {
+      _fetching = false;
+      if (mounted && _loading) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _sendMessage() async {
+    final body = _composer.text.trim();
+    if (body.isEmpty || _sending) return;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await widget.api.post(
+        _messagesPath,
+        token: widget.token,
+        body: {'body': body},
+      );
+      _composer.clear();
+      await _loadMessages(silent: true);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to send this message.');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.peerName),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh messages',
+            onPressed: () => _loadMessages(),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            if (_error != null)
+              _ErrorBanner(message: _error!, onRetry: _loadMessages),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _messages.isEmpty
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(28),
+                        child: Text(
+                          'No messages yet. Send a message to start the conversation.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Color(0xff687f89)),
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      reverse: true,
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                      itemCount: _messages.length,
+                      itemBuilder: (context, index) {
+                        final message = _messages[_messages.length - index - 1];
+                        final isMine = message['sender_id'] == widget.userId;
+                        return _ChatMessageBubble(
+                          body: message['body'] as String? ?? '',
+                          sender: isMine
+                              ? 'You'
+                              : message['sender_name'] as String? ??
+                                    widget.peerName,
+                          time: _chatTime(message['created_at']),
+                          isMine: isMine,
+                          primary: colors.primary,
+                        );
+                      },
+                    ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              decoration: BoxDecoration(
+                color: Theme.of(context).scaffoldBackgroundColor,
+                border: Border(top: BorderSide(color: colors.outlineVariant)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _composer,
+                      minLines: 1,
+                      maxLines: 4,
+                      maxLength: 4000,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        hintText: 'Write a message',
+                        counterText: '',
+                      ),
+                      onSubmitted: (_) => _sendMessage(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: IconButton.filled(
+                      tooltip: 'Send message',
+                      onPressed: _sending ? null : _sendMessage,
+                      icon: _sending
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.send_rounded),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChatMessageBubble extends StatelessWidget {
+  const _ChatMessageBubble({
+    required this.body,
+    required this.sender,
+    required this.time,
+    required this.isMine,
+    required this.primary,
+  });
+
+  final String body;
+  final String sender;
+  final String time;
+  final bool isMine;
+  final Color primary;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isMine ? primary : Colors.white;
+    final textColor = isMine ? Colors.white : const Color(0xff173b52);
+    return Align(
+      alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * .78,
+        ),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(18),
+            topRight: const Radius.circular(18),
+            bottomLeft: Radius.circular(isMine ? 18 : 4),
+            bottomRight: Radius.circular(isMine ? 4 : 18),
+          ),
+          border: isMine ? null : Border.all(color: const Color(0xffdce7e9)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              sender,
+              style: TextStyle(
+                color: textColor.withValues(alpha: .78),
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(body, style: TextStyle(color: textColor, height: 1.35)),
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.bottomRight,
+              child: Text(
+                time,
+                style: TextStyle(
+                  color: textColor.withValues(alpha: .72),
+                  fontSize: 10,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _chatTime(dynamic value) {
+  if (value is! String) return '';
+  final parsed = DateTime.tryParse(value)?.toLocal();
+  if (parsed == null) return '';
+  final hour = parsed.hour.toString().padLeft(2, '0');
+  final minute = parsed.minute.toString().padLeft(2, '0');
+  return '$hour:$minute';
 }
 
 class _BrandMark extends StatelessWidget {
@@ -2177,8 +2513,7 @@ class _Notice extends StatelessWidget {
   }
 }
 
-bool _requestCanBeRevoked(String status) =>
-    status == 'pending' || status == 'accepted';
+bool _requestCanBeWithdrawn(String status) => status == 'pending';
 
 String _dateLabel(dynamic value) {
   if (value is! String) return 'recently';

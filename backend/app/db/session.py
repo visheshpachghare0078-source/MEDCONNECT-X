@@ -30,7 +30,15 @@ def init_db() -> None:
     """Create all ORM tables for the current configured database."""
     # Import every model before create_all so tables are registered even when
     # callers initialize the database outside the API import path.
-    from app.models import appointment, care_connection, device_token, doctor_verification, profile, user  # noqa: F401
+    from app.models import (  # noqa: F401
+        appointment,
+        care_connection,
+        chat_message,
+        device_token,
+        doctor_verification,
+        profile,
+        user,
+    )
 
     Base.metadata.create_all(bind=engine)
 

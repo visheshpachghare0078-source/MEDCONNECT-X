@@ -73,7 +73,9 @@ The API liveness check is available at
 `http://localhost:8000/api/v1/health`. The mobile app uses the backend's
 registration/login JWT flow; Firebase Authentication and Supabase Auth are not
 used for app sign-in. Firebase push registration and generic connection alerts
-are implemented; background notification handling is not yet configured.
+are implemented; background notification handling is not yet configured. The
+chat MVP supports text messages over accepted patient-doctor connections and
+refreshes messages periodically; WebSocket delivery is not yet configured.
 
 ## Testing
 
