@@ -6,6 +6,7 @@ from .chat import router as chat_router
 from .connections import router as connections_router
 from .doctors import router as doctors_router
 from .notifications import router as notifications_router
+from .medical_records import router as medical_records_router
 from .profile import router as profile_router
 from .system import router as system_router
 
@@ -16,6 +17,7 @@ __all__ = [
     "connections_router",
     "doctors_router",
     "notifications_router",
+    "medical_records_router",
     "profile_router",
     "system_router",
 ]

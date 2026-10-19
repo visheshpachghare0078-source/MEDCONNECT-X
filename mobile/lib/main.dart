@@ -106,6 +106,36 @@ class _MedConnectAppState extends State<MedConnectApp> {
             ),
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xfff3f7f8),
+        textTheme: const TextTheme(
+          headlineSmall: TextStyle(
+            color: navy,
+            fontSize: 25,
+            height: 1.15,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -.55,
+          ),
+          titleLarge: TextStyle(
+            color: navy,
+            fontSize: 21,
+            height: 1.2,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -.35,
+          ),
+          titleMedium: TextStyle(
+            color: navy,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+          titleSmall: TextStyle(
+            color: navy,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
+          bodyLarge: TextStyle(color: navy, height: 1.4),
+          bodyMedium: TextStyle(color: navy, height: 1.35),
+          bodySmall: TextStyle(color: muted, height: 1.35),
+          labelLarge: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+        ),
         appBarTheme: const AppBarTheme(
           backgroundColor: Color(0xfff3f7f8),
           foregroundColor: navy,
@@ -117,8 +147,10 @@ class _MedConnectAppState extends State<MedConnectApp> {
         ),
         cardTheme: CardThemeData(
           color: Colors.white,
-          elevation: 0,
+          elevation: 1,
+          shadowColor: Color(0x12173b52),
           margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
             side: const BorderSide(color: Color(0xffe3ecee)),
@@ -167,6 +199,22 @@ class _MedConnectAppState extends State<MedConnectApp> {
               fontSize: 14,
             ),
           ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            foregroundColor: navy,
+            side: const BorderSide(color: outline),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(15),
+            ),
+            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        progressIndicatorTheme: const ProgressIndicatorThemeData(
+          color: brand,
+          linearTrackColor: Color(0xffdcebe8),
+          circularTrackColor: Color(0xffdcebe8),
         ),
         textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
@@ -298,7 +346,6 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -307,6 +354,8 @@ class _AuthScreenState extends State<AuthScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Card(
+                elevation: 4,
+                shadowColor: const Color(0xff173b52).withValues(alpha: .09),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(26),
                   side: const BorderSide(color: Color(0xffe3ecee)),
@@ -318,22 +367,50 @@ class _AuthScreenState extends State<AuthScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          children: [
-                            _BrandMark(color: colors.primary, size: 48),
-                            const SizedBox(width: 12),
-                            Text(
-                              'MEDCONNECT X',
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(
-                                    color: const Color(0xff173b52),
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: .5,
-                                  ),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xff087e78), Color(0xff116b70)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
                             ),
-                          ],
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(13),
+                                ),
+                                child: Image.asset(
+                                  'assets/branding/medconnect_logo.png',
+                                  height: 54,
+                                  fit: BoxFit.contain,
+                                  semanticLabel: 'MEDCONNECT X',
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              const Text(
+                                'Care, connected.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Color(0xffe0f1ee),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: .2,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 28),
+                        const SizedBox(height: 25),
                         Text(
                           _register ? 'Create your account' : 'Welcome back',
                           style: Theme.of(context).textTheme.headlineSmall
@@ -495,6 +572,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
   List<Map<String, dynamic>> _requests = [];
   List<Map<String, dynamic>> _connections = [];
   List<Map<String, dynamic>> _appointments = [];
+  List<Map<String, dynamic>> _medicalRecords = [];
   bool _loading = true;
   String? _error;
   String? _busyId;
@@ -532,6 +610,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
         widget.api.get('connections/requests/outgoing', token: widget.token),
         widget.api.get('connections', token: widget.token),
         widget.api.get('appointments', token: widget.token),
+        widget.api.get('medical-records', token: widget.token),
       ]);
       if (!mounted) return;
       setState(() {
@@ -539,6 +618,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
         _requests = _asRecords(results[1]);
         _connections = _asRecords(results[2]);
         _appointments = _asRecords(results[3]);
+        _medicalRecords = _asRecords(results[4]);
       });
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -668,6 +748,141 @@ class _PatientDashboardState extends State<PatientDashboard> {
     }
   }
 
+  Future<void> _addMedicalRecord() async {
+    final titleController = TextEditingController();
+    final notesController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    var category = 'visit_summary';
+    var recordedOn = DateTime.now();
+
+    final record = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Add a health record'),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: titleController,
+                    maxLength: 160,
+                    decoration: const InputDecoration(labelText: 'Title'),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Enter a title.'
+                        : null,
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: category,
+                    decoration: const InputDecoration(labelText: 'Type'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'visit_summary',
+                        child: Text('Visit summary'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'lab_result',
+                        child: Text('Lab result'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'prescription',
+                        child: Text('Prescription'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'imaging',
+                        child: Text('Imaging'),
+                      ),
+                      DropdownMenuItem(value: 'other', child: Text('Other')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => category = value);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: dialogContext,
+                          initialDate: recordedOn,
+                          firstDate: DateTime(1900),
+                          lastDate: DateTime.now(),
+                        );
+                        if (picked != null) {
+                          setDialogState(() => recordedOn = picked);
+                        }
+                      },
+                      icon: const Icon(Icons.calendar_today_outlined),
+                      label: Text(
+                        'Date: ${_dateLabel(recordedOn.toIso8601String())}',
+                      ),
+                    ),
+                  ),
+                  TextFormField(
+                    controller: notesController,
+                    minLines: 2,
+                    maxLines: 4,
+                    maxLength: 4000,
+                    decoration: const InputDecoration(
+                      labelText: 'Notes (optional)',
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (!formKey.currentState!.validate()) return;
+                final date = recordedOn;
+                Navigator.of(dialogContext).pop({
+                  'title': titleController.text.trim(),
+                  'category': category,
+                  'recorded_on':
+                      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+                  'notes': notesController.text.trim().isEmpty
+                      ? null
+                      : notesController.text.trim(),
+                });
+              },
+              child: const Text('Save record'),
+            ),
+          ],
+        ),
+      ),
+    );
+    titleController.dispose();
+    notesController.dispose();
+    if (record == null || !mounted) return;
+
+    setState(() => _busyId = 'medical-record');
+    try {
+      await widget.api.post(
+        'medical-records',
+        token: widget.token,
+        body: record,
+      );
+      if (mounted) _showMessage('Health record saved.');
+      await _load();
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
   void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -680,7 +895,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: _DashboardAppBar(
           user: widget.user,
@@ -693,6 +908,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
             Tab(icon: Icon(Icons.outgoing_mail), text: 'Requests'),
             Tab(icon: Icon(Icons.link_rounded), text: 'Connected'),
             Tab(icon: Icon(Icons.calendar_month_outlined), text: 'Visits'),
+            Tab(icon: Icon(Icons.folder_open_outlined), text: 'Records'),
           ],
         ),
         body: Column(
@@ -707,6 +923,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
                         _buildRequests(),
                         _buildConnections(),
                         _buildAppointments(),
+                        _buildMedicalRecords(),
                       ],
                     ),
             ),
@@ -1002,6 +1219,44 @@ class _PatientDashboardState extends State<PatientDashboard> {
       ],
     ),
   );
+
+  Widget _buildMedicalRecords() => RefreshIndicator(
+    onRefresh: _load,
+    child: ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+      children: [
+        const _SectionHeading(
+          title: 'Your health records',
+          subtitle: 'Keep short notes about visits, tests, and prescriptions',
+        ),
+        const SizedBox(height: 10),
+        const Text(
+          'Doctors can view these records while they are connected to your care.',
+          style: TextStyle(color: Color(0xff687f89), height: 1.4),
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _busyId == 'medical-record' ? null : _addMedicalRecord,
+          icon: const Icon(Icons.add_rounded),
+          label: _ButtonLabel(
+            label: 'Add a record',
+            busy: _busyId == 'medical-record',
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (_medicalRecords.isEmpty)
+          const _EmptyCard(
+            icon: Icons.folder_open_outlined,
+            title: 'No records yet',
+            subtitle: 'Add a visit note, lab result, or prescription summary.',
+          )
+        else
+          ..._medicalRecords.map(
+            (record) => _MedicalRecordCard(record: record),
+          ),
+      ],
+    ),
+  );
 }
 
 class DoctorDashboard extends StatefulWidget {
@@ -1172,6 +1427,19 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           connectionId: connection['id'] as String,
           peerName: connection['patient_name'] as String,
           userId: widget.user['id'] as String,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openPatientRecords(Map<String, dynamic> connection) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DoctorMedicalRecordsScreen(
+          api: widget.api,
+          token: widget.token,
+          connectionId: connection['id'] as String,
+          patientName: connection['patient_name'] as String,
         ),
       ),
     );
@@ -1545,10 +1813,20 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                       subtitle: Text(
                         'Connected ${_dateLabel(connection['responded_at'])}',
                       ),
-                      trailing: IconButton(
-                        tooltip: 'Message patient',
-                        onPressed: () => _openChat(connection),
-                        icon: const Icon(Icons.chat_bubble_outline_rounded),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Message patient',
+                            onPressed: () => _openChat(connection),
+                            icon: const Icon(Icons.chat_bubble_outline_rounded),
+                          ),
+                          IconButton(
+                            tooltip: 'View patient records',
+                            onPressed: () => _openPatientRecords(connection),
+                            icon: const Icon(Icons.folder_open_outlined),
+                          ),
+                        ],
                       ),
                     ),
                     Align(
@@ -1677,6 +1955,101 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   }
 }
 
+class DoctorMedicalRecordsScreen extends StatefulWidget {
+  const DoctorMedicalRecordsScreen({
+    required this.api,
+    required this.token,
+    required this.connectionId,
+    required this.patientName,
+    super.key,
+  });
+
+  final MedConnectApi api;
+  final String token;
+  final String connectionId;
+  final String patientName;
+
+  @override
+  State<DoctorMedicalRecordsScreen> createState() =>
+      _DoctorMedicalRecordsScreenState();
+}
+
+class _DoctorMedicalRecordsScreenState
+    extends State<DoctorMedicalRecordsScreen> {
+  List<Map<String, dynamic>> _records = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final result = await widget.api.get(
+        'connections/${widget.connectionId}/medical-records',
+        token: widget.token,
+      );
+      if (!mounted) return;
+      setState(() {
+        _records = (result as List)
+            .map((item) => Map<String, dynamic>.from(item as Map))
+            .toList();
+      });
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to load patient records.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text('${widget.patientName}’s records')),
+    body: Column(
+      children: [
+        if (_error != null) _ErrorBanner(message: _error!, onRetry: _load),
+        Expanded(
+          child: _loading
+              ? const _LoadingState(message: 'Loading patient records')
+              : _records.isEmpty
+              ? const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: _EmptyCard(
+                      icon: Icons.folder_open_outlined,
+                      title: 'No records shared',
+                      subtitle: 'This patient has not added any records yet.',
+                    ),
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+                  children: [
+                    const _SectionHeading(
+                      title: 'Patient health records',
+                      subtitle: 'Shared while this care connection is active',
+                    ),
+                    const SizedBox(height: 16),
+                    ..._records.map(
+                      (record) => _MedicalRecordCard(record: record),
+                    ),
+                  ],
+                ),
+        ),
+      ],
+    ),
+  );
+}
+
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
     required this.api,
@@ -1790,13 +2163,53 @@ class _ChatScreenState extends State<ChatScreen> {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.peerName),
+        title: Row(
+          children: [
+            const CircleAvatar(
+              radius: 18,
+              backgroundColor: Color(0xffe3f2ef),
+              foregroundColor: Color(0xff087e78),
+              child: Icon(Icons.person_outline_rounded, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    widget.peerName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const Text(
+                    'Secure care conversation',
+                    style: TextStyle(
+                      color: Color(0xff687f89),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
         actions: [
-          IconButton(
+          IconButton.filledTonal(
             tooltip: 'Refresh messages',
             onPressed: () => _loadMessages(),
             icon: const Icon(Icons.refresh_rounded),
+            style: IconButton.styleFrom(
+              backgroundColor: const Color(0xffe6f2f0),
+              foregroundColor: colors.primary,
+            ),
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: SafeArea(
@@ -1806,15 +2219,15 @@ class _ChatScreenState extends State<ChatScreen> {
               _ErrorBanner(message: _error!, onRetry: _loadMessages),
             Expanded(
               child: _loading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const _LoadingState(message: 'Loading conversation')
                   : _messages.isEmpty
                   ? const Center(
                       child: Padding(
-                        padding: EdgeInsets.all(28),
-                        child: Text(
-                          'No messages yet. Send a message to start the conversation.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Color(0xff687f89)),
+                        padding: EdgeInsets.all(24),
+                        child: _EmptyCard(
+                          icon: Icons.forum_outlined,
+                          title: 'Start a conversation',
+                          subtitle: 'Send a secure message to keep your care team connected.',
                         ),
                       ),
                     )
@@ -1839,9 +2252,9 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
             ),
             Container(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
               decoration: BoxDecoration(
-                color: Theme.of(context).scaffoldBackgroundColor,
+                color: Colors.white,
                 border: Border(top: BorderSide(color: colors.outlineVariant)),
               ),
               child: Row(
@@ -1857,6 +2270,10 @@ class _ChatScreenState extends State<ChatScreen> {
                       decoration: const InputDecoration(
                         hintText: 'Write a message',
                         counterText: '',
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
                       ),
                       onSubmitted: (_) => _sendMessage(),
                     ),
@@ -1871,7 +2288,10 @@ class _ChatScreenState extends State<ChatScreen> {
                           ? const SizedBox(
                               width: 18,
                               height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
                           : const Icon(Icons.send_rounded),
                     ),
@@ -1922,6 +2342,13 @@ class _ChatMessageBubble extends StatelessWidget {
             bottomRight: Radius.circular(isMine ? 4 : 18),
           ),
           border: isMine ? null : Border.all(color: const Color(0xffdce7e9)),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xff173b52).withValues(alpha: .06),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1964,23 +2391,19 @@ String _chatTime(dynamic value) {
 }
 
 class _BrandMark extends StatelessWidget {
-  const _BrandMark({required this.color, this.size = 42});
+  const _BrandMark({this.size = 42});
 
-  final Color color;
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(size * .32),
-    ),
-    child: Icon(
-      Icons.health_and_safety_rounded,
-      color: Colors.white,
-      size: size * .62,
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(size * .30),
+    child: Image.asset(
+      'assets/branding/medconnect_app_icon.png',
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+      semanticLabel: 'MEDCONNECT X icon',
     ),
   );
 }
@@ -2006,7 +2429,7 @@ class _DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
       titleSpacing: 18,
       title: Row(
         children: [
-          _BrandMark(color: Theme.of(context).colorScheme.primary, size: 42),
+          const _BrandMark(size: 42),
           const SizedBox(width: 11),
           Expanded(
             child: Column(
@@ -2039,17 +2462,25 @@ class _DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
         ],
       ),
       actions: [
-        IconButton(
+        IconButton.filledTonal(
           tooltip: 'Refresh',
           onPressed: onRefresh,
           icon: const Icon(Icons.refresh_rounded),
+          style: IconButton.styleFrom(
+            backgroundColor: const Color(0xffe6f2f0),
+            foregroundColor: Theme.of(context).colorScheme.primary,
+          ),
         ),
-        IconButton(
+        IconButton.filledTonal(
           tooltip: 'Sign out',
           onPressed: onSignOut,
           icon: const Icon(Icons.logout_rounded),
+          style: IconButton.styleFrom(
+            backgroundColor: const Color(0xffe6f2f0),
+            foregroundColor: Theme.of(context).colorScheme.secondary,
+          ),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 10),
       ],
     );
   }
@@ -2066,14 +2497,22 @@ class _DashboardTabs extends StatelessWidget {
     child: Container(
       decoration: const BoxDecoration(
         color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         border: Border(top: BorderSide(color: Color(0xffe3ecee))),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x10173b52),
+            blurRadius: 16,
+            offset: Offset(0, -5),
+          ),
+        ],
       ),
       child: TabBar(
         tabs: tabs,
-        indicatorSize: TabBarIndicatorSize.label,
+        indicatorSize: TabBarIndicatorSize.tab,
         splashBorderRadius: BorderRadius.circular(14),
         padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
-        labelPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 7),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
         labelColor: Theme.of(context).colorScheme.primary,
         unselectedLabelColor: const Color(0xff71858d),
         labelStyle: const TextStyle(
@@ -2231,11 +2670,24 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (status) {
+    final color = switch (status.toLowerCase()) {
       'accepted' || 'confirmed' => const Color(0xff247453),
       'rejected' || 'declined' => const Color(0xffa13c38),
       'revoked' || 'cancelled' => Colors.blueGrey,
       _ => const Color(0xff956517),
+    };
+    final label = switch (status.toLowerCase()) {
+      'pending' => 'Pending',
+      'accepted' => 'Accepted',
+      'rejected' => 'Rejected',
+      'revoked' => 'Revoked',
+      'confirmed' => 'Confirmed',
+      'declined' => 'Declined',
+      'cancelled' => 'Cancelled',
+      _ =>
+        status.isEmpty
+            ? 'Unknown'
+            : '${status[0].toUpperCase()}${status.substring(1)}',
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
@@ -2244,7 +2696,7 @@ class _StatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        '${status[0].toUpperCase()}${status.substring(1)}',
+        label,
         style: TextStyle(
           color: color,
           fontSize: 11,
@@ -2268,12 +2720,12 @@ class _EmptyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
       child: Column(
         children: [
           Container(
-            width: 60,
-            height: 60,
+            width: 56,
+            height: 56,
             decoration: BoxDecoration(
               color: const Color(0xffe9f5f2),
               borderRadius: BorderRadius.circular(20),
@@ -2288,17 +2740,14 @@ class _EmptyCard extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            style: Theme.of(context).textTheme.titleSmall,
           ),
           const SizedBox(height: 5),
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.blueGrey.shade600,
-              height: 1.4,
-              fontSize: 13,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: Colors.blueGrey.shade600),
           ),
         ],
       ),
@@ -2358,6 +2807,91 @@ class _StatusCard extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _MedicalRecordCard extends StatelessWidget {
+  const _MedicalRecordCard({required this.record});
+
+  final Map<String, dynamic> record;
+
+  @override
+  Widget build(BuildContext context) {
+    final notes = record['notes'] as String?;
+    final category = _recordCategoryLabel(record['category']);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: const Color(0xffe8f4f1),
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: const Icon(
+                Icons.description_outlined,
+                color: Color(0xff087e78),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    record['title'] as String,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xffe8f4f1),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          category,
+                          style: const TextStyle(
+                            color: Color(0xff087e78),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        _dateLabel(record['recorded_on']),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                  if (notes?.isNotEmpty ?? false) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      notes!,
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: const Color(0xff526f7b)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _ErrorBanner extends StatelessWidget {
@@ -2521,6 +3055,14 @@ String _dateLabel(dynamic value) {
   if (date == null) return 'recently';
   return '${date.day}/${date.month}/${date.year}';
 }
+
+String _recordCategoryLabel(dynamic value) => switch (value) {
+  'visit_summary' => 'Visit summary',
+  'lab_result' => 'Lab result',
+  'prescription' => 'Prescription',
+  'imaging' => 'Imaging',
+  _ => 'Other',
+};
 
 String _appointmentTime(String value) {
   final date = DateTime.tryParse(value)?.toLocal();

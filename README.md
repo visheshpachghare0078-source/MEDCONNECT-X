@@ -75,7 +75,9 @@ registration/login JWT flow; Firebase Authentication and Supabase Auth are not
 used for app sign-in. Firebase push registration and generic connection alerts
 are implemented; background notification handling is not yet configured. The
 chat MVP supports text messages over accepted patient-doctor connections and
-refreshes messages periodically; WebSocket delivery is not yet configured.
+refreshes messages periodically; WebSocket delivery is not yet configured. The
+medical-records MVP stores patient-created text summaries, visible to their
+currently connected doctors; file uploads are not configured. Use test data only.
 
 ## Testing
 

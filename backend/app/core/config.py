@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     supabase_anon_key: str | None = None
     supabase_service_role_key: str | None = None
     firebase_credentials_path: str | None = None
+    daily_api_key: str | None = None
     jwt_secret: str | None = None
 
     model_config = SettingsConfigDict(

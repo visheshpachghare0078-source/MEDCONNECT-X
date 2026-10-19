@@ -9,6 +9,7 @@ from app.api.v1.routes import (
     chat_router,
     connections_router,
     doctors_router,
+    medical_records_router,
     notifications_router,
     profile_router,
     system_router,
@@ -46,6 +47,7 @@ def create_app() -> FastAPI:
     application.include_router(notifications_router, prefix="/api/v1")
     application.include_router(appointments_router, prefix="/api/v1")
     application.include_router(chat_router, prefix="/api/v1")
+    application.include_router(medical_records_router, prefix="/api/v1")
     application.include_router(connections_router, prefix="/api/v1")
     return application
 

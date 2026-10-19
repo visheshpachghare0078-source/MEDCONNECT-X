@@ -36,6 +36,7 @@ def init_db() -> None:
         chat_message,
         device_token,
         doctor_verification,
+        medical_record,
         profile,
         user,
     )

@@ -7,3 +7,11 @@ class ResourceNotFoundError(Exception):
 
 class ConflictError(Exception):
     """Raised when a requested state transition is not currently allowed."""
+
+
+class VideoCallUnavailableError(Exception):
+    """Raised when a video session cannot be issued or joined."""
+
+
+class VideoProviderError(Exception):
+    """Raised when the external video provider cannot create a session."""

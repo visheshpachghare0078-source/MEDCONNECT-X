@@ -1,11 +1,11 @@
 {
-    "name": "medconnect_mobile",
-    "short_name": "medconnect_mobile",
+    "name": "MEDCONNECT X",
+    "short_name": "MEDCONNECT X",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#E8F4F1",
+    "theme_color": "#087E78",
+    "description": "Care coordination for patients and doctors.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

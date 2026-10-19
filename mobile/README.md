@@ -4,8 +4,10 @@ This directory contains the Flutter and Dart mobile application for doctors and 
 
 The current app includes account registration/sign-in, doctor credential submission,
 patient doctor discovery, patient-doctor connection requests and decisions, and
-appointment scheduling and text chat for connected patients and doctors. Chat
-refreshes messages periodically; it does not yet use WebSockets or attachments.
+appointment scheduling, text chat, and text health records. Patients can add
+and view records; connected doctors can read them while the connection remains
+active. Chat refreshes messages periodically; it does not yet use WebSockets or
+attachments. Health records currently support notes only, not file uploads.
 Access tokens are kept in memory for the current session; sign in again after
 closing the app.
 

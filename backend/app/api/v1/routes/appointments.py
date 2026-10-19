@@ -5,8 +5,15 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.core.deps import require_roles
 from app.models.user import User
 from app.schemas.appointments import AppointmentCreate, AppointmentDecision, AppointmentResponse
+from app.schemas.video_calls import VideoCallSessionResponse
 from app.services.appointment_service import AppointmentService
-from app.services.errors import ConflictError, ResourceNotFoundError
+from app.services.errors import (
+    ConflictError,
+    ResourceNotFoundError,
+    VideoCallUnavailableError,
+    VideoProviderError,
+)
+from app.services.video_call_service import VideoCallService
 
 router = APIRouter()
 
@@ -73,3 +80,22 @@ def cancel_appointment(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ConflictError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.post(
+    "/appointments/{appointment_id}/video-session",
+    response_model=VideoCallSessionResponse,
+    tags=["appointments"],
+)
+def create_video_session(
+    appointment_id: str,
+    user: User = Depends(require_roles("patient", "doctor")),
+) -> VideoCallSessionResponse:
+    try:
+        return VideoCallService.create_session(user, appointment_id)
+    except ResourceNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except VideoCallUnavailableError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except VideoProviderError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
