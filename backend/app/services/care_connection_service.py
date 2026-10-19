@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal, init_db
+from app.models.appointment import Appointment
 from app.models.care_connection import CareConnection
 from app.models.user import User
 from app.repositories.care_connection_repository import CareConnectionRepository
@@ -125,12 +127,37 @@ class CareConnectionService:
                 raise ResourceNotFoundError("Connection not found.")
             if connection.status not in {"pending", "accepted"}:
                 raise ConflictError("Only pending or accepted connections can be revoked.")
+            appointment_ids = [
+                item.id
+                for item in session.query(Appointment)
+                .filter(
+                    Appointment.connection_id == connection.id,
+                    Appointment.status.in_(("pending", "confirmed")),
+                )
+                .all()
+            ]
+            if appointment_ids:
+                session.query(Appointment).filter(Appointment.id.in_(appointment_ids)).update(
+                    {
+                        Appointment.status: "cancelled",
+                        Appointment.cancelled_at: datetime.now(timezone.utc),
+                    },
+                    synchronize_session=False,
+                )
             connection = repository.update_status(
                 connection,
                 status="revoked",
                 actor_id=user.id,
             )
-            return cls._response(session, connection)
+            response = cls._response(session, connection)
+            other_user_id = connection.doctor_id if user.id == connection.patient_id else connection.patient_id
+        if appointment_ids:
+            NotificationService.send_to_user(
+                other_user_id,
+                title="Appointment cancelled",
+                body="A care connection was closed and its appointments were cancelled.",
+            )
+        return response
 
     @staticmethod
     def _response(session: Session, connection: CareConnection) -> ConnectionResponse:

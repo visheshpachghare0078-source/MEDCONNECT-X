@@ -22,10 +22,16 @@ class FirebaseMessagingService {
       final permission = await _messaging.requestPermission();
       if (permission.authorizationStatus == AuthorizationStatus.denied) return;
 
+      // The backend sends with firebase_admin.messaging.send(), which expects
+      // an FCM registration token rather than the Firebase Installation ID.
+      // ignore: deprecated_member_use
       final token = await _messaging.getToken();
       if (token != null) await _syncToken(token);
 
       await _tokenRefreshSubscription?.cancel();
+      // Keep tracking FCM registration-token rotation until the backend moves
+      // to Firebase Installation ID direct-send support.
+      // ignore: deprecated_member_use
       _tokenRefreshSubscription = _messaging.onTokenRefresh.listen((token) {
         unawaited(_syncToken(token));
       });

@@ -29,6 +29,7 @@ The backend currently includes these API workflows:
 - `GET /api/v1/doctors` lists verified doctors, with optional `query`, `specialty`, and `limit` filters.
 - `POST /api/v1/connections/requests` lets a patient request a connection with a verified doctor. Patients can check request status with `GET /api/v1/connections/requests/outgoing`; doctors can list pending requests with `GET /api/v1/connections/requests/incoming` and accept or reject them with `PATCH /api/v1/connections/requests/{request_id}`.
 - `GET /api/v1/connections` lists accepted connections for the signed-in patient or doctor. Either participant can revoke a pending or accepted connection with `DELETE /api/v1/connections/{connection_id}`.
+- Patients can request a future appointment on an accepted connection with `POST /api/v1/appointments`. Both participants can list appointments with `GET /api/v1/appointments`; doctors confirm or decline pending requests with `PATCH /api/v1/appointments/{appointment_id}`, and either participant can cancel a pending or confirmed visit with `DELETE /api/v1/appointments/{appointment_id}`.
 
 The API uses the configured `DATABASE_URL`; without one, it uses an in-memory SQLite database for local development. Docker Compose configures local PostgreSQL. Tables are currently created from SQLAlchemy metadata, so production database migrations still need to be added.
 
@@ -40,6 +41,7 @@ The React admin app can call the API from the local Vite origins listed in `CORS
 2. An administrator reviews pending items from `/api/v1/admin/doctor-verifications` and sends `{"decision":"approved"}` or `{"decision":"rejected","note":"..."}` to the review endpoint.
 3. A patient finds an approved doctor in `/api/v1/doctors` and sends that doctor's `doctor_id` to `/api/v1/connections/requests`.
 4. The doctor accepts or rejects the request. Patients can check sent-request status, and either participant can revoke an active connection.
+5. A connected patient proposes an appointment using ISO 8601 timestamps with timezone offsets. The doctor confirms or declines; overlapping confirmed appointments for the same doctor are rejected. Revoking a care connection cancels its pending and confirmed appointments.
 
 All of these endpoints use the access token returned by register or login in the `Authorization: Bearer <token>` header. Admin review requires a separately provisioned admin account.
 

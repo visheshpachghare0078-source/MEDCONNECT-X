@@ -9,7 +9,7 @@ MEDCONNECT X is a healthcare communication and care-coordination platform for do
 - PostgreSQL through Supabase
 - SQLAlchemy and Pydantic
 - FastAPI-managed JWT authentication
-- Firebase Core and Firebase Admin configured; Firebase Messaging flows are not yet implemented
+- Firebase Core, Firebase Admin, device-token registration, and generic connection alerts
 - PyTorch, scikit-learn, and Hugging Face Transformers for isolated ML work
 - React or Next.js for the admin dashboard
 - Docker and Git/GitHub
@@ -39,8 +39,8 @@ tests/     Cross-module integration and end-to-end test areas
 5. Authentication
 6. Doctor/patient profiles
 7. Doctor-patient connections
-8. Chat and realtime communication
-9. Appointments
+8. Appointments
+9. Chat and realtime communication
 10. Medical records
 11. Prescriptions and medications
 12. Notifications
@@ -72,7 +72,8 @@ service-account file under the ignored `backend/secrets/` directory.
 The API liveness check is available at
 `http://localhost:8000/api/v1/health`. The mobile app uses the backend's
 registration/login JWT flow; Firebase Authentication and Supabase Auth are not
-used for app sign-in.
+used for app sign-in. Firebase push registration and generic connection alerts
+are implemented; background notification handling is not yet configured.
 
 ## Testing
 

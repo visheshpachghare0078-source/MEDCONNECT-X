@@ -23,7 +23,7 @@ class MedConnectApp extends StatefulWidget {
 
 class _MedConnectAppState extends State<MedConnectApp> {
   final _api = MedConnectApi();
-  final _notifications = FirebaseMessagingService();
+  FirebaseMessagingService? _notifications;
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   StreamSubscription<RemoteMessage>? _foregroundMessages;
   String? _token;
@@ -32,13 +32,17 @@ class _MedConnectAppState extends State<MedConnectApp> {
   @override
   void initState() {
     super.initState();
-    _foregroundMessages = FirebaseMessaging.onMessage.listen((message) {
-      final notification = message.notification;
-      final text = notification?.body ?? notification?.title;
-      if (text != null) {
-        _messengerKey.currentState?.showSnackBar(SnackBar(content: Text(text)));
-      }
-    });
+    if (Firebase.apps.isNotEmpty) {
+      _foregroundMessages = FirebaseMessaging.onMessage.listen((message) {
+        final notification = message.notification;
+        final text = notification?.body ?? notification?.title;
+        if (text != null) {
+          _messengerKey.currentState?.showSnackBar(
+            SnackBar(content: Text(text)),
+          );
+        }
+      });
+    }
   }
 
   @override
@@ -52,13 +56,21 @@ class _MedConnectAppState extends State<MedConnectApp> {
       _token = token;
       _user = user;
     });
-    unawaited(_notifications.registerDevice(api: _api, accessToken: token));
+    if (Firebase.apps.isNotEmpty) {
+      _notifications ??= FirebaseMessagingService();
+      unawaited(_notifications!.registerDevice(api: _api, accessToken: token));
+    }
   }
 
   void _signOut() {
     final token = _token;
     if (token != null) {
-      unawaited(_notifications.unregisterDevice(api: _api, accessToken: token));
+      final notifications = _notifications;
+      if (notifications != null) {
+        unawaited(
+          notifications.unregisterDevice(api: _api, accessToken: token),
+        );
+      }
     }
     setState(() {
       _token = null;
@@ -69,32 +81,47 @@ class _MedConnectAppState extends State<MedConnectApp> {
   @override
   Widget build(BuildContext context) {
     const brand = Color(0xff087e78);
+    const navy = Color(0xff173b52);
+    const muted = Color(0xff687f89);
+    const outline = Color(0xffdce7e9);
     return MaterialApp(
       scaffoldMessengerKey: _messengerKey,
       title: 'MEDCONNECT X',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: brand,
-          surface: const Color(0xfff7faf9),
-        ),
+        colorScheme:
+            ColorScheme.fromSeed(
+              seedColor: brand,
+              surface: const Color(0xfff8fbfc),
+            ).copyWith(
+              primary: brand,
+              onPrimary: Colors.white,
+              secondary: navy,
+              onSecondary: Colors.white,
+              surface: const Color(0xfff8fbfc),
+              onSurface: navy,
+              outline: outline,
+              error: const Color(0xffb54745),
+              errorContainer: const Color(0xffffe9e7),
+              onErrorContainer: const Color(0xff8d302e),
+            ),
         useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xfff3f7f6),
+        scaffoldBackgroundColor: const Color(0xfff3f7f8),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xfff3f7f6),
-          foregroundColor: Color(0xff173b3a),
+          backgroundColor: Color(0xfff3f7f8),
+          foregroundColor: navy,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: false,
-          toolbarHeight: 72,
+          toolbarHeight: 68,
         ),
         cardTheme: CardThemeData(
           color: Colors.white,
           elevation: 0,
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: Color(0xffe4ece9)),
+            borderRadius: BorderRadius.circular(22),
+            side: const BorderSide(color: Color(0xffe3ecee)),
           ),
         ),
         inputDecorationTheme: InputDecorationTheme(
@@ -102,47 +129,78 @@ class _MedConnectAppState extends State<MedConnectApp> {
           fillColor: Colors.white,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
-            vertical: 16,
+            vertical: 15,
           ),
-          labelStyle: const TextStyle(color: Color(0xff607674)),
-          hintStyle: const TextStyle(color: Color(0xff8a9a98)),
+          labelStyle: const TextStyle(color: muted),
+          hintStyle: const TextStyle(color: Color(0xff8b9da4)),
+          prefixIconColor: muted,
+          suffixIconColor: muted,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xffdce7e4)),
+            borderSide: const BorderSide(color: outline),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xffdce7e4)),
+            borderSide: const BorderSide(color: outline),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
             borderSide: const BorderSide(color: brand, width: 1.6),
           ),
+          errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Color(0xffb54745)),
+          ),
+          focusedErrorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Color(0xffb54745), width: 1.6),
+          ),
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            minimumSize: const Size(48, 50),
+            minimumSize: const Size(48, 52),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(15),
+              borderRadius: BorderRadius.circular(16),
             ),
-            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+            textStyle: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
         ),
         textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
             foregroundColor: brand,
-            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+            minimumSize: const Size(48, 44),
+            textStyle: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
           ),
         ),
-        tabBarTheme: const TabBarThemeData(
+        snackBarTheme: SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: navy,
+          contentTextStyle: const TextStyle(color: Colors.white),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        tabBarTheme: TabBarThemeData(
           labelColor: brand,
-          unselectedLabelColor: Color(0xff718381),
-          indicatorColor: brand,
+          unselectedLabelColor: muted,
           dividerColor: Colors.transparent,
-          labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+          indicator: BoxDecoration(
+            color: const Color(0xffe3f2ef),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          labelStyle: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 11,
+          ),
           unselectedLabelStyle: TextStyle(
             fontWeight: FontWeight.w600,
-            fontSize: 12,
+            fontSize: 11,
           ),
         ),
       ),
@@ -245,16 +303,16 @@ class _AuthScreenState extends State<AuthScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Card(
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(28),
-                  side: const BorderSide(color: Color(0xffe4ece9)),
+                  borderRadius: BorderRadius.circular(26),
+                  side: const BorderSide(color: Color(0xffe3ecee)),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(26),
+                  padding: const EdgeInsets.all(24),
                   child: Form(
                     key: _formKey,
                     child: Column(
@@ -268,19 +326,19 @@ class _AuthScreenState extends State<AuthScreen> {
                               'MEDCONNECT X',
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(
-                                    color: const Color(0xff173b3a),
+                                    color: const Color(0xff173b52),
                                     fontWeight: FontWeight.w800,
-                                    letterSpacing: .4,
+                                    letterSpacing: .5,
                                   ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 30),
+                        const SizedBox(height: 28),
                         Text(
                           _register ? 'Create your account' : 'Welcome back',
                           style: Theme.of(context).textTheme.headlineSmall
                               ?.copyWith(
-                                color: const Color(0xff173b3a),
+                                color: const Color(0xff173b52),
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -.5,
                               ),
@@ -289,7 +347,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         Text(
                           'Secure care coordination for patients and doctors.',
                           style: TextStyle(
-                            color: Colors.blueGrey.shade600,
+                            color: Colors.blueGrey.shade700,
                             height: 1.45,
                           ),
                         ),
@@ -299,6 +357,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             controller: _name,
                             decoration: const InputDecoration(
                               labelText: 'Full name',
+                              prefixIcon: Icon(Icons.person_outline_rounded),
                             ),
                             textCapitalization: TextCapitalization.words,
                             textInputAction: TextInputAction.next,
@@ -313,6 +372,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             initialValue: _role,
                             decoration: const InputDecoration(
                               labelText: 'I am a',
+                              prefixIcon: Icon(Icons.badge_outlined),
                             ),
                             items: const [
                               DropdownMenuItem(
@@ -333,6 +393,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           controller: _email,
                           decoration: const InputDecoration(
                             labelText: 'Email address',
+                            prefixIcon: Icon(Icons.alternate_email_rounded),
                           ),
                           keyboardType: TextInputType.emailAddress,
                           autocorrect: false,
@@ -348,6 +409,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           controller: _password,
                           decoration: InputDecoration(
                             labelText: 'Password',
+                            prefixIcon: const Icon(Icons.lock_outline_rounded),
                             suffixIcon: IconButton(
                               tooltip: _obscurePassword
                                   ? 'Show password'
@@ -377,12 +439,9 @@ class _AuthScreenState extends State<AuthScreen> {
                         const SizedBox(height: 22),
                         FilledButton(
                           onPressed: _busy ? null : _submit,
-                          child: Text(
-                            _busy
-                                ? 'Please wait…'
-                                : _register
-                                ? 'Create account'
-                                : 'Sign in',
+                          child: _ButtonLabel(
+                            label: _register ? 'Create account' : 'Sign in',
+                            busy: _busy,
                           ),
                         ),
                         TextButton(
@@ -435,6 +494,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
   List<Map<String, dynamic>> _doctors = [];
   List<Map<String, dynamic>> _requests = [];
   List<Map<String, dynamic>> _connections = [];
+  List<Map<String, dynamic>> _appointments = [];
   bool _loading = true;
   String? _error;
   String? _busyId;
@@ -471,12 +531,14 @@ class _PatientDashboardState extends State<PatientDashboard> {
         ),
         widget.api.get('connections/requests/outgoing', token: widget.token),
         widget.api.get('connections', token: widget.token),
+        widget.api.get('appointments', token: widget.token),
       ]);
       if (!mounted) return;
       setState(() {
         _doctors = _asRecords(results[0]);
         _requests = _asRecords(results[1]);
         _connections = _asRecords(results[2]);
+        _appointments = _asRecords(results[3]);
       });
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -527,6 +589,71 @@ class _PatientDashboardState extends State<PatientDashboard> {
     }
   }
 
+  Future<void> _scheduleAppointment(Map<String, dynamic> connection) async {
+    final now = DateTime.now();
+    final initial = now.add(const Duration(days: 1));
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
+    if (time == null || !mounted) return;
+    final start = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    if (!start.isAfter(DateTime.now())) {
+      _showMessage('Choose a future appointment time.', isError: true);
+      return;
+    }
+    setState(() => _busyId = connection['id'] as String);
+    try {
+      await widget.api.post(
+        'appointments',
+        token: widget.token,
+        body: {
+          'connection_id': connection['id'],
+          'starts_at': start.toUtc().toIso8601String(),
+          'ends_at': start
+              .add(const Duration(minutes: 30))
+              .toUtc()
+              .toIso8601String(),
+        },
+      );
+      if (mounted) _showMessage('Appointment request sent.');
+      await _load();
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  Future<void> _cancelAppointment(String appointmentId) async {
+    setState(() => _busyId = appointmentId);
+    try {
+      await widget.api.delete(
+        'appointments/$appointmentId',
+        token: widget.token,
+      );
+      if (mounted) _showMessage('Appointment cancelled.');
+      await _load();
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
   void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -539,7 +666,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: _DashboardAppBar(
           user: widget.user,
@@ -551,6 +678,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
             Tab(icon: Icon(Icons.search_rounded), text: 'Find care'),
             Tab(icon: Icon(Icons.outgoing_mail), text: 'Requests'),
             Tab(icon: Icon(Icons.link_rounded), text: 'Connected'),
+            Tab(icon: Icon(Icons.calendar_month_outlined), text: 'Visits'),
           ],
         ),
         body: Column(
@@ -558,12 +686,13 @@ class _PatientDashboardState extends State<PatientDashboard> {
             if (_error != null) _ErrorBanner(message: _error!, onRetry: _load),
             Expanded(
               child: _loading && _doctors.isEmpty
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const _LoadingState(message: 'Loading your care dashboard')
                   : TabBarView(
                       children: [
                         _buildDirectory(),
                         _buildRequests(),
                         _buildConnections(),
+                        _buildAppointments(),
                       ],
                     ),
             ),
@@ -675,12 +804,10 @@ class _PatientDashboardState extends State<PatientDashboard> {
                           onPressed: _busyId == id
                               ? null
                               : () => _requestConnection(id),
-                          child: Text(
-                            _busyId == id
-                                ? 'Sending…'
-                                : status == null
-                                ? 'Request'
-                                : 'Again',
+                          child: _ButtonLabel(
+                            label: status == null ? 'Request' : 'Again',
+                            busy: _busyId == id,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                     ],
@@ -756,20 +883,95 @@ class _PatientDashboardState extends State<PatientDashboard> {
           ..._connections.map(
             (connection) => Card(
               margin: const EdgeInsets.only(bottom: 10),
-              child: ListTile(
-                title: Text(connection['doctor_name'] as String),
-                subtitle: Text(connection['specialty'] as String),
-                leading: const CircleAvatar(
-                  child: Icon(Icons.verified_user_outlined),
-                ),
-                trailing: TextButton(
-                  onPressed: _busyId == connection['id']
-                      ? null
-                      : () => _revoke(connection['id'] as String),
-                  child: Text(
-                    _busyId == connection['id'] ? 'Saving…' : 'Revoke',
+              child: Column(
+                children: [
+                  ListTile(
+                    title: Text(connection['doctor_name'] as String),
+                    subtitle: Text(connection['specialty'] as String),
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.verified_user_outlined),
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Request appointment',
+                      onPressed: _busyId == connection['id']
+                          ? null
+                          : () => _scheduleAppointment(connection),
+                      icon: const Icon(Icons.calendar_month_outlined),
+                    ),
                   ),
-                ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _busyId == connection['id']
+                          ? null
+                          : () => _revoke(connection['id'] as String),
+                      child: Text(
+                        _busyId == connection['id']
+                            ? 'Saving…'
+                            : 'Revoke connection',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _buildAppointments() => RefreshIndicator(
+    onRefresh: _load,
+    child: ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+      children: [
+        const _SectionHeading(
+          title: 'Your appointments',
+          subtitle: 'Requests and confirmed visits with your care team',
+        ),
+        const SizedBox(height: 16),
+        if (_appointments.isEmpty)
+          const _EmptyCard(
+            icon: Icons.calendar_month_outlined,
+            title: 'No appointments yet',
+            subtitle: 'Request a 30-minute visit from a connected doctor.',
+          )
+        else
+          ..._appointments.map(
+            (appointment) => Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Column(
+                children: [
+                  ListTile(
+                    title: Text(appointment['doctor_name'] as String),
+                    subtitle: Text(
+                      '${_appointmentTime(appointment['starts_at'] as String)} · ${appointment['specialty']}',
+                    ),
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.medical_services_outlined),
+                    ),
+                    trailing: _StatusChip(
+                      status: appointment['status'] as String,
+                    ),
+                  ),
+                  if (appointment['status'] == 'pending' ||
+                      appointment['status'] == 'confirmed')
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _busyId == appointment['id']
+                            ? null
+                            : () => _cancelAppointment(
+                                appointment['id'] as String,
+                              ),
+                        child: Text(
+                          _busyId == appointment['id']
+                              ? 'Saving…'
+                              : 'Cancel appointment',
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -803,6 +1005,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   Map<String, dynamic>? _verification;
   List<Map<String, dynamic>> _requests = [];
   List<Map<String, dynamic>> _connections = [];
+  List<Map<String, dynamic>> _appointments = [];
   bool _loading = true;
   bool _submitting = false;
   String? _busyId;
@@ -845,19 +1048,23 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       }
       List<Map<String, dynamic>> requests = [];
       List<Map<String, dynamic>> connections = [];
+      List<Map<String, dynamic>> appointments = [];
       if (verification?['status'] == 'approved') {
         final results = await Future.wait([
           widget.api.get('connections/requests/incoming', token: widget.token),
           widget.api.get('connections', token: widget.token),
+          widget.api.get('appointments', token: widget.token),
         ]);
         requests = _asRecords(results[0]);
         connections = _asRecords(results[1]);
+        appointments = _asRecords(results[2]);
       }
       if (!mounted) return;
       setState(() {
         _verification = verification;
         _requests = requests;
         _connections = connections;
+        _appointments = appointments;
       });
       if (verification != null && _specialty.text.isEmpty) {
         _specialty.text = verification['specialty'] as String? ?? '';
@@ -932,6 +1139,48 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     }
   }
 
+  Future<void> _respondToAppointment(
+    String appointmentId,
+    String decision,
+  ) async {
+    setState(() => _busyId = appointmentId);
+    try {
+      await widget.api.patch(
+        'appointments/$appointmentId',
+        token: widget.token,
+        body: {'decision': decision},
+      );
+      if (mounted) {
+        _showMessage(
+          decision == 'confirmed'
+              ? 'Appointment confirmed.'
+              : 'Appointment declined.',
+        );
+      }
+      await _load();
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  Future<void> _cancelAppointment(String appointmentId) async {
+    setState(() => _busyId = appointmentId);
+    try {
+      await widget.api.delete(
+        'appointments/$appointmentId',
+        token: widget.token,
+      );
+      if (mounted) _showMessage('Appointment cancelled.');
+      await _load();
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
   void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -944,7 +1193,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: _DashboardAppBar(
           user: widget.user,
@@ -956,6 +1205,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             Tab(icon: Icon(Icons.verified_user_outlined), text: 'Verify'),
             Tab(icon: Icon(Icons.inbox_outlined), text: 'Requests'),
             Tab(icon: Icon(Icons.people_outline), text: 'Connected'),
+            Tab(icon: Icon(Icons.calendar_month_outlined), text: 'Visits'),
           ],
         ),
         body: Column(
@@ -963,12 +1213,13 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             if (_error != null) _ErrorBanner(message: _error!, onRetry: _load),
             Expanded(
               child: _loading && _verification == null
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const _LoadingState(message: 'Loading your practice')
                   : TabBarView(
                       children: [
                         _buildVerification(),
                         _buildRequests(),
                         _buildConnections(),
+                        _buildAppointments(),
                       ],
                     ),
             ),
@@ -1092,7 +1343,16 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         const SizedBox(height: 18),
         FilledButton.icon(
           onPressed: _submitting ? null : _submitVerification,
-          icon: const Icon(Icons.send_outlined),
+          icon: _submitting
+              ? SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Theme.of(context).colorScheme.onPrimary,
+                  ),
+                )
+              : const Icon(Icons.send_outlined),
           label: Text(_submitting ? 'Submitting…' : 'Submit for review'),
         ),
         const SizedBox(height: 14),
@@ -1189,8 +1449,9 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                                     request['id'] as String,
                                     'accepted',
                                   ),
-                            child: Text(
-                              _busyId == request['id'] ? 'Saving…' : 'Accept',
+                            child: _ButtonLabel(
+                              label: 'Accept',
+                              busy: _busyId == request['id'],
                             ),
                           ),
                         ],
@@ -1259,6 +1520,111 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       ),
     );
   }
+
+  Widget _buildAppointments() {
+    if (_verification?['status'] != 'approved') {
+      return const Padding(
+        padding: EdgeInsets.all(18),
+        child: _EmptyCard(
+          icon: Icons.lock_outline,
+          title: 'Verification required',
+          subtitle: 'Appointments become available after your credentials are approved.',
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+        children: [
+          const _SectionHeading(
+            title: 'Appointments',
+            subtitle: 'Review patient requests and manage scheduled visits',
+          ),
+          const SizedBox(height: 16),
+          if (_appointments.isEmpty)
+            const _EmptyCard(
+              icon: Icons.calendar_month_outlined,
+              title: 'No appointments yet',
+              subtitle: 'Patient appointment requests will appear here.',
+            )
+          else
+            ..._appointments.map(
+              (appointment) => Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: Column(
+                  children: [
+                    ListTile(
+                      title: Text(appointment['patient_name'] as String),
+                      subtitle: Text(
+                        _appointmentTime(appointment['starts_at'] as String),
+                      ),
+                      leading: const CircleAvatar(
+                        child: Icon(Icons.person_outline),
+                      ),
+                      trailing: _StatusChip(
+                        status: appointment['status'] as String,
+                      ),
+                    ),
+                    if (appointment['status'] == 'pending' ||
+                        appointment['status'] == 'confirmed')
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          left: 12,
+                          right: 12,
+                          bottom: 8,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            if (appointment['status'] == 'pending') ...[
+                              TextButton(
+                                onPressed: _busyId == appointment['id']
+                                    ? null
+                                    : () => _respondToAppointment(
+                                        appointment['id'] as String,
+                                        'declined',
+                                      ),
+                                child: const Text('Decline'),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton(
+                                onPressed: _busyId == appointment['id']
+                                    ? null
+                                    : () => _respondToAppointment(
+                                        appointment['id'] as String,
+                                        'confirmed',
+                                      ),
+                                child: Text(
+                                  _busyId == appointment['id']
+                                      ? 'Saving…'
+                                      : 'Confirm',
+                                ),
+                              ),
+                            ] else
+                              TextButton(
+                                onPressed: _busyId == appointment['id']
+                                    ? null
+                                    : () => _cancelAppointment(
+                                        appointment['id'] as String,
+                                      ),
+                                child: Text(
+                                  _busyId == appointment['id']
+                                      ? 'Saving…'
+                                      : 'Cancel appointment',
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _BrandMark extends StatelessWidget {
@@ -1295,7 +1661,7 @@ class _DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onSignOut;
 
   @override
-  Size get preferredSize => const Size.fromHeight(72);
+  Size get preferredSize => const Size.fromHeight(68);
 
   @override
   Widget build(BuildContext context) {
@@ -1327,7 +1693,7 @@ class _DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 12,
-                    color: Color(0xff718381),
+                    color: Color(0xff687f89),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -1364,15 +1730,24 @@ class _DashboardTabs extends StatelessWidget {
     child: Container(
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xffe4ece9))),
+        border: Border(top: BorderSide(color: Color(0xffe3ecee))),
       ),
       child: TabBar(
         tabs: tabs,
         indicatorSize: TabBarIndicatorSize.label,
-        indicatorWeight: 3,
         splashBorderRadius: BorderRadius.circular(14),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        labelPadding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 7),
+        labelColor: Theme.of(context).colorScheme.primary,
+        unselectedLabelColor: const Color(0xff71858d),
+        labelStyle: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+        ),
+        unselectedLabelStyle: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
   );
@@ -1401,6 +1776,13 @@ class _IntroPanel extends StatelessWidget {
         end: Alignment.bottomRight,
       ),
       borderRadius: BorderRadius.circular(24),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xff173b52).withValues(alpha: .10),
+          blurRadius: 20,
+          offset: const Offset(0, 8),
+        ),
+      ],
     ),
     child: Row(
       children: [
@@ -1468,7 +1850,7 @@ class _SectionHeading extends StatelessWidget {
       Text(
         title,
         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-          color: const Color(0xff173b3a),
+          color: const Color(0xff173b52),
           fontWeight: FontWeight.w800,
           letterSpacing: -.3,
         ),
@@ -1514,9 +1896,9 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = switch (status) {
-      'accepted' => const Color(0xff247453),
-      'rejected' => const Color(0xffa13c38),
-      'revoked' => Colors.blueGrey,
+      'accepted' || 'confirmed' => const Color(0xff247453),
+      'rejected' || 'declined' => const Color(0xffa13c38),
+      'revoked' || 'cancelled' => Colors.blueGrey,
       _ => const Color(0xff956517),
     };
     return Container(
@@ -1648,10 +2030,92 @@ class _ErrorBanner extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => MaterialBanner(
-    content: Text(message),
-    leading: const Icon(Icons.error_outline),
-    actions: [TextButton(onPressed: onRetry, child: const Text('Retry'))],
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: colors.errorContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline_rounded, color: colors.onErrorContainer),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(color: colors.onErrorContainer, height: 1.3),
+            ),
+          ),
+          TextButton(
+            onPressed: onRetry,
+            style: TextButton.styleFrom(
+              foregroundColor: colors.onErrorContainer,
+            ),
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoadingState extends StatelessWidget {
+  const _LoadingState({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(
+          width: 30,
+          height: 30,
+          child: CircularProgressIndicator(strokeWidth: 2.5),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          message,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.secondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ButtonLabel extends StatelessWidget {
+  const _ButtonLabel({required this.label, required this.busy, this.color});
+
+  final String label;
+  final bool busy;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      if (busy) ...[
+        SizedBox(
+          width: 16,
+          height: 16,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: color ?? Theme.of(context).colorScheme.onPrimary,
+          ),
+        ),
+        const SizedBox(width: 9),
+      ],
+      Text(busy ? 'Please wait…' : label),
+    ],
   );
 }
 
@@ -1721,6 +2185,16 @@ String _dateLabel(dynamic value) {
   final date = DateTime.tryParse(value)?.toLocal();
   if (date == null) return 'recently';
   return '${date.day}/${date.month}/${date.year}';
+}
+
+String _appointmentTime(String value) {
+  final date = DateTime.tryParse(value)?.toLocal();
+  if (date == null) return 'Time unavailable';
+  final day = date.day.toString().padLeft(2, '0');
+  final month = date.month.toString().padLeft(2, '0');
+  final hour = date.hour.toString().padLeft(2, '0');
+  final minute = date.minute.toString().padLeft(2, '0');
+  return '$day/$month/${date.year} · $hour:$minute';
 }
 
 String _firstCharacter(String value) =>

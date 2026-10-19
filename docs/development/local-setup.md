@@ -43,14 +43,14 @@ If a Flutter/Gradle build is already running, wait for that invocation rather
 than starting another. For a physical Android device, use the Mac's LAN address
 instead. Use HTTPS for deployed environments.
 
-## Firebase Messaging status
+## Firebase Messaging
 
-Firebase Core is initialized at app startup, and Firebase Admin is initialized
-when its mounted credential file is configured. `firebase_messaging` is
-installed, but the app does not yet request notification permission, obtain or
-register an FCM token, or handle messages. The next small step is to agree on an
-authenticated token-registration API contract before wiring those client
-operations; no notification behavior or token storage design is assumed here.
+Firebase Core is initialized at app startup. On sign-in, the app requests
+notification permission and registers its FCM token with the authenticated API;
+the backend associates tokens with users and sends generic notifications when a
+patient requests a connection or a doctor accepts one. Firebase Admin initializes
+only when the mounted service-account file is configured. Foreground messages
+show an in-app notice; background notification handling still needs setup.
 
 The admin dashboard can be started separately with `npm install` and
 `npm run dev` from `admin/`.

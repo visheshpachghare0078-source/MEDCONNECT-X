@@ -3,8 +3,9 @@
 This directory contains the Flutter and Dart mobile application for doctors and patients.
 
 The current app includes account registration/sign-in, doctor credential submission,
-patient doctor discovery, and patient-doctor connection requests and decisions. Access
-tokens are kept in memory for the current session; sign in again after closing the app.
+patient doctor discovery, patient-doctor connection requests and decisions, and
+appointment scheduling for connected patients and doctors. Access tokens are kept in
+memory for the current session; sign in again after closing the app.
 
 Run the API first, then start the Android emulator app with:
 

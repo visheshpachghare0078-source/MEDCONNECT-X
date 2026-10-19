@@ -1,0 +1,75 @@
+"""Patient and doctor appointment endpoints."""
+
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from app.core.deps import require_roles
+from app.models.user import User
+from app.schemas.appointments import AppointmentCreate, AppointmentDecision, AppointmentResponse
+from app.services.appointment_service import AppointmentService
+from app.services.errors import ConflictError, ResourceNotFoundError
+
+router = APIRouter()
+
+
+@router.post(
+    "/appointments",
+    response_model=AppointmentResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["appointments"],
+)
+def request_appointment(
+    payload: AppointmentCreate,
+    patient: User = Depends(require_roles("patient")),
+) -> AppointmentResponse:
+    try:
+        return AppointmentService.create(patient, payload)
+    except ResourceNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.get(
+    "/appointments",
+    response_model=list[AppointmentResponse],
+    tags=["appointments"],
+)
+def list_appointments(
+    user: User = Depends(require_roles("patient", "doctor")),
+) -> list[AppointmentResponse]:
+    return AppointmentService.list_for_user(user)
+
+
+@router.patch(
+    "/appointments/{appointment_id}",
+    response_model=AppointmentResponse,
+    tags=["appointments"],
+)
+def respond_to_appointment(
+    appointment_id: str,
+    payload: AppointmentDecision,
+    doctor: User = Depends(require_roles("doctor")),
+) -> AppointmentResponse:
+    try:
+        return AppointmentService.respond(doctor, appointment_id, payload.decision)
+    except ResourceNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.delete(
+    "/appointments/{appointment_id}",
+    response_model=AppointmentResponse,
+    tags=["appointments"],
+)
+def cancel_appointment(
+    appointment_id: str,
+    user: User = Depends(require_roles("patient", "doctor")),
+) -> AppointmentResponse:
+    try:
+        return AppointmentService.cancel(user, appointment_id)
+    except ResourceNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
