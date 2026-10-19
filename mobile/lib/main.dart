@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 
 import 'firebase_options.dart';
+import 'screens/video_call_screen.dart';
 import 'services/firebase_messaging_service.dart';
 import 'services/medconnect_api.dart';
 
@@ -748,6 +749,19 @@ class _PatientDashboardState extends State<PatientDashboard> {
     }
   }
 
+  Future<void> _joinVideoCall(Map<String, dynamic> appointment) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => VideoCallScreen(
+          api: widget.api,
+          token: widget.token,
+          appointmentId: appointment['id'] as String,
+          peerName: appointment['doctor_name'] as String,
+        ),
+      ),
+    );
+  }
+
   Future<void> _addMedicalRecord() async {
     final titleController = TextEditingController();
     final notesController = TextEditingController();
@@ -1195,6 +1209,15 @@ class _PatientDashboardState extends State<PatientDashboard> {
                       status: appointment['status'] as String,
                     ),
                   ),
+                  if (appointment['status'] == 'confirmed')
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => _joinVideoCall(appointment),
+                        icon: const Icon(Icons.video_call_outlined),
+                        label: const Text('Join video call'),
+                      ),
+                    ),
                   if (appointment['status'] == 'pending' ||
                       appointment['status'] == 'confirmed')
                     Align(
@@ -1485,6 +1508,19 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     } finally {
       if (mounted) setState(() => _busyId = null);
     }
+  }
+
+  Future<void> _joinVideoCall(Map<String, dynamic> appointment) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => VideoCallScreen(
+          api: widget.api,
+          token: widget.token,
+          appointmentId: appointment['id'] as String,
+          peerName: appointment['patient_name'] as String,
+        ),
+      ),
+    );
   }
 
   void _showMessage(String message, {bool isError = false}) {
@@ -1929,7 +1965,13 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                                       : 'Confirm',
                                 ),
                               ),
-                            ] else
+                            ] else ...[
+                              FilledButton.icon(
+                                onPressed: () => _joinVideoCall(appointment),
+                                icon: const Icon(Icons.video_call_outlined),
+                                label: const Text('Join video call'),
+                              ),
+                              const SizedBox(width: 8),
                               TextButton(
                                 onPressed: _busyId == appointment['id']
                                     ? null
@@ -1942,6 +1984,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                                       : 'Cancel appointment',
                                 ),
                               ),
+                            ],
                           ],
                         ),
                       ),

@@ -31,6 +31,10 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Connect to the MEDCONNECT X API during local development.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Use the camera for video appointments with your doctor.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Use the microphone for video appointments with your doctor.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

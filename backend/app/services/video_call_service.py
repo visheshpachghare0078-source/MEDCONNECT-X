@@ -6,7 +6,6 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 
 import httpx
-from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import SessionLocal, init_db
@@ -98,11 +97,11 @@ class VideoCallService:
                         },
                     },
                 )
-                if response.status_code == httpx.codes.CONFLICT:
+                if response.is_error:
                     # Two participants may request a session at nearly the same time.
                     existing = client.get(f"{cls._api_base}/rooms/{room_name}", headers=headers)
-                    existing.raise_for_status()
-                    return str(existing.json()["url"])
+                    if existing.status_code == httpx.codes.OK:
+                        return str(existing.json()["url"])
                 response.raise_for_status()
                 return str(response.json()["url"])
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:

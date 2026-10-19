@@ -8,6 +8,8 @@ appointment scheduling, text chat, and text health records. Patients can add
 and view records; connected doctors can read them while the connection remains
 active. Chat refreshes messages periodically; it does not yet use WebSockets or
 attachments. Health records currently support notes only, not file uploads.
+Confirmed appointments include a video-call action for the patient and doctor.
+Calls use private Daily rooms and short-lived join tokens issued by the backend.
 Access tokens are kept in memory for the current session; sign in again after
 closing the app.
 
