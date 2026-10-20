@@ -12,6 +12,7 @@ from app.api.v1.routes import (
     medical_records_router,
     notifications_router,
     profile_router,
+    prescriptions_router,
     system_router,
 )
 from app.core.config import settings
@@ -43,6 +44,7 @@ def create_app() -> FastAPI:
     application.include_router(system_router, prefix="/api/v1")
     application.include_router(auth_router, prefix="/api/v1")
     application.include_router(profile_router, prefix="/api/v1")
+    application.include_router(prescriptions_router, prefix="/api/v1")
     application.include_router(doctors_router, prefix="/api/v1")
     application.include_router(notifications_router, prefix="/api/v1")
     application.include_router(appointments_router, prefix="/api/v1")

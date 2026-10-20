@@ -27,8 +27,13 @@ class _MedConnectAppState extends State<MedConnectApp> {
   FirebaseMessagingService? _notifications;
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   StreamSubscription<RemoteMessage>? _foregroundMessages;
+  StreamSubscription<RemoteMessage>? _openedMessages;
   String? _token;
   Map<String, dynamic>? _user;
+  int? _notificationTab;
+  int _notificationRevision = 0;
+  String? _pendingNotificationEvent;
+  String? _pendingNotificationText;
 
   @override
   void initState() {
@@ -43,20 +48,94 @@ class _MedConnectAppState extends State<MedConnectApp> {
           );
         }
       });
+      _openedMessages = FirebaseMessaging.onMessageOpenedApp.listen(
+        _handleNotificationTap,
+      );
+      unawaited(_handleInitialNotification());
     }
   }
 
   @override
   void dispose() {
     unawaited(_foregroundMessages?.cancel());
+    unawaited(_openedMessages?.cancel());
     super.dispose();
   }
 
+  Future<void> _handleInitialNotification() async {
+    try {
+      final message = await FirebaseMessaging.instance.getInitialMessage();
+      if (message != null) _handleNotificationTap(message);
+    } catch (_) {
+      // Notification taps must not prevent app startup.
+    }
+  }
+
+  void _handleNotificationTap(RemoteMessage message) {
+    final event = message.data['event'];
+    if (event is String && event.isNotEmpty) {
+      if (_user == null) {
+        _pendingNotificationEvent = event;
+      } else {
+        _applyNotificationEvent(event);
+      }
+    }
+
+    final notification = message.notification;
+    final text = notification?.body ?? notification?.title;
+    if (text != null) {
+      if (_messengerKey.currentState == null) {
+        _pendingNotificationText = text;
+      } else {
+        _messengerKey.currentState!.showSnackBar(SnackBar(content: Text(text)));
+      }
+    }
+  }
+
+  void _applyNotificationEvent(String event) {
+    final tab = _notificationTabFor(event, _user?['role'] as String?);
+    if (tab == null) return;
+    setState(() {
+      _notificationTab = tab;
+      _notificationRevision++;
+    });
+  }
+
+  int? _notificationTabFor(String event, String? role) {
+    if (role != 'patient' && role != 'doctor') return null;
+    if (event == 'connection_request' && role == 'doctor') return 1;
+    if (event == 'connection_rejected' && role == 'patient') return 1;
+    if (event == 'connection_accepted' || event == 'connection_revoked') {
+      return 2;
+    }
+    if (event == 'chat_message') return 2;
+    if (event.startsWith('appointment_')) return 3;
+    if (event == 'prescription_created' && role == 'patient') return 4;
+    return null;
+  }
+
   void _signIn(String token, Map<String, dynamic> user) {
+    final pendingEvent = _pendingNotificationEvent;
+    final pendingText = _pendingNotificationText;
     setState(() {
       _token = token;
       _user = user;
+      _notificationTab = pendingEvent == null
+          ? 0
+          : _notificationTabFor(pendingEvent, user['role'] as String?);
+      if (pendingEvent != null && _notificationTab != null) {
+        _notificationRevision++;
+      }
     });
+    _pendingNotificationEvent = null;
+    _pendingNotificationText = null;
+    if (pendingText != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _messengerKey.currentState?.showSnackBar(
+          SnackBar(content: Text(pendingText)),
+        );
+      });
+    }
     if (Firebase.apps.isNotEmpty) {
       _notifications ??= FirebaseMessagingService();
       unawaited(_notifications!.registerDevice(api: _api, accessToken: token));
@@ -76,6 +155,10 @@ class _MedConnectAppState extends State<MedConnectApp> {
     setState(() {
       _token = null;
       _user = null;
+      _notificationTab = null;
+      _pendingNotificationEvent = null;
+      _pendingNotificationText = null;
+      _notificationRevision++;
     });
   }
 
@@ -257,15 +340,19 @@ class _MedConnectAppState extends State<MedConnectApp> {
           ? AuthScreen(api: _api, onAuthenticated: _signIn)
           : _user!['role'] == 'doctor'
           ? DoctorDashboard(
+              key: ValueKey('dashboard-$_notificationRevision'),
               api: _api,
               token: _token!,
               user: _user!,
+              initialTab: _notificationTab ?? 0,
               onSignOut: _signOut,
             )
           : PatientDashboard(
+              key: ValueKey('dashboard-$_notificationRevision'),
               api: _api,
               token: _token!,
               user: _user!,
+              initialTab: _notificationTab ?? 0,
               onSignOut: _signOut,
             ),
     );
@@ -554,6 +641,7 @@ class PatientDashboard extends StatefulWidget {
     required this.api,
     required this.token,
     required this.user,
+    this.initialTab = 0,
     required this.onSignOut,
     super.key,
   });
@@ -561,6 +649,7 @@ class PatientDashboard extends StatefulWidget {
   final MedConnectApi api;
   final String token;
   final Map<String, dynamic> user;
+  final int initialTab;
   final VoidCallback onSignOut;
 
   @override
@@ -574,6 +663,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
   List<Map<String, dynamic>> _connections = [];
   List<Map<String, dynamic>> _appointments = [];
   List<Map<String, dynamic>> _medicalRecords = [];
+  List<Map<String, dynamic>> _prescriptions = [];
   bool _loading = true;
   String? _error;
   String? _busyId;
@@ -612,6 +702,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
         widget.api.get('connections', token: widget.token),
         widget.api.get('appointments', token: widget.token),
         widget.api.get('medical-records', token: widget.token),
+        widget.api.get('prescriptions', token: widget.token),
       ]);
       if (!mounted) return;
       setState(() {
@@ -620,6 +711,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
         _connections = _asRecords(results[2]);
         _appointments = _asRecords(results[3]);
         _medicalRecords = _asRecords(results[4]);
+        _prescriptions = _asRecords(results[5]);
       });
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -910,6 +1002,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 5,
+      initialIndex: widget.initialTab,
       child: Scaffold(
         appBar: _DashboardAppBar(
           user: widget.user,
@@ -1277,6 +1370,24 @@ class _PatientDashboardState extends State<PatientDashboard> {
           ..._medicalRecords.map(
             (record) => _MedicalRecordCard(record: record),
           ),
+        const SizedBox(height: 18),
+        const Divider(height: 1),
+        const SizedBox(height: 18),
+        const _SectionHeading(
+          title: 'Your medications',
+          subtitle: 'Prescription details shared by your connected doctors',
+        ),
+        const SizedBox(height: 16),
+        if (_prescriptions.isEmpty)
+          const _EmptyCard(
+            icon: Icons.medication_outlined,
+            title: 'No prescriptions yet',
+            subtitle: 'New prescriptions from your care team will appear here.',
+          )
+        else
+          ..._prescriptions.map(
+            (prescription) => _PrescriptionCard(prescription: prescription),
+          ),
       ],
     ),
   );
@@ -1287,6 +1398,7 @@ class DoctorDashboard extends StatefulWidget {
     required this.api,
     required this.token,
     required this.user,
+    this.initialTab = 0,
     required this.onSignOut,
     super.key,
   });
@@ -1294,6 +1406,7 @@ class DoctorDashboard extends StatefulWidget {
   final MedConnectApi api;
   final String token;
   final Map<String, dynamic> user;
+  final int initialTab;
   final VoidCallback onSignOut;
 
   @override
@@ -1468,6 +1581,19 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     );
   }
 
+  Future<void> _openPrescriptions(Map<String, dynamic> connection) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DoctorPrescriptionsScreen(
+          api: widget.api,
+          token: widget.token,
+          connectionId: connection['id'] as String,
+          patientName: connection['patient_name'] as String,
+        ),
+      ),
+    );
+  }
+
   Future<void> _respondToAppointment(
     String appointmentId,
     String decision,
@@ -1536,6 +1662,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 4,
+      initialIndex: widget.initialTab,
       child: Scaffold(
         appBar: _DashboardAppBar(
           user: widget.user,
@@ -1865,15 +1992,27 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                         ],
                       ),
                     ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: _busyId == connection['id']
-                            ? null
-                            : () => _revoke(connection['id'] as String),
-                        child: Text(
-                          _busyId == connection['id'] ? 'Saving…' : 'Revoke',
-                        ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        children: [
+                          TextButton.icon(
+                            onPressed: () => _openPrescriptions(connection),
+                            icon: const Icon(Icons.medication_outlined),
+                            label: const Text('Prescriptions'),
+                          ),
+                          const Spacer(),
+                          TextButton(
+                            onPressed: _busyId == connection['id']
+                                ? null
+                                : () => _revoke(connection['id'] as String),
+                            child: Text(
+                              _busyId == connection['id']
+                                  ? 'Saving…'
+                                  : 'Revoke',
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -2092,6 +2231,304 @@ class _DoctorMedicalRecordsScreenState
     ),
   );
 }
+
+class DoctorPrescriptionsScreen extends StatefulWidget {
+  const DoctorPrescriptionsScreen({
+    required this.api,
+    required this.token,
+    required this.connectionId,
+    required this.patientName,
+    super.key,
+  });
+
+  final MedConnectApi api;
+  final String token;
+  final String connectionId;
+  final String patientName;
+
+  @override
+  State<DoctorPrescriptionsScreen> createState() =>
+      _DoctorPrescriptionsScreenState();
+}
+
+class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
+  List<Map<String, dynamic>> _prescriptions = [];
+  bool _loading = true;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final result = await widget.api.get(
+        'connections/${widget.connectionId}/prescriptions',
+        token: widget.token,
+      );
+      if (!mounted) return;
+      setState(() {
+        _prescriptions = (result as List)
+            .map((item) => Map<String, dynamic>.from(item as Map))
+            .toList();
+      });
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to load prescriptions.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _addPrescription() async {
+    final medication = TextEditingController();
+    final dosage = TextEditingController();
+    final route = TextEditingController();
+    final frequency = TextEditingController();
+    final instructions = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    var startDate = DateTime.now();
+    DateTime? endDate;
+
+    final payload = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('Prescription for ${widget.patientName}'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: medication,
+                      maxLength: 160,
+                      decoration: const InputDecoration(
+                        labelText: 'Medication name',
+                      ),
+                      validator: _requiredFormValue,
+                    ),
+                    TextFormField(
+                      controller: dosage,
+                      maxLength: 120,
+                      decoration: const InputDecoration(
+                        labelText: 'Dose / strength',
+                      ),
+                      validator: _requiredFormValue,
+                    ),
+                    TextFormField(
+                      controller: route,
+                      maxLength: 80,
+                      decoration: const InputDecoration(labelText: 'Route'),
+                      validator: _requiredFormValue,
+                    ),
+                    TextFormField(
+                      controller: frequency,
+                      maxLength: 120,
+                      decoration: const InputDecoration(labelText: 'Frequency'),
+                      validator: _requiredFormValue,
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: dialogContext,
+                            initialDate: startDate,
+                            firstDate: DateTime(1900),
+                            lastDate: DateTime(2100),
+                          );
+                          if (picked != null) {
+                            setDialogState(() {
+                              startDate = picked;
+                              if (endDate != null &&
+                                  endDate!.isBefore(startDate)) {
+                                endDate = null;
+                              }
+                            });
+                          }
+                        },
+                        icon: const Icon(Icons.calendar_today_outlined),
+                        label: Text(
+                          'Starts ${_dateLabel(startDate.toIso8601String())}',
+                        ),
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          TextButton.icon(
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: dialogContext,
+                                initialDate: endDate ?? startDate,
+                                firstDate: startDate,
+                                lastDate: DateTime(2100),
+                              );
+                              if (picked != null) {
+                                setDialogState(() => endDate = picked);
+                              }
+                            },
+                            icon: const Icon(Icons.event_outlined),
+                            label: Text(
+                              endDate == null
+                                  ? 'Set end date'
+                                  : 'Ends ${_dateLabel(endDate!.toIso8601String())}',
+                            ),
+                          ),
+                          if (endDate != null)
+                            TextButton(
+                              onPressed: () =>
+                                  setDialogState(() => endDate = null),
+                              child: const Text('Clear'),
+                            ),
+                        ],
+                      ),
+                    ),
+                    TextFormField(
+                      controller: instructions,
+                      minLines: 2,
+                      maxLines: 4,
+                      maxLength: 2000,
+                      decoration: const InputDecoration(
+                        labelText: 'Instructions (optional)',
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (!formKey.currentState!.validate()) return;
+                String dateValue(DateTime date) =>
+                    '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+                Navigator.of(dialogContext).pop({
+                  'medication_name': medication.text.trim(),
+                  'dosage': dosage.text.trim(),
+                  'route': route.text.trim(),
+                  'frequency': frequency.text.trim(),
+                  'start_date': dateValue(startDate),
+                  'end_date': endDate == null ? null : dateValue(endDate!),
+                  'instructions': instructions.text.trim().isEmpty
+                      ? null
+                      : instructions.text.trim(),
+                });
+              },
+              child: const Text('Save prescription'),
+            ),
+          ],
+        ),
+      ),
+    );
+    medication.dispose();
+    dosage.dispose();
+    route.dispose();
+    frequency.dispose();
+    instructions.dispose();
+    if (payload == null || !mounted) return;
+
+    setState(() => _saving = true);
+    try {
+      await widget.api.post(
+        'connections/${widget.connectionId}/prescriptions',
+        token: widget.token,
+        body: payload,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Prescription saved.')));
+      }
+      await _load();
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to save this prescription.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text('${widget.patientName}’s medications')),
+    body: Column(
+      children: [
+        if (_error != null) _ErrorBanner(message: _error!, onRetry: _load),
+        Expanded(
+          child: _loading
+              ? const _LoadingState(message: 'Loading prescriptions')
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+                    children: [
+                      const _SectionHeading(
+                        title: 'Medication history',
+                        subtitle:
+                            'Prescriptions recorded for this active connection',
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Enter the medication plan you have provided to the patient.',
+                        style: TextStyle(color: Color(0xff687f89), height: 1.4),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: _saving ? null : _addPrescription,
+                        icon: const Icon(Icons.add_rounded),
+                        label: _ButtonLabel(
+                          label: 'Add prescription',
+                          busy: _saving,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      if (_prescriptions.isEmpty)
+                        const _EmptyCard(
+                          icon: Icons.medication_outlined,
+                          title: 'No prescriptions yet',
+                          subtitle:
+                              'New medication instructions will appear here.',
+                        )
+                      else
+                        ..._prescriptions.map(
+                          (prescription) =>
+                              _PrescriptionCard(prescription: prescription),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
+    ),
+  );
+}
+
+String? _requiredFormValue(String? value) =>
+    value == null || value.trim().isEmpty ? 'Enter a value.' : null;
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
@@ -2923,6 +3360,83 @@ class _MedicalRecordCard extends StatelessWidget {
                     const SizedBox(height: 10),
                     Text(
                       notes!,
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: const Color(0xff526f7b)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PrescriptionCard extends StatelessWidget {
+  const _PrescriptionCard({required this.prescription});
+
+  final Map<String, dynamic> prescription;
+
+  @override
+  Widget build(BuildContext context) {
+    final endDate = prescription['end_date'] as String?;
+    final instructions = prescription['instructions'] as String?;
+    final prescribedBy = prescription['doctor_name'] as String?;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: const Color(0xffe8f4f1),
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: const Icon(
+                Icons.medication_outlined,
+                color: Color(0xff087e78),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    prescription['medication_name'] as String? ?? 'Medication',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${prescription['dosage']} · ${prescription['route']} · ${prescription['frequency']}',
+                    style: const TextStyle(
+                      color: Color(0xff526f7b),
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'From ${_dateLabel(prescription['start_date'])}'
+                    '${endDate == null ? '' : ' to ${_dateLabel(endDate)}'}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  if (prescribedBy != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Prescribed by $prescribedBy',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  if (instructions?.isNotEmpty ?? false) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      instructions!,
                       style: Theme.of(context).textTheme.bodyMedium
                           ?.copyWith(color: const Color(0xff526f7b)),
                     ),

@@ -13,3 +13,8 @@ Do not commit private healthcare data, model artifacts, credentials, or generate
 - `inference/`: inference interfaces and runtime code
 - `preprocessing/`: reusable data preparation steps
 - `evaluation/`: metrics and evaluation reports
+
+The initial preprocessing utility is `preprocessing/split_by_group.py`. It keeps
+records from one subject in a single split and omits the grouping key from output
+files by default. See `docs/ai-ml/model-governance.md` before starting an
+experiment. No clinical prediction model is currently approved for product use.

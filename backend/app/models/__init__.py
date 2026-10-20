@@ -6,6 +6,7 @@ from .chat_message import ChatMessage
 from .device_token import DeviceToken
 from .doctor_verification import DoctorVerification
 from .medical_record import MedicalRecord
+from .prescription import Prescription
 from .profile import Profile
 from .user import User
 
@@ -16,6 +17,7 @@ __all__ = [
     "DeviceToken",
     "DoctorVerification",
     "MedicalRecord",
+    "Prescription",
     "Profile",
     "User",
 ]

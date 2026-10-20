@@ -39,7 +39,14 @@ class NotificationService:
                 session.commit()
 
     @classmethod
-    def send_to_user(cls, user_id: str, *, title: str, body: str) -> None:
+    def send_to_user(
+        cls,
+        user_id: str,
+        *,
+        title: str,
+        body: str,
+        event: str | None = None,
+    ) -> None:
         """Send a generic notification without including care details."""
         try:
             firebase_admin.get_app()
@@ -59,6 +66,7 @@ class NotificationService:
                     messaging.Message(
                         token=token,
                         notification=messaging.Notification(title=title, body=body),
+                        data={"event": event} if event else None,
                     )
                 )
             except Exception:

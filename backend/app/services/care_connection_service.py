@@ -57,6 +57,7 @@ class CareConnectionService:
             doctor_id,
             title="New connection request",
             body="A patient has requested to connect with you.",
+            event="connection_request",
         )
         return response
 
@@ -102,11 +103,24 @@ class CareConnectionService:
             response = cls._response(session, connection)
             patient_id = connection.patient_id
 
-        if decision == "accepted" and patient_id is not None:
+        if patient_id is not None:
             NotificationService.send_to_user(
                 patient_id,
-                title="Connection request accepted",
-                body="Your doctor accepted your connection request.",
+                title=(
+                    "Connection request accepted"
+                    if decision == "accepted"
+                    else "Connection request update"
+                ),
+                body=(
+                    "Your doctor accepted your connection request."
+                    if decision == "accepted"
+                    else "Your doctor could not accept your connection request."
+                ),
+                event=(
+                    "connection_accepted"
+                    if decision == "accepted"
+                    else "connection_rejected"
+                ),
             )
         return response
 
@@ -151,12 +165,16 @@ class CareConnectionService:
             )
             response = cls._response(session, connection)
             other_user_id = connection.doctor_id if user.id == connection.patient_id else connection.patient_id
-        if appointment_ids:
-            NotificationService.send_to_user(
-                other_user_id,
-                title="Appointment cancelled",
-                body="A care connection was closed and its appointments were cancelled.",
-            )
+        NotificationService.send_to_user(
+            other_user_id,
+            title="Care connection closed",
+            body=(
+                "A care connection ended and its appointments were cancelled."
+                if appointment_ids
+                else "A care connection with you was closed."
+            ),
+            event="connection_revoked",
+        )
         return response
 
     @staticmethod

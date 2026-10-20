@@ -45,6 +45,7 @@ class AppointmentService:
             response.doctor_id,
             title="New appointment request",
             body="A patient has requested an appointment.",
+            event="appointment_created",
         )
         return response
 
@@ -91,6 +92,7 @@ class AppointmentService:
             response.patient_id,
             title="Appointment update",
             body="Your doctor confirmed the appointment." if decision == "confirmed" else "Your doctor declined the appointment.",
+            event="appointment_updated",
         )
         return response
 
@@ -114,6 +116,7 @@ class AppointmentService:
             other_user_id,
             title="Appointment cancelled",
             body="An appointment with your care team was cancelled.",
+            event="appointment_cancelled",
         )
         return response
 

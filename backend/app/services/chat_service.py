@@ -14,6 +14,7 @@ from app.models.user import User
 from app.repositories.chat_message_repository import ChatMessageRepository
 from app.schemas.chat import ChatMessageResponse
 from app.services.errors import ResourceNotFoundError
+from app.services.notification_service import NotificationService
 
 
 class ChatService:
@@ -42,7 +43,7 @@ class ChatService:
     ) -> ChatMessageResponse:
         init_db()
         with SessionLocal() as session:
-            cls._require_active_participant(session, user.id, connection_id)
+            connection = cls._require_active_participant(session, user.id, connection_id)
             message = ChatMessage(
                 id=str(uuid4()),
                 connection_id=connection_id,
@@ -50,7 +51,20 @@ class ChatService:
                 body=body,
             )
             message = ChatMessageRepository(session).create(message)
-            return cls._response(session, message)
+            response = cls._response(session, message)
+            recipient_id = (
+                connection.doctor_id
+                if user.id == connection.patient_id
+                else connection.patient_id
+            )
+
+        NotificationService.send_to_user(
+            recipient_id,
+            title="New care-team message",
+            body="You have a new message.",
+            event="chat_message",
+        )
+        return response
 
     @staticmethod
     def _require_active_participant(

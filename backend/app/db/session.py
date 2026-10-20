@@ -24,10 +24,15 @@ if is_sqlite:
 
 engine = create_engine(database_url, **engine_kwargs)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+_development_schema_initialized = False
 
 
 def init_db() -> None:
-    """Create all ORM tables for the current configured database."""
+    """Create ORM tables only for local development; deploy via Alembic elsewhere."""
+    global _development_schema_initialized
+    if settings.environment.lower() != "development" or _development_schema_initialized:
+        return
+
     # Import every model before create_all so tables are registered even when
     # callers initialize the database outside the API import path.
     from app.models import (  # noqa: F401
@@ -37,11 +42,13 @@ def init_db() -> None:
         device_token,
         doctor_verification,
         medical_record,
+        prescription,
         profile,
         user,
     )
 
     Base.metadata.create_all(bind=engine)
+    _development_schema_initialized = True
 
 
 def get_db() -> Session:

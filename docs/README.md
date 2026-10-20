@@ -6,5 +6,6 @@ Project documentation is grouped by concern so both developers can find and upda
 - `api/`: API contracts and endpoint conventions
 - `database/`: schema and data ownership notes
 - `security/`: security, privacy, and audit requirements
-- `ai-ml/`: ML assumptions, datasets, and inference contracts
+- `ai-ml/`: ML assumptions, datasets, and inference contracts; begin with
+  [model governance](ai-ml/model-governance.md)
 - `development/`: local workflows, testing, and contribution practices

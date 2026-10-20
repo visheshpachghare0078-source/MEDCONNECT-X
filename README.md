@@ -9,7 +9,7 @@ MEDCONNECT X is a healthcare communication and care-coordination platform for do
 - PostgreSQL through Supabase
 - SQLAlchemy and Pydantic
 - FastAPI-managed JWT authentication
-- Firebase Core, Firebase Admin, device-token registration, and generic connection alerts
+- Firebase Core, Firebase Admin, device-token registration, and generic care-event alerts
 - PyTorch, scikit-learn, and Hugging Face Transformers for isolated ML work
 - React or Next.js for the admin dashboard
 - Docker and Git/GitHub
@@ -72,12 +72,22 @@ service-account file under the ignored `backend/secrets/` directory.
 The API liveness check is available at
 `http://localhost:8000/api/v1/health`. The mobile app uses the backend's
 registration/login JWT flow; Firebase Authentication and Supabase Auth are not
-used for app sign-in. Firebase push registration and generic connection alerts
-are implemented; background notification handling is not yet configured. The
-chat MVP supports text messages over accepted patient-doctor connections and
+used for app sign-in. Firebase push registration covers connection, appointment,
+chat, and prescription events. Foreground notices appear in-app; tapping a push
+opens the relevant dashboard section. Notification payloads omit message and
+medication details. The chat MVP supports text messages over accepted
+patient-doctor connections and
 refreshes messages periodically; WebSocket delivery is not yet configured. The
 medical-records MVP stores patient-created text summaries, visible to their
-currently connected doctors; file uploads are not configured. Use test data only.
+currently connected doctors; file uploads are not configured. Doctors can also
+record medication instructions for accepted care connections, and patients can
+review their prescription history. This is a record-keeping workflow, not an
+electronic prescribing or pharmacy integration. Use test data only.
+
+AI/ML work is currently limited to grouped dataset preparation and governance;
+no clinical prediction model is approved or integrated. Before starting an
+experiment, review the [AI/ML governance guide](docs/ai-ml/model-governance.md)
+and [dataset split instructions](ml/preprocessing/README.md).
 
 ## Testing
 

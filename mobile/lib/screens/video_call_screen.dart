@@ -27,7 +27,7 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
   final _localVideo = VideoViewController();
   final _remoteVideo = VideoViewController();
   CallClient? _client;
-  StreamSubscription<dynamic>? _events;
+  StreamSubscription<Event>? _events;
   bool _loading = true;
   bool _cameraOn = true;
   bool _microphoneOn = true;
@@ -48,8 +48,10 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
       final session = Map<String, dynamic>.from(response as Map);
       final client = await CallClient.create();
       _client = client;
+      // Listen before enabling devices so permission and media errors are visible
+      // to the user instead of silently leaving a blank video tile.
+      _events = client.events.listen(_handleCallEvent);
       await client.setInputsEnabled(camera: true, microphone: true);
-      _events = client.events.listen((_) => unawaited(_refreshVideoTracks()));
       await client.join(
         url: Uri.parse(session['url'] as String),
         token: session['token'] as String,
@@ -58,11 +60,18 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
       if (mounted) setState(() => _loading = false);
     } on ApiException catch (error) {
       _showError(error.message);
+    } on OperationFailedException catch (error) {
+      _showError(error.message);
     } catch (_) {
       _showError(
         'Could not start the video call. Check your connection and try again.',
       );
     }
+  }
+
+  void _handleCallEvent(Event event) {
+    event.whenOrNull<void>(error: _showError);
+    unawaited(_refreshVideoTracks());
   }
 
   Future<void> _refreshVideoTracks() async {
@@ -128,11 +137,25 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final remote = _client?.participants.remote.values;
-    final hasRemoteVideo =
-        remote != null &&
-        remote.isNotEmpty &&
-        remote.first.media?.camera.track != null;
+    final remoteParticipants = _client?.participants.remote.values;
+    final remoteParticipant =
+        remoteParticipants == null || remoteParticipants.isEmpty
+        ? null
+        : remoteParticipants.first;
+    final remoteCamera = remoteParticipant?.media?.camera;
+    final remoteTrack = remoteCamera?.track;
+    final localCamera = _client?.participants.local.media?.camera;
+    final localTrack = localCamera?.track;
+    final localCameraMessage = switch (localCamera?.state) {
+      MediaState.blocked => 'Allow camera access',
+      MediaState.off => 'Camera off',
+      _ => 'Starting camera…',
+    };
+    final remoteCameraMessage = switch (remoteCamera?.state) {
+      MediaState.off => '${widget.peerName} has their camera off.',
+      MediaState.blocked => '${widget.peerName} cannot share camera video.',
+      _ => 'Waiting for ${widget.peerName}’s video…',
+    };
 
     return Scaffold(
       backgroundColor: const Color(0xff10212b),
@@ -159,21 +182,25 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (hasRemoteVideo)
+                      if (remoteTrack != null)
                         VideoView(
                           controller: _remoteVideo,
                           fit: VideoViewFit.cover,
                         )
                       else
                         _CallPlaceholder(
-                          icon: _error == null
+                          icon: _error != null
+                              ? Icons.videocam_off_outlined
+                              : remoteParticipant == null
                               ? Icons.person_outline_rounded
                               : Icons.videocam_off_outlined,
                           message:
                               _error ??
                               (_loading
                                   ? 'Connecting to your visit…'
-                                  : 'Waiting for ${widget.peerName} to join'),
+                                  : remoteParticipant == null
+                                  ? 'You’re in the visit. Waiting for ${widget.peerName} to join.'
+                                  : remoteCameraMessage),
                         ),
                       if (_client != null)
                         Positioned(
@@ -183,14 +210,37 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
                           height: 156,
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(16),
-                            child: DecoratedBox(
-                              decoration: const BoxDecoration(
-                                color: Color(0xff29414d),
-                              ),
-                              child: VideoView(
-                                controller: _localVideo,
-                                fit: VideoViewFit.cover,
-                              ),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                const ColoredBox(color: Color(0xff29414d)),
+                                if (localTrack != null)
+                                  VideoView(
+                                    controller: _localVideo,
+                                    fit: VideoViewFit.cover,
+                                  )
+                                else
+                                  Center(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.videocam_off_outlined,
+                                          color: Colors.white70,
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          localCameraMessage,
+                                          style: const TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 11,
+                                          ),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         ),
