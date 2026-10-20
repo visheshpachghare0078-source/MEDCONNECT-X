@@ -10,7 +10,7 @@ plugins {
 android {
     namespace = "com.example.medconnect_mobile"
     compileSdk = 36
-    ndkVersion = "30.0.15729638"
+    ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

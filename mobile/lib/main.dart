@@ -719,7 +719,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
           'connection_id': connection['id'],
           'starts_at': start.toUtc().toIso8601String(),
           'ends_at': start
-              .add(const Duration(minutes: 30))
+              .add(const Duration(minutes: 60))
               .toUtc()
               .toIso8601String(),
         },
@@ -1189,7 +1189,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
           const _EmptyCard(
             icon: Icons.calendar_month_outlined,
             title: 'No appointments yet',
-            subtitle: 'Request a 30-minute visit from a connected doctor.',
+            subtitle: 'Request a 60-minute visit from a connected doctor.',
           )
         else
           ..._appointments.map(
