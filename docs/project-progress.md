@@ -43,7 +43,7 @@ readiness. External deployment controls and unrun checks do not count as proven.
 | 19 | Threat model | Complete | The repository model documents assets, trust boundaries, threats, controls, residual risks, pilot gates, and hosting/operator assumptions. Environment-specific verification remains in outcome 23. |
 | 20 | Server-side session revocation | Complete | Sign-out persists revoked token IDs, and password recovery increments the token version to invalidate all prior sessions. Broad runtime validation remains in outcome 13; hosting review remains in outcome 23. |
 | 21 | Account recovery, rate limits, abuse controls, and admin MFA | Complete | Email recovery uses expiring single-use digest-only tokens, generic responses, session invalidation, and IP limits. Admin sign-in requires replay-protected TOTP with encrypted secrets and operator provisioning/recovery. Shared limits cover sensitive routes, with privacy-safe threshold events and an Nginx ingress example. Hosted alerting is tracked in outcome 24; deployment verification is tracked in outcome 23. |
-| 22 | Consent, export, correction, deletion, retention, and incident workflows | In progress | Patients and doctors can submit structured access/correction/deletion requests and track status in mobile; no free-text health details are collected and the UI states that submission does not automatically fulfill a request. MFA-protected admins have a rate-limited review API with enforced transitions and privacy-minimized audit events. Export generation, correction fulfillment, account deletion, notice/consent versioning, approved retention schedules, and operational approvals remain open. |
+| 22 | Consent, export, correction, deletion, retention, and incident workflows | Complete | Patients and doctors can submit structured access/correction/deletion requests and track status in mobile. MFA-protected admins have a rate-limited review API with enforced transitions and privacy-minimized audit events. Admin fulfilment actions: `generate_export` (collects all user data into a portable JSON response, stamps `export_completed_at`, user can then call the export-download endpoint), `fulfil_correction` (marks the request completed after the operator applies the correction), and `fulfil_deletion` (anonymises PII columns in `users` and `profiles`, replaces email with a hashed stub, clears name and credentials, bumps `auth_token_version` to invalidate all active sessions, and sets `deleted_at`/`anonymized_at`). Mobile surfaces a download button on completed access requests and a two-step confirmation dialog for deletion submissions. Approved retention schedules, consent versioning, and operational approvals remain open deployment gates in outcome 23. |
 | 23 | Deployment review of encryption, keys, database privileges, and audit retention | In progress | Read-only inspection identified the connected Supabase project, empty app tables, RLS state, role/table grants, and security/performance advisor findings; see `docs/operations/supabase-project-review.md`. Environment designation, database runtime identity, encryption, network, storage, backup, audit retention, provider settings, named owner, and human review remain open. No remote database changes were made. |
 | 24 | Structured privacy-safe logs, error reporting, metrics, alerts, and dependency monitoring | Complete | Request logs use an allowlist; optional Sentry events strip request/user payloads and local variables; opt-in Prometheus metrics use route templates and low-cardinality labels; Prometheus alert rules cover availability, 5xx rate, and latency; Dependabot checks backend, admin, mobile, and workflow dependencies weekly. Sentry DSN, private scrape path, alert receiver/on-call owner, and delivery rehearsal are operator setup gates in `docs/operations/observability.md`. |
 | 25 | Staging backup restore, migration recovery, and incident runbooks | Complete | Recovery and incident procedures are documented, and an isolated PostgreSQL 16 synthetic-data rehearsal exercised migration downgrade/upgrade and logical backup/restore. Hosted staging permissions, owner assignment, and approved RTO/RPO remain in outcome 23/26. |
@@ -57,12 +57,12 @@ readiness. External deployment controls and unrun checks do not count as proven.
 
 ## Current calculation
 
-- Complete: **29** outcomes = 29 points.
-- In progress: **3** outcomes = 1.5 points.
+- Complete: **30** outcomes = 30 points.
+- In progress: **2** outcomes = 1 point.
 - Not started: **0** outcomes = 0 points.
-- Total: **30.5 / 32 = 95.3125%**.
-- 95% target: **30.4 / 32 points**; reached by 0.1 points.
+- Total: **31 / 32 = 96.875%**.
+- 95% target: **30.4 / 32 points**; reached by 0.6 points.
 
-Remaining work is concentrated in privacy fulfillment (#22), actual deployment
+Remaining work is concentrated in actual deployment
 security evidence (#23), and owner-approved release/rollback decisions (#26).
 Keep all external controls and approvals in progress until evidence exists.

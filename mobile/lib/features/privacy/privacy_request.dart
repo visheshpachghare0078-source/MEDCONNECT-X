@@ -6,6 +6,8 @@ class PrivacyRequest {
     required this.createdAt,
     required this.updatedAt,
     this.resolvedAt,
+    this.exportCompletedAt,
+    this.adminNotes,
   });
 
   final String id;
@@ -14,6 +16,12 @@ class PrivacyRequest {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? resolvedAt;
+  final DateTime? exportCompletedAt;
+  final String? adminNotes;
+
+  bool get isCompleted => status == 'completed';
+  bool get hasExportReady =>
+      requestType == 'access' && exportCompletedAt != null && isCompleted;
 
   factory PrivacyRequest.fromJson(Map<String, dynamic> json) => PrivacyRequest(
     id: json['id'] as String,
@@ -24,5 +32,9 @@ class PrivacyRequest {
     resolvedAt: json['resolved_at'] == null
         ? null
         : DateTime.parse(json['resolved_at'] as String),
+    exportCompletedAt: json['export_completed_at'] == null
+        ? null
+        : DateTime.parse(json['export_completed_at'] as String),
+    adminNotes: json['admin_notes'] as String?,
   );
 }

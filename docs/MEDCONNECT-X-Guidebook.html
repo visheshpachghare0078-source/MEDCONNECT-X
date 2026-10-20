@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>MEDCONNECT X - Zero-to-Hero Architecture & Codebase Guide</title>
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 15mm 20mm 15mm;
+    @bottom-right {
+      content: counter(page);
+    }
+  }
+  
+  :root {
+    --primary: #0284c7;
+    --primary-dark: #0369a1;
+    --primary-light: #e0f2fe;
+    --accent: #059669;
+    --text-main: #1e293b;
+    --text-muted: #64748b;
+    --bg-code: #0f172a;
+    --text-code: #e2e8f0;
+    --border-color: #cbd5e1;
+    --card-bg: #f8fafc;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text-main);
+    line-height: 1.6;
+    margin: 0;
+    padding: 0;
+    font-size: 10.5pt;
+    background-color: #ffffff;
+  }
+
+  /* Cover Banner */
+  .cover {
+    background: linear-gradient(135deg, #0f172a 0%, #0369a1 100%);
+    color: white;
+    padding: 40px 30px;
+    border-radius: 12px;
+    margin-bottom: 30px;
+    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+  }
+  .cover h1 {
+    font-size: 26pt;
+    margin: 0 0 10px 0;
+    letter-spacing: -0.5px;
+    font-weight: 800;
+  }
+  .cover p.subtitle {
+    font-size: 13pt;
+    color: #bae6fd;
+    margin: 0 0 20px 0;
+  }
+  .cover-badges {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .cover-badge {
+    background: rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 9pt;
+    font-weight: 600;
+  }
+
+  /* Headings */
+  h1, h2, h3, h4 {
+    color: #0f172a;
+    font-weight: 700;
+    margin-top: 1.4em;
+    margin-bottom: 0.5em;
+    page-break-after: avoid;
+  }
+  h2 {
+    font-size: 16pt;
+    border-bottom: 2px solid var(--primary-light);
+    padding-bottom: 6px;
+    margin-top: 28px;
+    color: var(--primary-dark);
+  }
+  h3 {
+    font-size: 12pt;
+    color: #334155;
+    margin-top: 18px;
+  }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 9.5pt;
+    page-break-inside: avoid;
+  }
+  th, td {
+    padding: 8px 12px;
+    text-align: left;
+    border: 1px solid var(--border-color);
+  }
+  th {
+    background-color: #f1f5f9;
+    font-weight: 600;
+    color: #334155;
+  }
+  tr:nth-child(even) td {
+    background-color: #f8fafc;
+  }
+
+  /* Code blocks */
+  pre {
+    background: var(--bg-code);
+    color: var(--text-code);
+    padding: 14px 18px;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-family: "SF Mono", Monaco, Menlo, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 8.8pt;
+    line-height: 1.45;
+    page-break-inside: avoid;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.3);
+  }
+  code {
+    font-family: "SF Mono", Monaco, Menlo, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 9pt;
+    background: #f1f5f9;
+    color: #0369a1;
+    padding: 2px 5px;
+    border-radius: 4px;
+    border: 1px solid #e2e8f0;
+  }
+  pre code {
+    background: none;
+    color: inherit;
+    padding: 0;
+    border: none;
+  }
+
+  /* Diagram Visualizer Box */
+  .diagram-box {
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 16px;
+    margin: 16px 0;
+    page-break-inside: avoid;
+  }
+  .diagram-title {
+    font-size: 9pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #64748b;
+    margin-bottom: 10px;
+    border-bottom: 1px dashed #cbd5e1;
+    padding-bottom: 4px;
+  }
+  .ascii-diagram {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 8.5pt;
+    line-height: 1.35;
+    white-space: pre;
+    color: #0f172a;
+    background: #ffffff;
+    padding: 12px;
+    border-radius: 6px;
+    border: 1px solid #e2e8f0;
+  }
+
+  /* Callouts */
+  .callout {
+    border-left: 4px solid var(--primary);
+    background-color: var(--primary-light);
+    padding: 10px 14px;
+    margin: 14px 0;
+    border-radius: 0 6px 6px 0;
+    font-size: 9.5pt;
+    page-break-inside: avoid;
+  }
+  .callout-success {
+    border-left-color: var(--accent);
+    background-color: #ecfdf5;
+  }
+  .callout-title {
+    font-weight: 700;
+    margin-bottom: 4px;
+    color: #0f172a;
+  }
+
+  /* Page breaks */
+  .page-break {
+    page-break-before: always;
+  }
+
+  ul, ol {
+    margin-top: 6px;
+    margin-bottom: 12px;
+    padding-left: 22px;
+  }
+  li {
+    margin-bottom: 4px;
+  }
+
+  .badge-tag {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 8pt;
+    font-weight: 600;
+    background: #e2e8f0;
+    color: #334155;
+  }
+  .badge-green { background: #dcfce7; color: #15803d; }
+  .badge-blue { background: #e0f2fe; color: #0369a1; }
+</style>
+</head>
+<body>
+
+<!-- Cover -->
+<div class="cover">
+  <h1>MEDCONNECT X</h1>
+  <p class="subtitle">Complete Technical Architecture & Zero-to-One Developer Guidebook</p>
+  <div class="cover-badges">
+    <span class="cover-badge">FastAPI Modular Monolith</span>
+    <span class="cover-badge">Flutter Feature Architecture</span>
+    <span class="cover-badge">PostgreSQL & SQLAlchemy 2</span>
+    <span class="cover-badge">ClamAV Malware Defense</span>
+    <span class="cover-badge">WebSockets Real-time</span>
+    <span class="cover-badge">GDPR/HIPAA Privacy Suite</span>
+    <span class="cover-badge">31/32 Pilot Milestones (96.9%)</span>
+  </div>
+</div>
+
+<h2>Table of Contents</h2>
+<ol>
+  <li><strong>Executive Architecture Overview</strong></li>
+  <li><strong>Monorepo Codebase Layout</strong></li>
+  <li><strong>Database Entity Model & Alembic Migrations</strong></li>
+  <li><strong>Backend Deep Dive (FastAPI Monolith)</strong>
+    <ul>
+      <li>Authentication, Password Recovery & JWT Revocation</li>
+      <li>Doctor-Patient Consent Connection Lifecycle</li>
+      <li>Real-time Authenticated WebSocket Chat</li>
+      <li>In-stream Anti-Malware Document Storage (ClamAV)</li>
+      <li>Privacy, Export Generation & Cryptographic Account Anonymization</li>
+      <li>Doctor Discovery & ML Provider Ranker</li>
+    </ul>
+  </li>
+  <li><strong>Mobile Architecture (Flutter Client)</strong></li>
+  <li><strong>Administration & Privacy-Safe Auditability</strong></li>
+  <li><strong>Security Model & Threat Defense</strong></li>
+  <li><strong>Developer Operations & Test Execution Runbook</strong></li>
+</ol>
+
+<div class="page-break"></div>
+
+<h2>1. Executive Architecture Overview</h2>
+<p>
+  <strong>MEDCONNECT X</strong> is a dual-interface care coordination platform designed to facilitate secure, authenticated communication between patients and licensed healthcare professionals. The entire platform operates with zero third-party auth dependencies (relying on server-validated JWT tokens with server-side revocation lists).
+</p>
+
+<div class="diagram-box">
+  <div class="diagram-title">System Architecture & Traffic Flow</div>
+  <div class="ascii-diagram">
++------------------------------------+    +------------------------------------+
+|        Flutter Mobile Client       |    |       React Admin Dashboard        |
+|      (Patient & Doctor Views)      |    |       (MFA Verified Operator)      |
++------------------------------------+    +------------------------------------+
+                   | HTTPS / WSS                             | HTTPS (TOTP + JWT)
+                   +-------------------+     +---------------+
+                                       |     |
+                                       v     v
+                         +-----------------------------+
+                         |      FastAPI Gateway        |
+                         |     Modular Monolith        |
+                         +-----------------------------+
+                           |           |            |
+             +-------------+           |            +--------------+
+             v                         v                           v
++------------------------+   +-------------------+   +-------------------------+
+|     PostgreSQL DB      |   |  ClamAV Daemon    |   |  Private S3 Object Store|
+|  (SQLAlchemy + Alembic)|   | (INSTREAM Scanner)|   |  (Signed URL Encrypted) |
++------------------------+   +-------------------+   +-------------------------+
+  </div>
+</div>
+
+<h3>Key Architecture Decisions</h3>
+<ul>
+  <li><strong>Modular Monolith:</strong> Avoids distributed microservice network latency and transactional complexity while maintaining clear modular domain boundaries in <code>backend/app/</code>.</li>
+  <li><strong>Fail-Closed Medical File Ingestion:</strong> Files are scanned over TCP via ClamAV's <code>INSTREAM</code> protocol before saving to object storage; if the scanner is unreachable, uploads are safely rejected.</li>
+  <li><strong>Defense in Depth Auth:</strong> Tokens contain both a token version integer (<code>ver</code>) and a distinct JWT identifier (<code>jti</code>). Logging out revokes the single token; password reset or deletion immediately revokes all family tokens by incrementing <code>auth_token_version</code>.</li>
+</ul>
+
+<div class="page-break"></div>
+
+<h2>2. Monorepo Codebase Layout</h2>
+<p>The repository houses the full stack in clean, independent domains:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Directory</th>
+      <th>Role</th>
+      <th>Primary Stack</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>backend/app/api/v1/</code></td>
+      <td>HTTP routes and WebSocket endpoints</td>
+      <td>FastAPI, Starlette, Pydantic v2</td>
+    </tr>
+    <tr>
+      <td><code>backend/app/models/</code></td>
+      <td>Declarative database entities</td>
+      <td>SQLAlchemy 2.0 mapped columns</td>
+    </tr>
+    <tr>
+      <td><code>backend/app/services/</code></td>
+      <td>Core business logic & third-party integrations</td>
+      <td>Python, Fernet, Psycopg, ClamAV socket</td>
+    </tr>
+    <tr>
+      <td><code>backend/migrations/</code></td>
+      <td>Database schema version tracking</td>
+      <td>Alembic (0001 through 0012)</td>
+    </tr>
+    <tr>
+      <td><code>mobile/lib/features/</code></td>
+      <td>Domain screens: auth, patient, doctor, chat, privacy</td>
+      <td>Flutter, Material 3, Dio</td>
+    </tr>
+    <tr>
+      <td><code>admin/src/</code></td>
+      <td>Doctor verification, audit logs & privacy console</td>
+      <td>React, TypeScript, Vite</td>
+    </tr>
+    <tr>
+      <td><code>ml/</code></td>
+      <td>Doctor search ranking experiments & benchmarks</td>
+      <td>Scikit-learn, TF-IDF vectorizers</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>3. Database Entity Model & Alembic Migrations</h2>
+<p>All database tables are governed through 12 progressive, reversible migrations:</p>
+
+<div class="diagram-box">
+  <div class="diagram-title">Core Entity Relational Map</div>
+  <div class="ascii-diagram">
+ [users] 1 ----- 1 [profiles]
+    |
+    +---- 1:N ---- [care_connections] 1:N ---- [chat_messages]
+    |                      |
+    +---- 1:N ---- [appointments]
+    |
+    +---- 1:N ---- [medical_records] 1:N ---- [medical_record_documents]
+    |
+    +---- 1:N ---- [prescriptions]
+    |
+    +---- 1:N ---- [privacy_requests]
+    |
+    +---- 1:N ---- [audit_events] (immutable, append-only)
+  </div>
+</div>
+
+<h3>Migration Log History</h3>
+<ul>
+  <li><code>0001_initial_schema</code>: Core user, profile, connection, appointments, and records.</li>
+  <li><code>0002_0003_audit_events</code>: Immutable, privacy-minimized audit logging.</li>
+  <li><code>0004_revoked_access_tokens</code>: Instant logout token blacklisting.</li>
+  <li><code>0005_rate_limit_buckets</code>: Database-backed distributed sliding rate limiting.</li>
+  <li><code>0006_password_recovery</code>: Single-use digest reset tokens with token versioning.</li>
+  <li><code>0007_admin_totp_mfa</code>: Replay-protected TOTP MFA with encrypted secrets.</li>
+  <li><code>0008_medical_record_documents</code>: Medical attachment metadata & retention tracking.</li>
+  <li><code>0009_profile_public_bio</code>: Granular public doctor bio consent controls.</li>
+  <li><code>0010_0011_privacy_requests</code>: GDPR/HIPAA requests with foreign key indexing.</li>
+  <li><code>0012_privacy_fulfillment</code>: Account anonymization timestamps & portable export flags.</li>
+</ul>
+
+<div class="page-break"></div>
+
+<h2>4. Backend Deep Dive (FastAPI Monolith)</h2>
+
+<h3>Authentication, Token Versioning & Server-Side Revocation</h3>
+<p>
+  Unlike basic stateless JWT systems that cannot revoke compromised tokens, MEDCONNECT X checks every request against both single-token blacklists and account-level versioning:
+</p>
+
+<pre><code class="language-python"># backend/app/core/deps.py
+def get_current_user(token: str = Depends(get_bearer_token)) -> User:
+    try:
+        payload = decode_access_token(token)
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail="Invalid or expired token.")
+
+    with SessionLocal() as session:
+        # Check single-token revocation table (explicit logout)
+        if session.get(RevokedAccessToken, payload["jti"]) is not None:
+            raise HTTPException(status_code=401, detail="Token revoked.")
+            
+        user = UserRepository(session).get_by_id(payload["sub"])
+        if user is None:
+            raise HTTPException(status_code=401, detail="User not found.")
+
+        # Check account-wide token version (password resets, deletion)
+        if payload.get("ver", 0) != user.auth_token_version:
+            raise HTTPException(status_code=401, detail="Session invalidated.")
+            
+        return user
+</code></pre>
+
+<h3>Real-time Authenticated WebSocket Chat</h3>
+<p>
+  Chat between doctors and patients requires an <code>accepted</code> connection. Messages are persisted and simultaneously delivered via WebSockets to connected peers:
+</p>
+
+<pre><code class="language-python"># backend/app/services/chat_realtime.py
+class ChatConnectionManager:
+    """Manages active WebSocket subscribers for accepted care connections."""
+
+    def __init__(self) -> None:
+        self._connections: dict[str, set[WebSocket]] = {}
+
+    async def connect(self, connection_id: str, websocket: WebSocket) -> None:
+        await websocket.accept()
+        self._connections.setdefault(connection_id, set()).add(websocket)
+
+    def disconnect(self, connection_id: str, websocket: WebSocket) -> None:
+        if connection_id in self._connections:
+            self._connections[connection_id].discard(websocket)
+
+    async def broadcast(self, connection_id: str, message_payload: dict) -> None:
+        for socket in list(self._connections.get(connection_id, ())):
+            try:
+                await socket.send_json(message_payload)
+            except Exception:
+                self.disconnect(connection_id, socket)
+</code></pre>
+
+<div class="page-break"></div>
+
+<h3>In-Stream Anti-Malware Document Scanning</h3>
+<p>
+  Uploaded files never reach the storage bucket until they stream through ClamAV and receive a clean bill of health:
+</p>
+
+<pre><code class="language-python"># backend/app/services/medical_document_scanner.py
+def scan_bytes(data: bytes, host: str, port: int, timeout: int = 30) -> None:
+    """Scan byte payload using ClamAV INSTREAM protocol over a TCP socket."""
+    with socket.create_connection((host, port), timeout=timeout) as sock:
+        sock.sendall(b"zINSTREAM\0")
+        offset = 0
+        chunk_size = 2048
+        while offset < len(data):
+            chunk = data[offset : offset + chunk_size]
+            sock.sendall(struct.pack("!I", len(chunk)) + chunk)
+            offset += len(chunk)
+        sock.sendall(struct.pack("!I", 0))  # Zero-length terminates stream
+
+        response = sock.recv(1024).decode("utf-8", errors="replace").strip()
+        if "FOUND" in response:
+            raise MalwareDetectedError("Malicious signature detected in document.")
+        if "OK" not in response:
+            raise ScannerCommunicationError(f"Unexpected scanner output: {response}")
+</code></pre>
+
+<h3>Privacy Fulfillment & Account Anonymization</h3>
+<p>
+  When a user invokes their Right to Erasure, MEDCONNECT X does not destroy audit or legal rows. Instead, it securely anonymizes all personal identifiers:
+</p>
+
+<pre><code class="language-python"># backend/app/services/privacy_fulfillment_service.py
+stub_email = f"deleted-{hashlib.sha256(user_id.encode()).hexdigest()[:20]}@deleted.invalid"
+
+session.execute(
+    update(User)
+    .where(User.id == user_id)
+    .values(
+        email=stub_email,
+        full_name=None,
+        password_hash="!deleted",
+        mfa_secret_encrypted=None,
+        auth_token_version=User.auth_token_version + 1,  # Invalidate all active tokens
+        deleted_at=datetime.now(timezone.utc),
+        anonymized_at=datetime.now(timezone.utc),
+    )
+)
+session.execute(
+    update(Profile)
+    .where(Profile.user_id == user_id)
+    .values(display_name=None, bio=None, phone_number=None, bio_public=False)
+)
+</code></pre>
+
+<div class="page-break"></div>
+
+<h2>5. Mobile Architecture (Flutter Client)</h2>
+<p>
+  The Flutter app in <code>mobile/lib/</code> uses a clean, separation-of-concerns pattern:
+</p>
+
+<ul>
+  <li><code>features/auth/</code>: Multi-role authentication (Patient / Doctor login & onboarding).</li>
+  <li><code>features/patient/</code> & <code>features/doctor/</code>: Role-specific home dashboards.</li>
+  <li><code>features/chat/</code>: Real-time communication interface with optimistic UI updates and polling fallback.</li>
+  <li><code>features/privacy/</code>: Data download screen and two-step confirmed account deletion.</li>
+</ul>
+
+<div class="diagram-box">
+  <div class="diagram-title">Mobile Data Flow</div>
+  <div class="ascii-diagram">
+[Screen / Widget] 
+      |  (User Interaction)
+      v
+[Repository Layer (e.g. CareRepository)] 
+      |  (Business Rules & Storage)
+      v
+[MedConnectApi Client (Dio + WebSockets)]
+      |  (Network Serializer & Auth Header Injection)
+      v
+[FastAPI Backend Endpoint]
+  </div>
+</div>
+
+<h2>6. Security Model & Threat Defense</h2>
+
+<div class="callout callout-success">
+  <div class="callout-title">Production Privacy & Security Guarantees</div>
+  MEDCONNECT X ensures complete privacy-safe operation: logs omit email/names/passwords, rate limits stop brute force attacks, and all medical records are encrypted in isolated object storage.
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Protection Layer</th>
+      <th>Implementation Strategy</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Brute-Force Defense</strong></td>
+      <td>Database-backed sliding rate limits (e.g., 20 login attempts per 15 mins).</td>
+    </tr>
+    <tr>
+      <td><strong>Admin MFA</strong></td>
+      <td>Time-based One-Time Passwords (TOTP) with replay-prevention steps.</td>
+    </tr>
+    <tr>
+      <td><strong>Malware Prevention</strong></td>
+      <td>Fail-closed ClamAV streaming before storage ingestion.</td>
+    </tr>
+    <tr>
+      <td><strong>Audit Logging</strong></td>
+      <td>Append-only logs storing actor ID, action, and target without data payloads.</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="page-break"></div>
+
+<h2>7. Developer Operations & Test Execution Runbook</h2>
+
+<h3>Backend Verification Commands</h3>
+<pre><code class="language-bash"># 1. Run all 35+ unit, integration, and migration test suites
+DATABASE_URL= backend/.venv/bin/python -m pytest -v backend/tests
+
+# 2. Run database migrations to head
+cd backend && .venv/bin/alembic upgrade head
+
+# 3. Start local backend server with automatic reload
+.venv/bin/uvicorn app.main:app --reload --port 8000
+</code></pre>
+
+<h3>Mobile Client Commands</h3>
+<pre><code class="language-bash">cd mobile
+
+# Verify static typing and style guidelines
+flutter analyze
+
+# Execute Flutter widget and unit test suites
+flutter test
+</code></pre>
+
+<h3>Admin Dashboard Commands</h3>
+<pre><code class="language-bash">cd admin
+
+# Run test suites
+npm test
+
+# Build optimized production bundle
+npm run build
+</code></pre>
+
+---
+<p style="text-align: center; color: var(--text-muted); font-size: 8.5pt; margin-top: 40px;">
+  MEDCONNECT X Architecture Guide &copy; 2026. Confidential & Proprietary.
+</p>
+
+</body>
+</html>

@@ -3,10 +3,33 @@
     "schemas": {
       "AdminPrivacyRequestResponse": {
         "properties": {
+          "admin_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Notes"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "export_completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Export Completed At"
           },
           "id": {
             "title": "Id",
@@ -464,6 +487,77 @@
           "requested_at"
         ],
         "title": "ConnectionResponse",
+        "type": "object"
+      },
+      "DataExportResponse": {
+        "description": "A portable JSON representation of a user's data for an access request.",
+        "properties": {
+          "appointments": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Appointments",
+            "type": "array"
+          },
+          "connections": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "medical_records": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Medical Records",
+            "type": "array"
+          },
+          "prescriptions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Prescriptions",
+            "type": "array"
+          },
+          "privacy_requests": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Privacy Requests",
+            "type": "array"
+          },
+          "profile": {
+            "additionalProperties": true,
+            "title": "Profile",
+            "type": "object"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "generated_at",
+          "user_id",
+          "profile",
+          "medical_records",
+          "prescriptions",
+          "appointments",
+          "connections",
+          "privacy_requests"
+        ],
+        "title": "DataExportResponse",
         "type": "object"
       },
       "DeviceTokenRequest": {
@@ -1127,12 +1221,66 @@
         "title": "PrivacyRequestCreate",
         "type": "object"
       },
+      "PrivacyRequestFulfil": {
+        "description": "Admin payload to trigger actual fulfilment of an accepted request.",
+        "properties": {
+          "action": {
+            "enum": [
+              "generate_export",
+              "fulfil_deletion",
+              "fulfil_correction"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "admin_notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Notes"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "PrivacyRequestFulfil",
+        "type": "object"
+      },
       "PrivacyRequestResponse": {
         "properties": {
+          "admin_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Notes"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "export_completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Export Completed At"
           },
           "id": {
             "title": "Id",
@@ -2035,6 +2183,68 @@
           }
         },
         "summary": "Review Privacy Request",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/api/v1/admin/privacy-requests/{request_id}/fulfil": {
+      "post": {
+        "description": "Execute the requested fulfilment action and mark the request completed.\n\n- ``generate_export``   \u2013 collects the user's data and marks the access request\n                          completed; the user can then call the export download\n                          endpoint.\n- ``fulfil_deletion``   \u2013 anonymises the user's PII and invalidates all sessions.\n- ``fulfil_correction`` \u2013 marks the correction completed after the operator has\n                          applied it manually.",
+        "operationId": "fulfil_privacy_request_api_v1_admin_privacy_requests__request_id__fulfil_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivacyRequestFulfil"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyRequestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fulfil Privacy Request",
         "tags": [
           "privacy"
         ]
@@ -4287,6 +4497,58 @@
           }
         },
         "summary": "Create Privacy Request",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/api/v1/privacy/requests/{request_id}/export": {
+      "get": {
+        "description": "Download the completed data export for an access request the user owns.\n\nThe export is regenerated on each call from the current database state and is\nonly accessible once the admin has fulfilled the request (status='completed' and\nexport_completed_at is set).",
+        "operationId": "download_own_export_api_v1_privacy_requests__request_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataExportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Own Export",
         "tags": [
           "privacy"
         ]

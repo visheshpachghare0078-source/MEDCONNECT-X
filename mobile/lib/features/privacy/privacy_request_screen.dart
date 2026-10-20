@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../../services/medconnect_api.dart';
@@ -30,6 +32,7 @@ class _PrivacyRequestScreenState extends State<PrivacyRequestScreen> {
   String? _error;
   bool _loading = true;
   bool _submitting = false;
+  String? _downloadingExportId;
 
   @override
   void initState() {
@@ -64,6 +67,12 @@ class _PrivacyRequestScreenState extends State<PrivacyRequestScreen> {
   }
 
   Future<void> _submitRequest() async {
+    // Show a confirmation for deletion requests before submitting.
+    if (_requestType == 'deletion') {
+      final confirmed = await _confirmDeletion();
+      if (confirmed != true) return;
+    }
+
     setState(() {
       _submitting = true;
       _error = null;
@@ -91,6 +100,81 @@ class _PrivacyRequestScreenState extends State<PrivacyRequestScreen> {
     }
   }
 
+  /// Show a two-step confirmation before submitting a deletion request.
+  Future<bool?> _confirmDeletion() => showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Request account deletion'),
+      content: const Text(
+        'A deletion request asks an administrator to anonymise your personal '
+        'data. This cannot be undone. You will be signed out immediately once '
+        'the request is fulfilled.\n\n'
+        'Do you want to continue?',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Submit deletion request'),
+        ),
+      ],
+    ),
+  );
+
+  /// Download the completed data export and show it in a dialog.
+  Future<void> _downloadExport(PrivacyRequest request) async {
+    setState(() => _downloadingExportId = request.id);
+    try {
+      final result = await widget.api.get(
+        'privacy/requests/${Uri.encodeComponent(request.id)}/export',
+        token: widget.token,
+      );
+      if (!mounted) return;
+      final pretty = const JsonEncoder.withIndent('  ')
+          .convert(result);
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Your data export'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: SelectableText(
+                pretty,
+                style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                  fontFamily: 'monospace',
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message)),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to download your export.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _downloadingExportId = null);
+    }
+  }
+
   String _requestTypeLabel(String requestType) =>
       _requestTypes[requestType] ?? 'Privacy request';
 
@@ -102,12 +186,106 @@ class _PrivacyRequestScreenState extends State<PrivacyRequestScreen> {
     _ => 'Status unavailable',
   };
 
+  Color _statusColor(BuildContext context, String status) => switch (status) {
+    'completed' => Colors.green.shade700,
+    'declined' => Colors.red.shade700,
+    'in_review' => Colors.orange.shade700,
+    _ => Theme.of(context).colorScheme.secondary,
+  };
+
   String _formatDateTime(BuildContext context, DateTime value) {
     final local = value.toLocal();
     final date = MaterialLocalizations.of(context).formatMediumDate(local);
     final time = MaterialLocalizations.of(context)
         .formatTimeOfDay(TimeOfDay.fromDateTime(local));
     return '$date, $time';
+  }
+
+  Widget _buildRequestCard(BuildContext context, PrivacyRequest request) {
+    final createdAt = _formatDateTime(context, request.createdAt);
+    final statusLabel = _statusLabel(request.status);
+    final statusColor = _statusColor(context, request.status);
+    final isDownloading = _downloadingExportId == request.id;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Semantics(
+        container: true,
+        label:
+            '${_requestTypeLabel(request.requestType)}, $statusLabel, submitted $createdAt',
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.privacy_tip_outlined),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _requestTypeLabel(request.requestType),
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                    Chip(
+                      label: Text(
+                        statusLabel,
+                        style: TextStyle(color: statusColor, fontSize: 12),
+                      ),
+                      side: BorderSide(color: statusColor),
+                      backgroundColor: statusColor.withAlpha(20),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Submitted $createdAt',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                if (request.adminNotes != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Note: ${request.adminNotes}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+                // Export download button — shown only for completed access requests.
+                if (request.hasExportReady) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: isDownloading
+                          ? null
+                          : () => _downloadExport(request),
+                      icon: isDownloading
+                          ? SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                value:
+                                    MediaQuery.disableAnimationsOf(context)
+                                        ? 0.28
+                                        : null,
+                              ),
+                            )
+                          : const Icon(Icons.download_outlined),
+                      label: Text(
+                        isDownloading ? 'Downloading…' : 'Download my data',
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -202,28 +380,10 @@ class _PrivacyRequestScreenState extends State<PrivacyRequestScreen> {
             subtitle: 'Submitted requests will appear here with their status.',
           )
         else
-          ..._requests.map((request) {
-            final createdAt = _formatDateTime(context, request.createdAt);
-            final status = _statusLabel(request.status);
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Semantics(
-                container: true,
-                label:
-                    '${_requestTypeLabel(request.requestType)}, $status, submitted $createdAt',
-                child: Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.privacy_tip_outlined),
-                    title: Text(_requestTypeLabel(request.requestType)),
-                    subtitle: Text('Submitted $createdAt'),
-                    trailing: Chip(label: Text(status)),
-                  ),
-                ),
-              ),
-            );
-          }),
+          ..._requests.map((request) => _buildRequestCard(context, request)),
         if (_error != null) const SizedBox(height: 8),
       ],
     ),
   );
 }
+
