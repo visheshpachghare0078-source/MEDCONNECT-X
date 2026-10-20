@@ -9,6 +9,9 @@ import time
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from app.core.config import settings
+from app.services.request_metrics import request_metrics
+
 
 class _JsonFormatter(logging.Formatter):
     """Serialize only explicitly approved, non-sensitive log fields."""
@@ -107,12 +110,17 @@ class PrivacyRequestLoggingMiddleware:
             raise
         finally:
             route = getattr(scope.get("route"), "path", "unmatched")
+            duration_seconds = time.perf_counter() - started_at
+            if settings.metrics_enabled:
+                request_metrics.observe(
+                    scope.get("method", ""), route, status_code, duration_seconds
+                )
             fields = {
                 "request_id": request_id,
                 "method": scope.get("method", ""),
                 "route": route,
                 "status_code": status_code,
-                "duration_ms": round((time.perf_counter() - started_at) * 1000, 2),
+                "duration_ms": round(duration_seconds * 1000, 2),
             }
             if error_type is not None:
                 fields["error_type"] = error_type

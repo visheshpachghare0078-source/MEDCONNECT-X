@@ -1,4 +1,16 @@
-part of '../main.dart';
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/material.dart';
+
+import '../features/auth/auth_screen.dart';
+import '../features/doctor/doctor_dashboard.dart';
+import '../features/patient/patient_dashboard.dart';
+import '../models/account_user.dart';
+import '../repositories/auth_repository.dart';
+import '../services/firebase_messaging_service.dart';
+import '../services/medconnect_api.dart';
 
 class MedConnectApp extends StatefulWidget {
   const MedConnectApp({super.key});
@@ -99,7 +111,9 @@ class _MedConnectAppState extends State<MedConnectApp> {
     return null;
   }
 
-  void _signIn(String token, Map<String, dynamic> user) {
+  void _signIn(AuthSession session) {
+    final token = session.accessToken;
+    final user = session.user.toJson();
     final pendingEvent = _pendingNotificationEvent;
     final pendingText = _pendingNotificationText;
     setState(() {
@@ -154,7 +168,7 @@ class _MedConnectAppState extends State<MedConnectApp> {
       }
     }
     try {
-      await _api.post('logout', token: token);
+      await AuthRepository(_api).signOut(token);
     } catch (_) {
       // Local sign-out is immediate; the token also expires after its short TTL.
     }
@@ -164,7 +178,7 @@ class _MedConnectAppState extends State<MedConnectApp> {
   Widget build(BuildContext context) {
     const brand = Color(0xff087e78);
     const navy = Color(0xff173b52);
-    const muted = Color(0xff687f89);
+    const muted = Color(0xff50666e);
     const outline = Color(0xffdce7e9);
     return MaterialApp(
       scaffoldMessengerKey: _messengerKey,
@@ -246,7 +260,7 @@ class _MedConnectAppState extends State<MedConnectApp> {
             vertical: 15,
           ),
           labelStyle: const TextStyle(color: muted),
-          hintStyle: const TextStyle(color: Color(0xff8b9da4)),
+          hintStyle: const TextStyle(color: Color(0xff526970)),
           prefixIconColor: muted,
           suffixIconColor: muted,
           border: OutlineInputBorder(
@@ -326,11 +340,11 @@ class _MedConnectAppState extends State<MedConnectApp> {
           ),
           labelStyle: const TextStyle(
             fontWeight: FontWeight.w700,
-            fontSize: 11,
+            fontSize: 12,
           ),
           unselectedLabelStyle: TextStyle(
             fontWeight: FontWeight.w600,
-            fontSize: 11,
+            fontSize: 12,
           ),
         ),
       ),

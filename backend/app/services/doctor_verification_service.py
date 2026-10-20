@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import uuid4
 
 from sqlalchemy.exc import IntegrityError
@@ -80,14 +81,25 @@ class DoctorVerificationService:
 
     @classmethod
     def list_queue(
-        cls, status_filter: str | None, *, admin_id: str
+        cls,
+        status_filter: str | None,
+        *,
+        admin_id: str,
+        limit: int = 50,
+        after_submitted_at: datetime | None = None,
+        after_request_id: str | None = None,
     ) -> list[DoctorVerificationQueueItem]:
         cls.initialize()
         with SessionLocal() as session:
             verification_repository = DoctorVerificationRepository(session)
             user_repository = UserRepository(session)
             items: list[DoctorVerificationQueueItem] = []
-            for request in verification_repository.list_requests(status_filter):
+            for request in verification_repository.list_requests(
+                status_filter,
+                limit=limit,
+                after_submitted_at=after_submitted_at,
+                after_request_id=after_request_id,
+            ):
                 doctor = user_repository.get_by_id(request.doctor_id)
                 if doctor is None:
                     continue
@@ -146,6 +158,7 @@ class DoctorVerificationService:
         query: str | None,
         specialty: str | None,
         limit: int,
+        after_doctor_id: str | None = None,
     ) -> list[DoctorDirectoryItem]:
         cls.initialize()
         with SessionLocal() as session:
@@ -182,6 +195,7 @@ class DoctorVerificationService:
                 doctors,
                 name_query=query,
                 limit=limit,
+                after_doctor_id=after_doctor_id,
             )
 
     @staticmethod

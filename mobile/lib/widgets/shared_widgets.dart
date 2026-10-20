@@ -1,7 +1,7 @@
-part of '../main.dart';
+import 'package:flutter/material.dart';
 
-class _BrandMark extends StatelessWidget {
-  const _BrandMark({this.size = 42});
+class BrandMark extends StatelessWidget {
+  const BrandMark({this.size = 42, super.key});
 
   final double size;
 
@@ -18,11 +18,12 @@ class _BrandMark extends StatelessWidget {
   );
 }
 
-class _DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _DashboardAppBar({
+class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const DashboardAppBar({
     required this.user,
     required this.onRefresh,
     required this.onSignOut,
+    super.key,
   });
 
   final Map<String, dynamic> user;
@@ -39,7 +40,7 @@ class _DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
       titleSpacing: 18,
       title: Row(
         children: [
-          const _BrandMark(size: 42),
+          const BrandMark(size: 42),
           const SizedBox(width: 11),
           Expanded(
             child: Column(
@@ -96,8 +97,8 @@ class _DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-class _DashboardTabs extends StatelessWidget {
-  const _DashboardTabs({required this.tabs});
+class DashboardTabs extends StatelessWidget {
+  const DashboardTabs({required this.tabs, super.key});
 
   final List<Widget> tabs;
 
@@ -138,12 +139,13 @@ class _DashboardTabs extends StatelessWidget {
   );
 }
 
-class _IntroPanel extends StatelessWidget {
-  const _IntroPanel({
+class IntroPanel extends StatelessWidget {
+  const IntroPanel({
     required this.icon,
     required this.eyebrow,
     required this.title,
     required this.subtitle,
+    super.key,
   });
 
   final IconData icon;
@@ -222,8 +224,12 @@ class _IntroPanel extends StatelessWidget {
   );
 }
 
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({required this.title, required this.subtitle});
+class SectionHeading extends StatelessWidget {
+  const SectionHeading({
+    required this.title,
+    required this.subtitle,
+    super.key,
+  });
 
   final String title;
   final String subtitle;
@@ -249,8 +255,8 @@ class _SectionHeading extends StatelessWidget {
   );
 }
 
-class _VerifiedLabel extends StatelessWidget {
-  const _VerifiedLabel();
+class VerifiedLabel extends StatelessWidget {
+  const VerifiedLabel({super.key});
 
   @override
   Widget build(BuildContext context) => Row(
@@ -274,8 +280,8 @@ class _VerifiedLabel extends StatelessWidget {
   );
 }
 
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status});
+class StatusChip extends StatelessWidget {
+  const StatusChip({required this.status, super.key});
   final String status;
 
   @override
@@ -317,11 +323,12 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
-class _EmptyCard extends StatelessWidget {
-  const _EmptyCard({
+class EmptyCard extends StatelessWidget {
+  const EmptyCard({
     required this.icon,
     required this.title,
     required this.subtitle,
+    super.key,
   });
   final IconData icon;
   final String title;
@@ -365,11 +372,12 @@ class _EmptyCard extends StatelessWidget {
   );
 }
 
-class _StatusCard extends StatelessWidget {
-  const _StatusCard({
+class StatusCard extends StatelessWidget {
+  const StatusCard({
     required this.icon,
     required this.title,
     required this.subtitle,
+    super.key,
   });
   final IconData icon;
   final String title;
@@ -419,8 +427,8 @@ class _StatusCard extends StatelessWidget {
   );
 }
 
-class _ErrorBanner extends StatelessWidget {
-  const _ErrorBanner({required this.message, required this.onRetry});
+class ErrorBanner extends StatelessWidget {
+  const ErrorBanner({required this.message, required this.onRetry, super.key});
   final String message;
   final VoidCallback onRetry;
 
@@ -458,8 +466,8 @@ class _ErrorBanner extends StatelessWidget {
   }
 }
 
-class _LoadingState extends StatelessWidget {
-  const _LoadingState({required this.message});
+class LoadingState extends StatelessWidget {
+  const LoadingState({required this.message, super.key});
 
   final String message;
 
@@ -486,8 +494,13 @@ class _LoadingState extends StatelessWidget {
   );
 }
 
-class _ButtonLabel extends StatelessWidget {
-  const _ButtonLabel({required this.label, required this.busy, this.color});
+class ButtonLabel extends StatelessWidget {
+  const ButtonLabel({
+    required this.label,
+    required this.busy,
+    this.color,
+    super.key,
+  });
 
   final String label;
   final bool busy;
@@ -514,11 +527,12 @@ class _ButtonLabel extends StatelessWidget {
   );
 }
 
-class _Notice extends StatelessWidget {
-  const _Notice({
+class Notice extends StatelessWidget {
+  const Notice({
     required this.message,
     this.isError = false,
     this.isWarning = false,
+    super.key,
   });
   final String message;
   final bool isError;
@@ -572,16 +586,16 @@ class _Notice extends StatelessWidget {
   }
 }
 
-bool _requestCanBeWithdrawn(String status) => status == 'pending';
+bool requestCanBeWithdrawn(String status) => status == 'pending';
 
-String _dateLabel(dynamic value) {
+String formatDateLabel(dynamic value) {
   if (value is! String) return 'recently';
   final date = DateTime.tryParse(value)?.toLocal();
   if (date == null) return 'recently';
   return '${date.day}/${date.month}/${date.year}';
 }
 
-String _recordCategoryLabel(dynamic value) => switch (value) {
+String recordCategoryLabel(dynamic value) => switch (value) {
   'visit_summary' => 'Visit summary',
   'lab_result' => 'Lab result',
   'prescription' => 'Prescription',
@@ -589,7 +603,7 @@ String _recordCategoryLabel(dynamic value) => switch (value) {
   _ => 'Other',
 };
 
-String _appointmentTime(String value) {
+String formatAppointmentTime(String value) {
   final date = DateTime.tryParse(value)?.toLocal();
   if (date == null) return 'Time unavailable';
   final day = date.day.toString().padLeft(2, '0');
@@ -599,5 +613,5 @@ String _appointmentTime(String value) {
   return '$day/$month/${date.year} · $hour:$minute';
 }
 
-String _firstCharacter(String value) =>
+String firstCharacter(String value) =>
     value.isEmpty ? 'D' : String.fromCharCode(value.runes.first).toUpperCase();

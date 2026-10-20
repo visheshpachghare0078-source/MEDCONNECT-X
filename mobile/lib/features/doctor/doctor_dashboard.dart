@@ -1,4 +1,13 @@
-part of '../../main.dart';
+import 'package:flutter/material.dart';
+
+import '../../models/care_models.dart';
+import '../../repositories/care_repository.dart';
+import '../../screens/video_call_screen.dart';
+import '../../services/medconnect_api.dart';
+import '../../widgets/shared_widgets.dart';
+import '../chat/chat_screen.dart';
+import '../prescriptions/doctor_prescriptions_screen.dart';
+import '../records/doctor_records_screen.dart';
 
 class DoctorDashboard extends StatefulWidget {
   const DoctorDashboard({
@@ -29,8 +38,14 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   Map<String, dynamic>? _profile;
   bool _bioPublic = false;
   List<Map<String, dynamic>> _requests = [];
+  bool _hasMoreRequests = false;
+  bool _loadingMoreRequests = false;
   List<Map<String, dynamic>> _connections = [];
+  bool _hasMoreConnections = false;
+  bool _loadingMoreConnections = false;
   List<Map<String, dynamic>> _appointments = [];
+  bool _hasMoreAppointments = false;
+  bool _loadingMoreAppointments = false;
   bool _loading = true;
   bool _submitting = false;
   String? _busyId;
@@ -50,10 +65,6 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     _bio.dispose();
     super.dispose();
   }
-
-  List<Map<String, dynamic>> _asRecords(dynamic value) => (value as List)
-      .map((item) => Map<String, dynamic>.from(item as Map))
-      .toList();
 
   Future<void> _load() async {
     if (!mounted) return;
@@ -83,14 +94,24 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       List<Map<String, dynamic>> connections = [];
       List<Map<String, dynamic>> appointments = [];
       if (verification?['status'] == 'approved') {
-        final results = await Future.wait([
-          widget.api.get('connections/requests/incoming', token: widget.token),
-          widget.api.get('connections', token: widget.token),
-          widget.api.get('appointments', token: widget.token),
+        final careRepository = CareRepository(widget.api, widget.token);
+        final results = await Future.wait<Object>([
+          careRepository.listIncomingRequests(limit: 50),
+          careRepository.listConnections(limit: 50),
+          careRepository.listAppointments(limit: 50),
         ]);
-        requests = _asRecords(results[0]);
-        connections = _asRecords(results[1]);
-        appointments = _asRecords(results[2]);
+        requests = (results[0] as List<CareConnection>)
+            .map((connection) => connection.toJson())
+            .toList();
+        _hasMoreRequests = requests.length == 50;
+        connections = (results[1] as List<CareConnection>)
+            .map((connection) => connection.toJson())
+            .toList();
+        _hasMoreConnections = connections.length == 50;
+        appointments = (results[2] as List<AppointmentSummary>)
+            .map((appointment) => appointment.toJson())
+            .toList();
+        _hasMoreAppointments = appointments.length == 50;
       }
       if (!mounted) return;
       setState(() {
@@ -98,8 +119,11 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         _profile = profile;
         _bioPublic = profile?['bio_public'] as bool? ?? false;
         _requests = requests;
+        _hasMoreRequests = requests.length == 50;
         _connections = connections;
+        _hasMoreConnections = connections.length == 50;
         _appointments = appointments;
+        _hasMoreAppointments = appointments.length == 50;
       });
       if (verification != null && _specialty.text.isEmpty) {
         _specialty.text = verification['specialty'] as String? ?? '';
@@ -184,6 +208,87 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       if (mounted) _showMessage(error.message, isError: true);
     } finally {
       if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  Future<void> _loadMoreRequests() async {
+    if (_loadingMoreRequests || !_hasMoreRequests || _requests.isEmpty) return;
+    final last = _requests.last;
+    setState(() => _loadingMoreRequests = true);
+    try {
+      final page = await CareRepository(widget.api, widget.token)
+          .listIncomingRequests(
+            limit: 50,
+            afterRequestedAt: last['requested_at'] as String,
+            afterConnectionId: last['id'] as String,
+          );
+      if (!mounted) return;
+      final records = page.map((connection) => connection.toJson()).toList();
+      setState(() {
+        _requests = [..._requests, ...records];
+        _hasMoreRequests = records.length == 50;
+      });
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _loadingMoreRequests = false);
+    }
+  }
+
+  Future<void> _loadMoreConnections() async {
+    if (_loadingMoreConnections ||
+        !_hasMoreConnections ||
+        _connections.isEmpty) {
+      return;
+    }
+    final last = _connections.last;
+    setState(() => _loadingMoreConnections = true);
+    try {
+      final page = await CareRepository(widget.api, widget.token)
+          .listConnections(
+            limit: 50,
+            beforeRequestedAt: last['requested_at'] as String,
+            beforeConnectionId: last['id'] as String,
+          );
+      if (!mounted) return;
+      final records = page.map((connection) => connection.toJson()).toList();
+      setState(() {
+        _connections = [..._connections, ...records];
+        _hasMoreConnections = records.length == 50;
+      });
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _loadingMoreConnections = false);
+    }
+  }
+
+  Future<void> _loadMoreAppointments() async {
+    if (_loadingMoreAppointments ||
+        !_hasMoreAppointments ||
+        _appointments.isEmpty) {
+      return;
+    }
+    final last = _appointments.last;
+    setState(() => _loadingMoreAppointments = true);
+    try {
+      final page = await CareRepository(widget.api, widget.token)
+          .listAppointments(
+            limit: 50,
+            afterStartsAt: last['starts_at'] as String,
+            afterCreatedAt: last['created_at'] as String,
+            afterAppointmentId: last['id'] as String,
+          );
+      if (!mounted) return;
+      final records = page.map((appointment) => appointment.toJson()).toList();
+      setState(() {
+        _appointments = [..._appointments, ...records];
+        _hasMoreAppointments = records.length == 50;
+      });
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _loadingMoreAppointments = false);
     }
   }
 
@@ -310,12 +415,12 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       length: 4,
       initialIndex: widget.initialTab,
       child: Scaffold(
-        appBar: _DashboardAppBar(
+        appBar: DashboardAppBar(
           user: widget.user,
           onRefresh: _loading ? null : _load,
           onSignOut: widget.onSignOut,
         ),
-        bottomNavigationBar: const _DashboardTabs(
+        bottomNavigationBar: const DashboardTabs(
           tabs: [
             Tab(icon: Icon(Icons.verified_user_outlined), text: 'Verify'),
             Tab(icon: Icon(Icons.inbox_outlined), text: 'Requests'),
@@ -325,10 +430,10 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         ),
         body: Column(
           children: [
-            if (_error != null) _ErrorBanner(message: _error!, onRetry: _load),
+            if (_error != null) ErrorBanner(message: _error!, onRetry: _load),
             Expanded(
               child: _loading && _verification == null
-                  ? const _LoadingState(message: 'Loading your practice')
+                  ? const LoadingState(message: 'Loading your practice')
                   : TabBarView(
                       children: [
                         _buildVerification(),
@@ -350,12 +455,12 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       return ListView(
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
         children: [
-          const _SectionHeading(
+          const SectionHeading(
             title: 'Your credentials',
             subtitle: 'Your professional status at a glance',
           ),
           const SizedBox(height: 16),
-          _StatusCard(
+          StatusCard(
             icon: Icons.verified,
             title: 'Your doctor account is verified',
             subtitle:
@@ -370,7 +475,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             ),
           ),
           const SizedBox(height: 18),
-          const _SectionHeading(
+          const SectionHeading(
             title: 'Public professional profile',
             subtitle: 'Patients can see this bio in verified doctor discovery.',
           ),
@@ -409,12 +514,12 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       return ListView(
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
         children: [
-          const _SectionHeading(
+          const SectionHeading(
             title: 'Verification status',
             subtitle: 'We’ll update you after your details are reviewed',
           ),
           const SizedBox(height: 16),
-          _StatusCard(
+          StatusCard(
             icon: Icons.hourglass_top,
             title: 'Verification is pending',
             subtitle: 'An administrator will review your credentials before you can receive connection requests.',
@@ -448,7 +553,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
       children: [
-        _SectionHeading(
+        SectionHeading(
           title: status == 'rejected'
               ? 'Update your credentials'
               : 'Verify your account',
@@ -457,7 +562,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         if (status == 'rejected' &&
             (_verification?['reviewer_note'] as String?) != null) ...[
           const SizedBox(height: 12),
-          _Notice(
+          Notice(
             message: 'Review note: ${_verification!['reviewer_note']}',
             isWarning: true,
           ),
@@ -529,7 +634,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     if (_verification?['status'] != 'approved') {
       return const Padding(
         padding: EdgeInsets.all(18),
-        child: _EmptyCard(
+        child: EmptyCard(
           icon: Icons.lock_outline,
           title: 'Verification required',
           subtitle: 'Connection requests appear here after your credentials are approved.',
@@ -541,13 +646,13 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
         children: [
-          const _SectionHeading(
+          const SectionHeading(
             title: 'Patient requests',
             subtitle: 'Review requests to connect with your practice',
           ),
           const SizedBox(height: 16),
           if (_requests.isEmpty)
-            const _EmptyCard(
+            const EmptyCard(
               icon: Icons.inbox_outlined,
               title: 'No pending requests',
               subtitle: 'New patient requests will appear here.',
@@ -573,7 +678,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                               ),
                             ),
                           ),
-                          Text(_dateLabel(request['requested_at'])),
+                          Text(formatDateLabel(request['requested_at'])),
                         ],
                       ),
                       const SizedBox(height: 14),
@@ -597,7 +702,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                                     request['id'] as String,
                                     'accepted',
                                   ),
-                            child: _ButtonLabel(
+                            child: ButtonLabel(
                               label: 'Accept',
                               busy: _busyId == request['id'],
                             ),
@@ -609,6 +714,8 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 ),
               ),
             ),
+          if (_hasMoreRequests)
+            _loadOlderButton(_loadingMoreRequests, _loadMoreRequests),
         ],
       ),
     );
@@ -618,7 +725,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     if (_verification?['status'] != 'approved') {
       return const Padding(
         padding: EdgeInsets.all(18),
-        child: _EmptyCard(
+        child: EmptyCard(
           icon: Icons.lock_outline,
           title: 'Verification required',
           subtitle: 'Patient connections become available after approval.',
@@ -630,13 +737,13 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
         children: [
-          const _SectionHeading(
+          const SectionHeading(
             title: 'Connected patients',
             subtitle: 'Patients currently connected to your care',
           ),
           const SizedBox(height: 16),
           if (_connections.isEmpty)
-            const _EmptyCard(
+            const EmptyCard(
               icon: Icons.link_off,
               title: 'No active connections',
               subtitle: 'Patients who accept your connection will appear here.',
@@ -653,7 +760,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                       ),
                       title: Text(connection['patient_name'] as String),
                       subtitle: Text(
-                        'Connected ${_dateLabel(connection['responded_at'])}',
+                        'Connected ${formatDateLabel(connection['responded_at'])}',
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -698,6 +805,8 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 ),
               ),
             ),
+          if (_hasMoreConnections)
+            _loadOlderButton(_loadingMoreConnections, _loadMoreConnections),
         ],
       ),
     );
@@ -707,7 +816,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     if (_verification?['status'] != 'approved') {
       return const Padding(
         padding: EdgeInsets.all(18),
-        child: _EmptyCard(
+        child: EmptyCard(
           icon: Icons.lock_outline,
           title: 'Verification required',
           subtitle: 'Appointments become available after your credentials are approved.',
@@ -719,13 +828,13 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
         children: [
-          const _SectionHeading(
+          const SectionHeading(
             title: 'Appointments',
             subtitle: 'Review patient requests and manage scheduled visits',
           ),
           const SizedBox(height: 16),
           if (_appointments.isEmpty)
-            const _EmptyCard(
+            const EmptyCard(
               icon: Icons.calendar_month_outlined,
               title: 'No appointments yet',
               subtitle: 'Patient appointment requests will appear here.',
@@ -739,12 +848,14 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                     ListTile(
                       title: Text(appointment['patient_name'] as String),
                       subtitle: Text(
-                        _appointmentTime(appointment['starts_at'] as String),
+                        formatAppointmentTime(
+                          appointment['starts_at'] as String,
+                        ),
                       ),
                       leading: const CircleAvatar(
                         child: Icon(Icons.person_outline),
                       ),
-                      trailing: _StatusChip(
+                      trailing: StatusChip(
                         status: appointment['status'] as String,
                       ),
                     ),
@@ -810,8 +921,24 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 ),
               ),
             ),
+          if (_hasMoreAppointments)
+            _loadOlderButton(_loadingMoreAppointments, _loadMoreAppointments),
         ],
       ),
     );
   }
+
+  Widget _loadOlderButton(bool loading, VoidCallback onPressed) => Align(
+    alignment: Alignment.center,
+    child: TextButton.icon(
+      onPressed: loading ? null : onPressed,
+      icon: loading
+          ? const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.expand_more_rounded),
+      label: Text(loading ? 'Loading…' : 'Load older'),
+    ),
+  );
 }

@@ -1,6 +1,8 @@
 """Patient and doctor appointment endpoints."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.core.config import settings
 from app.core.deps import require_roles
@@ -44,9 +46,27 @@ def request_appointment(
     tags=["appointments"],
 )
 def list_appointments(
+    limit: int = Query(default=50, ge=1, le=100),
+    after_starts_at: datetime | None = Query(default=None),
+    after_created_at: datetime | None = Query(default=None),
+    after_appointment_id: str | None = Query(default=None, min_length=1, max_length=64),
     user: User = Depends(require_roles("patient", "doctor")),
 ) -> list[AppointmentResponse]:
-    return AppointmentService.list_for_user(user)
+    cursor_values = (after_starts_at, after_created_at, after_appointment_id)
+    if any(value is not None for value in cursor_values) and not all(
+        value is not None for value in cursor_values
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="after_starts_at, after_created_at, and after_appointment_id must be provided together.",
+        )
+    return AppointmentService.list_for_user(
+        user,
+        limit=limit,
+        after_starts_at=after_starts_at,
+        after_created_at=after_created_at,
+        after_appointment_id=after_appointment_id,
+    )
 
 
 @router.patch(

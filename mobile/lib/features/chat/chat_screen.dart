@@ -1,4 +1,11 @@
-part of '../../main.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import '../../services/medconnect_api.dart';
+import '../../widgets/shared_widgets.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
@@ -260,15 +267,15 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Column(
           children: [
             if (_error != null)
-              _ErrorBanner(message: _error!, onRetry: _loadMessages),
+              ErrorBanner(message: _error!, onRetry: _loadMessages),
             Expanded(
               child: _loading
-                  ? const _LoadingState(message: 'Loading conversation')
+                  ? const LoadingState(message: 'Loading conversation')
                   : _messages.isEmpty
                   ? const Center(
                       child: Padding(
                         padding: EdgeInsets.all(24),
-                        child: _EmptyCard(
+                        child: EmptyCard(
                           icon: Icons.forum_outlined,
                           title: 'Start a conversation',
                           subtitle: 'Send a secure message to keep your care team connected.',

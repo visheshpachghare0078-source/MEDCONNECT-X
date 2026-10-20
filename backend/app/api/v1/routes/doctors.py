@@ -1,6 +1,7 @@
 """Verified doctor discovery and credential review endpoints."""
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from datetime import datetime
 
 from app.core.config import settings
 from app.core.deps import require_roles
@@ -29,6 +30,7 @@ def list_verified_doctors(
     ),
     specialty: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=25, ge=1, le=100),
+    after_doctor_id: str | None = Query(default=None, min_length=1, max_length=64),
     current_user: User = Depends(require_roles("patient", "doctor")),
 ) -> list[DoctorDirectoryItem]:
     """List verified doctors without exposing credential numbers or email addresses."""
@@ -42,6 +44,7 @@ def list_verified_doctors(
         query=query,
         specialty=specialty,
         limit=limit,
+        after_doctor_id=after_doctor_id,
     )
 
 
@@ -84,10 +87,29 @@ def get_my_doctor_verification(
 )
 def list_doctor_verifications(
     status_filter: VerificationStatus | None = Query(default=None, alias="status"),
+    limit: int = Query(default=50, ge=1, le=100),
+    after_submitted_at: datetime | None = Query(default=None),
+    after_request_id: str | None = Query(default=None, min_length=1, max_length=64),
     admin: User = Depends(require_roles("admin")),
 ) -> list[DoctorVerificationQueueItem]:
     """List credential requests for an administrator to review."""
-    return DoctorVerificationService.list_queue(status_filter, admin_id=admin.id)
+    if (after_submitted_at is None) != (after_request_id is None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="after_submitted_at and after_request_id must be provided together.",
+        )
+    if after_submitted_at is not None and after_submitted_at.tzinfo is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Cursor timestamps must include a timezone.",
+        )
+    return DoctorVerificationService.list_queue(
+        status_filter,
+        admin_id=admin.id,
+        limit=limit,
+        after_submitted_at=after_submitted_at,
+        after_request_id=after_request_id,
+    )
 
 
 @router.patch(

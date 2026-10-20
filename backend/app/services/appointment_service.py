@@ -58,10 +58,24 @@ class AppointmentService:
         return response
 
     @classmethod
-    def list_for_user(cls, user: User) -> list[AppointmentResponse]:
+    def list_for_user(
+        cls,
+        user: User,
+        *,
+        limit: int = 50,
+        after_starts_at: datetime | None = None,
+        after_created_at: datetime | None = None,
+        after_appointment_id: str | None = None,
+    ) -> list[AppointmentResponse]:
         cls.initialize()
         with SessionLocal() as session:
-            items = AppointmentRepository(session).list_for_user(user.id)
+            items = AppointmentRepository(session).list_for_user(
+                user.id,
+                limit=limit,
+                after_starts_at=after_starts_at,
+                after_created_at=after_created_at,
+                after_appointment_id=after_appointment_id,
+            )
             response = [cls._response(session, item) for item in items]
             AuditService.record(
                 session,

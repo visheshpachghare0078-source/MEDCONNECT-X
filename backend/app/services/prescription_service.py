@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timezone
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
@@ -62,10 +62,22 @@ class PrescriptionService:
         return response
 
     @classmethod
-    def list_for_patient(cls, patient: User) -> list[PrescriptionResponse]:
+    def list_for_patient(
+        cls,
+        patient: User,
+        *,
+        limit: int = 50,
+        before_created_at: datetime | None = None,
+        before_prescription_id: str | None = None,
+    ) -> list[PrescriptionResponse]:
         init_db()
         with SessionLocal() as session:
-            records = PrescriptionRepository(session).list_for_patient(patient.id)
+            records = PrescriptionRepository(session).list_for_patient(
+                patient.id,
+                limit=limit,
+                before_created_at=before_created_at,
+                before_prescription_id=before_prescription_id,
+            )
             response = [cls._response(session, record) for record in records]
             AuditService.record(
                 session,
@@ -79,12 +91,23 @@ class PrescriptionService:
 
     @classmethod
     def list_for_connection(
-        cls, doctor: User, connection_id: str
+        cls,
+        doctor: User,
+        connection_id: str,
+        *,
+        limit: int = 50,
+        before_created_at: datetime | None = None,
+        before_prescription_id: str | None = None,
     ) -> list[PrescriptionResponse]:
         init_db()
         with SessionLocal() as session:
             connection = cls._require_active_connection(session, doctor.id, connection_id)
-            records = PrescriptionRepository(session).list_for_connection(connection_id)
+            records = PrescriptionRepository(session).list_for_connection(
+                connection_id,
+                limit=limit,
+                before_created_at=before_created_at,
+                before_prescription_id=before_prescription_id,
+            )
             response = [cls._response(session, record) for record in records]
             AuditService.record(
                 session,

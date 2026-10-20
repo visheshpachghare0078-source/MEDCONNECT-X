@@ -11,6 +11,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     app_name: str = "MEDCONNECT X API"
     environment: str = "development"
+    sentry_dsn: str | None = None
+    sentry_traces_sample_rate: float = Field(default=0.0, ge=0.0, le=0.2)
+    metrics_enabled: bool = False
     api_version: str = "v1"
     database_url: str | None = None
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"

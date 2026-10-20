@@ -1,7 +1,9 @@
-part of '../main.dart';
+import 'package:flutter/material.dart';
 
-class _PrescriptionCard extends StatelessWidget {
-  const _PrescriptionCard({required this.prescription});
+import 'shared_widgets.dart';
+
+class PrescriptionCard extends StatelessWidget {
+  const PrescriptionCard({required this.prescription, super.key});
 
   final Map<String, dynamic> prescription;
 
@@ -48,8 +50,8 @@ class _PrescriptionCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'From ${_dateLabel(prescription['start_date'])}'
-                    '${endDate == null ? '' : ' to ${_dateLabel(endDate)}'}',
+                    'From ${formatDateLabel(prescription['start_date'])}'
+                    '${endDate == null ? '' : ' to ${formatDateLabel(endDate)}'}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   if (prescribedBy != null) ...[

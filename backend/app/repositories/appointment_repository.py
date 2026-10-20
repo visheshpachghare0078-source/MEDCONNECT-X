@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import or_
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.models.appointment import Appointment
@@ -23,11 +23,45 @@ class AppointmentRepository:
         self.session.refresh(appointment)
         return appointment
 
-    def list_for_user(self, user_id: str) -> list[Appointment]:
+    def list_for_user(
+        self,
+        user_id: str,
+        *,
+        limit: int,
+        after_starts_at: datetime | None,
+        after_created_at: datetime | None,
+        after_appointment_id: str | None,
+    ) -> list[Appointment]:
+        query = self.session.query(Appointment).filter(
+            or_(Appointment.patient_id == user_id, Appointment.doctor_id == user_id)
+        )
+        cursor_values = (after_starts_at, after_created_at, after_appointment_id)
+        if any(value is not None for value in cursor_values) and not all(
+            value is not None for value in cursor_values
+        ):
+            raise ValueError("Appointment pagination cursor must be complete.")
+        if after_starts_at is not None and after_created_at is not None and after_appointment_id is not None:
+            query = query.filter(
+                or_(
+                    Appointment.starts_at > after_starts_at,
+                    and_(
+                        Appointment.starts_at == after_starts_at,
+                        Appointment.created_at > after_created_at,
+                    ),
+                    and_(
+                        Appointment.starts_at == after_starts_at,
+                        Appointment.created_at == after_created_at,
+                        Appointment.id > after_appointment_id,
+                    ),
+                )
+            )
         return (
-            self.session.query(Appointment)
-            .filter(or_(Appointment.patient_id == user_id, Appointment.doctor_id == user_id))
-            .order_by(Appointment.starts_at.asc(), Appointment.created_at.asc())
+            query.order_by(
+                Appointment.starts_at.asc(),
+                Appointment.created_at.asc(),
+                Appointment.id.asc(),
+            )
+            .limit(limit)
             .all()
         )
 

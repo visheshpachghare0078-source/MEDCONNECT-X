@@ -1,4 +1,8 @@
-part of '../../main.dart';
+import 'package:flutter/material.dart';
+
+import '../../services/medconnect_api.dart';
+import '../../widgets/prescription_card.dart';
+import '../../widgets/shared_widgets.dart';
 
 class DoctorPrescriptionsScreen extends StatefulWidget {
   const DoctorPrescriptionsScreen({
@@ -21,6 +25,8 @@ class DoctorPrescriptionsScreen extends StatefulWidget {
 
 class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
   List<Map<String, dynamic>> _prescriptions = [];
+  bool _hasMore = false;
+  bool _loadingMore = false;
   bool _loading = true;
   bool _saving = false;
   String? _error;
@@ -41,12 +47,14 @@ class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
       final result = await widget.api.get(
         'connections/${widget.connectionId}/prescriptions',
         token: widget.token,
+        query: {'limit': 50},
       );
       if (!mounted) return;
       setState(() {
         _prescriptions = (result as List)
             .map((item) => Map<String, dynamic>.from(item as Map))
             .toList();
+        _hasMore = _prescriptions.length == 50;
       });
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -54,6 +62,35 @@ class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
       if (mounted) setState(() => _error = 'Unable to load prescriptions.');
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore || _prescriptions.isEmpty) return;
+    final oldest = _prescriptions.last;
+    setState(() => _loadingMore = true);
+    try {
+      final result = await widget.api.get(
+        'connections/${widget.connectionId}/prescriptions',
+        token: widget.token,
+        query: {
+          'limit': 50,
+          'before_created_at': oldest['created_at'],
+          'before_prescription_id': oldest['id'],
+        },
+      );
+      if (!mounted) return;
+      final page = (result as List)
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+      setState(() {
+        _prescriptions = [..._prescriptions, ...page];
+        _hasMore = page.length == 50;
+      });
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
     }
   }
 
@@ -131,7 +168,7 @@ class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
                         },
                         icon: const Icon(Icons.calendar_today_outlined),
                         label: Text(
-                          'Starts ${_dateLabel(startDate.toIso8601String())}',
+                          'Starts ${formatDateLabel(startDate.toIso8601String())}',
                         ),
                       ),
                     ),
@@ -157,7 +194,7 @@ class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
                             label: Text(
                               endDate == null
                                   ? 'Set end date'
-                                  : 'Ends ${_dateLabel(endDate!.toIso8601String())}',
+                                  : 'Ends ${formatDateLabel(endDate!.toIso8601String())}',
                             ),
                           ),
                           if (endDate != null)
@@ -245,16 +282,16 @@ class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
     appBar: AppBar(title: Text('${widget.patientName}’s medications')),
     body: Column(
       children: [
-        if (_error != null) _ErrorBanner(message: _error!, onRetry: _load),
+        if (_error != null) ErrorBanner(message: _error!, onRetry: _load),
         Expanded(
           child: _loading
-              ? const _LoadingState(message: 'Loading prescriptions')
+              ? const LoadingState(message: 'Loading prescriptions')
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
                     children: [
-                      const _SectionHeading(
+                      const SectionHeading(
                         title: 'Medication history',
                         subtitle:
                             'Prescriptions recorded for this active connection',
@@ -268,14 +305,14 @@ class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
                       FilledButton.icon(
                         onPressed: _saving ? null : _addPrescription,
                         icon: const Icon(Icons.add_rounded),
-                        label: _ButtonLabel(
+                        label: ButtonLabel(
                           label: 'Add prescription',
                           busy: _saving,
                         ),
                       ),
                       const SizedBox(height: 16),
                       if (_prescriptions.isEmpty)
-                        const _EmptyCard(
+                        const EmptyCard(
                           icon: Icons.medication_outlined,
                           title: 'No prescriptions yet',
                           subtitle:
@@ -284,7 +321,25 @@ class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
                       else
                         ..._prescriptions.map(
                           (prescription) =>
-                              _PrescriptionCard(prescription: prescription),
+                              PrescriptionCard(prescription: prescription),
+                        ),
+                      if (_hasMore)
+                        Align(
+                          alignment: Alignment.center,
+                          child: TextButton.icon(
+                            onPressed: _loadingMore ? null : _loadMore,
+                            icon: _loadingMore
+                                ? const SizedBox.square(
+                                    dimension: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.expand_more_rounded),
+                            label: Text(
+                              _loadingMore ? 'Loading…' : 'Load older',
+                            ),
+                          ),
                         ),
                     ],
                   ),

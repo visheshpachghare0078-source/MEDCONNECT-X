@@ -46,6 +46,7 @@ def init_db() -> None:
         medical_record_document,
         password_reset_token,
         prescription,
+        privacy_request,
         profile,
         rate_limit_bucket,
         revoked_access_token,

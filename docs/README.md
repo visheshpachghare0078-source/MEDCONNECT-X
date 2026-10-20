@@ -7,7 +7,8 @@ Project documentation is grouped by concern so both developers can find and upda
 - `api/`: API contracts and endpoint conventions
 - `database/`: schema and data ownership notes
 - `security/`: security, privacy, and audit requirements; see
-  [audit logging](security/audit-logging.md)
+  [audit logging](security/audit-logging.md) and
+  [user data request intake](security/privacy-requests.md)
 - `operations/`: environment templates, pilot hosting review, release gates, and recovery runbooks;
   see [staging and production configuration](operations/environment-configuration.md);
   begin with the [production security review](operations/production-security-review.md)

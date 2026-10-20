@@ -1,6 +1,8 @@
 """Patient and doctor connection request endpoints."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.core.deps import require_roles
 from app.models.user import User
@@ -40,11 +42,20 @@ def create_connection_request(
     tags=["connections"],
 )
 def list_incoming_connection_requests(
+    limit: int = Query(default=50, ge=1, le=100),
+    after_requested_at: datetime | None = Query(default=None),
+    after_connection_id: str | None = Query(default=None, min_length=1, max_length=64),
     doctor: User = Depends(require_roles("doctor")),
 ) -> list[ConnectionResponse]:
     """List pending requests for the signed-in verified doctor."""
     try:
-        return CareConnectionService.list_incoming(doctor)
+        _validate_cursor(after_requested_at, after_connection_id, "after")
+        return CareConnectionService.list_incoming(
+            doctor,
+            limit=limit,
+            after_requested_at=after_requested_at,
+            after_connection_id=after_connection_id,
+        )
     except ConflictError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
@@ -55,10 +66,19 @@ def list_incoming_connection_requests(
     tags=["connections"],
 )
 def list_outgoing_connection_requests(
+    limit: int = Query(default=50, ge=1, le=100),
+    before_requested_at: datetime | None = Query(default=None),
+    before_connection_id: str | None = Query(default=None, min_length=1, max_length=64),
     patient: User = Depends(require_roles("patient")),
 ) -> list[ConnectionResponse]:
     """List the signed-in patient's connection request history and status."""
-    return CareConnectionService.list_outgoing(patient)
+    _validate_cursor(before_requested_at, before_connection_id, "before")
+    return CareConnectionService.list_outgoing(
+        patient,
+        limit=limit,
+        before_requested_at=before_requested_at,
+        before_connection_id=before_connection_id,
+    )
 
 
 @router.patch(
@@ -86,10 +106,19 @@ def respond_to_connection_request(
     tags=["connections"],
 )
 def list_my_connections(
+    limit: int = Query(default=50, ge=1, le=100),
+    before_requested_at: datetime | None = Query(default=None),
+    before_connection_id: str | None = Query(default=None, min_length=1, max_length=64),
     current_user: User = Depends(require_roles("patient", "doctor")),
 ) -> list[ConnectionResponse]:
     """List accepted care connections belonging to the signed-in user."""
-    return CareConnectionService.list_for_user(current_user)
+    _validate_cursor(before_requested_at, before_connection_id, "before")
+    return CareConnectionService.list_for_user(
+        current_user,
+        limit=limit,
+        before_requested_at=before_requested_at,
+        before_connection_id=before_connection_id,
+    )
 
 
 @router.delete(
@@ -108,3 +137,20 @@ def revoke_connection(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ConflictError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+def _validate_cursor(
+    timestamp: datetime | None,
+    item_id: str | None,
+    direction: str,
+) -> None:
+    if (timestamp is None) != (item_id is None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"{direction}_requested_at and {direction}_connection_id must be provided together.",
+        )
+    if timestamp is not None and timestamp.tzinfo is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Cursor timestamps must include a timezone.",
+        )

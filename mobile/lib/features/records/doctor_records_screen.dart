@@ -1,4 +1,8 @@
-part of '../../main.dart';
+import 'package:flutter/material.dart';
+
+import '../../services/medconnect_api.dart';
+import '../../widgets/medical_record_card.dart';
+import '../../widgets/shared_widgets.dart';
 
 class DoctorMedicalRecordsScreen extends StatefulWidget {
   const DoctorMedicalRecordsScreen({
@@ -95,15 +99,15 @@ class _DoctorMedicalRecordsScreenState
     appBar: AppBar(title: Text('${widget.patientName}’s records')),
     body: Column(
       children: [
-        if (_error != null) _ErrorBanner(message: _error!, onRetry: _load),
+        if (_error != null) ErrorBanner(message: _error!, onRetry: _load),
         Expanded(
           child: _loading
-              ? const _LoadingState(message: 'Loading patient records')
+              ? const LoadingState(message: 'Loading patient records')
               : _records.isEmpty
               ? const Center(
                   child: Padding(
                     padding: EdgeInsets.all(24),
-                    child: _EmptyCard(
+                    child: EmptyCard(
                       icon: Icons.folder_open_outlined,
                       title: 'No records shared',
                       subtitle: 'This patient has not added any records yet.',
@@ -113,13 +117,13 @@ class _DoctorMedicalRecordsScreenState
               : ListView(
                   padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
                   children: [
-                    const _SectionHeading(
+                    const SectionHeading(
                       title: 'Patient health records',
                       subtitle: 'Shared while this care connection is active',
                     ),
                     const SizedBox(height: 16),
                     ..._records.map(
-                      (record) => _MedicalRecordCard(
+                      (record) => MedicalRecordCard(
                         record: record,
                         api: widget.api,
                         token: widget.token,

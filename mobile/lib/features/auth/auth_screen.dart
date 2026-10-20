@@ -1,4 +1,9 @@
-part of '../../main.dart';
+import 'package:flutter/material.dart';
+
+import '../../models/account_user.dart';
+import '../../repositories/auth_repository.dart';
+import '../../services/medconnect_api.dart';
+import '../../widgets/shared_widgets.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({
@@ -8,7 +13,7 @@ class AuthScreen extends StatefulWidget {
   });
 
   final MedConnectApi api;
-  final void Function(String token, Map<String, dynamic> user) onAuthenticated;
+  final ValueChanged<AuthSession> onAuthenticated;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -25,6 +30,8 @@ class _AuthScreenState extends State<AuthScreen> {
   String _role = 'patient';
   String? _error;
 
+  AuthRepository get _authRepository => AuthRepository(widget.api);
+
   @override
   void dispose() {
     _email.dispose();
@@ -40,28 +47,23 @@ class _AuthScreenState extends State<AuthScreen> {
       _error = null;
     });
     try {
-      final result = _register
-          ? await widget.api.post(
-              'register',
-              body: {
-                'email': _email.text.trim(),
-                'password': _password.text,
-                'full_name': _name.text.trim(),
-                'role': _role,
-              },
+      final session = _register
+          ? await _authRepository.register(
+              email: _email.text,
+              password: _password.text,
+              fullName: _name.text,
+              role: _role,
             )
-          : await widget.api.post(
-              'login',
-              body: {'email': _email.text.trim(), 'password': _password.text},
+          : await _authRepository.signIn(
+              email: _email.text,
+              password: _password.text,
             );
-      final response = Map<String, dynamic>.from(result as Map);
-      final user = Map<String, dynamic>.from(response['user'] as Map);
-      if (user['role'] == 'admin') {
+      if (session.user.role == 'admin') {
         throw const ApiException(
           'Use the MEDCONNECT X Admin dashboard to review credentials.',
         );
       }
-      widget.onAuthenticated(response['access_token'] as String, user);
+      widget.onAuthenticated(session);
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
@@ -136,7 +138,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 ],
                 if (message.isNotEmpty || error != null) ...[
                   const SizedBox(height: 12),
-                  _Notice(message: error ?? message, isError: error != null),
+                  Notice(message: error ?? message, isError: error != null),
                 ],
               ],
             ),
@@ -433,12 +435,12 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
                           if (_error != null) ...[
                             const SizedBox(height: 14),
-                            _Notice(message: _error!, isError: true),
+                            Notice(message: _error!, isError: true),
                           ],
                           const SizedBox(height: 22),
                           FilledButton(
                             onPressed: _busy ? null : _submit,
-                            child: _ButtonLabel(
+                            child: ButtonLabel(
                               label: _register ? 'Create account' : 'Sign in',
                               busy: _busy,
                             ),

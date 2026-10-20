@@ -10,6 +10,7 @@ from .medical_record import MedicalRecord
 from .medical_record_document import MedicalRecordDocument
 from .password_reset_token import PasswordResetToken
 from .prescription import Prescription
+from .privacy_request import PrivacyRequest
 from .profile import Profile
 from .rate_limit_bucket import RateLimitBucket
 from .revoked_access_token import RevokedAccessToken
@@ -26,6 +27,7 @@ __all__ = [
     "MedicalRecordDocument",
     "PasswordResetToken",
     "Prescription",
+    "PrivacyRequest",
     "Profile",
     "RateLimitBucket",
     "RevokedAccessToken",

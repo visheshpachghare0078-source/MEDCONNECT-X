@@ -1,8 +1,9 @@
 # Staging backup and migration recovery runbook
 
-**Status:** procedure draft. No backup restore or migration recovery has been
-performed or evidenced in this repository. Use an isolated staging environment
-with synthetic data for the first exercise. Do not experiment on production.
+**Status:** procedure exercised against a disposable local PostgreSQL 16
+environment with synthetic data. Repeat against the actual staging provider
+before a pilot; this local rehearsal does not verify hosted backup permissions,
+encryption, or recovery targets. Do not experiment on production.
 
 ## Before an exercise
 
@@ -56,4 +57,4 @@ with synthetic data for the first exercise. Do not experiment on production.
 
 | Date | Environment | Backup / image | Result | Recovery time / point | Evidence | Owner / follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| Pending | Staging | Pending | Not run | Not established | None | Assign before pilot |
+| 2026-10-21 | Disposable local PostgreSQL 16; loopback API environment | Fresh `pg_dump -Fc` of schema at Alembic `0009_profile_public_bio` | Passed: downgraded to `0008`, upgraded to head, restored the dump to a second database, and confirmed the migration revision plus synthetic profile data and default `bio_public=false` | Local synthetic row and schema recovered; no RTO/RPO target measured | This record; temporary database and dump removed after verification | Hosted staging rehearsal, named operator, and approved RTO/RPO still required |

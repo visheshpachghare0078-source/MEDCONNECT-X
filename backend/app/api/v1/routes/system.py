@@ -1,14 +1,27 @@
 """System-related API endpoints."""
 
 from fastapi import APIRouter, Response, status
+from fastapi.responses import PlainTextResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
 from app.db.session import engine
 from app.services.medical_document_scanner import MedicalDocumentScanner
+from app.services.request_metrics import request_metrics
 
 router = APIRouter()
+
+
+@router.get("/metrics", include_in_schema=False)
+def metrics() -> PlainTextResponse:
+    """Expose low-cardinality aggregates for a private Prometheus scraper."""
+    if not settings.metrics_enabled:
+        return PlainTextResponse("metrics disabled\n", status_code=status.HTTP_404_NOT_FOUND)
+    return PlainTextResponse(
+        request_metrics.render(),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )
 
 
 @router.get("/health", tags=["system"])

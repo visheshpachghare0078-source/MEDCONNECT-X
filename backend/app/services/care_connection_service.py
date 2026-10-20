@@ -71,12 +71,24 @@ class CareConnectionService:
         return response
 
     @classmethod
-    def list_incoming(cls, doctor: User) -> list[ConnectionResponse]:
+    def list_incoming(
+        cls,
+        doctor: User,
+        *,
+        limit: int = 50,
+        after_requested_at: datetime | None = None,
+        after_connection_id: str | None = None,
+    ) -> list[ConnectionResponse]:
         cls.initialize()
         with SessionLocal() as session:
             if not DoctorVerificationRepository(session).is_verified(doctor.id):
                 raise ConflictError("Doctor verification is required to review connection requests.")
-            connections = CareConnectionRepository(session).list_incoming(doctor.id)
+            connections = CareConnectionRepository(session).list_incoming(
+                doctor.id,
+                limit=limit,
+                after_requested_at=after_requested_at,
+                after_connection_id=after_connection_id,
+            )
             response = [cls._response(session, connection) for connection in connections]
             AuditService.record(
                 session,
@@ -88,10 +100,22 @@ class CareConnectionService:
             return response
 
     @classmethod
-    def list_outgoing(cls, patient: User) -> list[ConnectionResponse]:
+    def list_outgoing(
+        cls,
+        patient: User,
+        *,
+        limit: int = 50,
+        before_requested_at: datetime | None = None,
+        before_connection_id: str | None = None,
+    ) -> list[ConnectionResponse]:
         cls.initialize()
         with SessionLocal() as session:
-            connections = CareConnectionRepository(session).list_outgoing(patient.id)
+            connections = CareConnectionRepository(session).list_outgoing(
+                patient.id,
+                limit=limit,
+                before_requested_at=before_requested_at,
+                before_connection_id=before_connection_id,
+            )
             response = [cls._response(session, connection) for connection in connections]
             AuditService.record(
                 session,
@@ -158,10 +182,22 @@ class CareConnectionService:
         return response
 
     @classmethod
-    def list_for_user(cls, user: User) -> list[ConnectionResponse]:
+    def list_for_user(
+        cls,
+        user: User,
+        *,
+        limit: int = 50,
+        before_requested_at: datetime | None = None,
+        before_connection_id: str | None = None,
+    ) -> list[ConnectionResponse]:
         cls.initialize()
         with SessionLocal() as session:
-            connections = CareConnectionRepository(session).list_for_user(user.id)
+            connections = CareConnectionRepository(session).list_for_user(
+                user.id,
+                limit=limit,
+                before_requested_at=before_requested_at,
+                before_connection_id=before_connection_id,
+            )
             response = [cls._response(session, connection) for connection in connections]
             AuditService.record(
                 session,

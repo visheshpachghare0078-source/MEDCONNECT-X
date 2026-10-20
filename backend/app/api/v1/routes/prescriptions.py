@@ -1,6 +1,8 @@
 """Prescription endpoints for patients and connected doctors."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.core.deps import require_roles
 from app.models.user import User
@@ -13,10 +15,19 @@ router = APIRouter()
 
 @router.get("/prescriptions", response_model=list[PrescriptionResponse], tags=["prescriptions"])
 def list_my_prescriptions(
+    limit: int = Query(default=50, ge=1, le=100),
+    before_created_at: datetime | None = Query(default=None),
+    before_prescription_id: str | None = Query(default=None, min_length=1, max_length=64),
     patient: User = Depends(require_roles("patient")),
 ) -> list[PrescriptionResponse]:
     """List the signed-in patient's prescription history."""
-    return PrescriptionService.list_for_patient(patient)
+    _validate_cursor(before_created_at, before_prescription_id)
+    return PrescriptionService.list_for_patient(
+        patient,
+        limit=limit,
+        before_created_at=before_created_at,
+        before_prescription_id=before_prescription_id,
+    )
 
 
 @router.get(
@@ -26,13 +37,36 @@ def list_my_prescriptions(
 )
 def list_connection_prescriptions(
     connection_id: str,
+    limit: int = Query(default=50, ge=1, le=100),
+    before_created_at: datetime | None = Query(default=None),
+    before_prescription_id: str | None = Query(default=None, min_length=1, max_length=64),
     doctor: User = Depends(require_roles("doctor")),
 ) -> list[PrescriptionResponse]:
     """List prescriptions created for a patient's active care connection."""
     try:
-        return PrescriptionService.list_for_connection(doctor, connection_id)
+        _validate_cursor(before_created_at, before_prescription_id)
+        return PrescriptionService.list_for_connection(
+            doctor,
+            connection_id,
+            limit=limit,
+            before_created_at=before_created_at,
+            before_prescription_id=before_prescription_id,
+        )
     except ResourceNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+def _validate_cursor(timestamp: datetime | None, prescription_id: str | None) -> None:
+    if (timestamp is None) != (prescription_id is None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="before_created_at and before_prescription_id must be provided together.",
+        )
+    if timestamp is not None and timestamp.tzinfo is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Cursor timestamps must include a timezone.",
+        )
 
 
 @router.post(

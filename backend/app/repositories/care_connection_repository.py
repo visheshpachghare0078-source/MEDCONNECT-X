@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import or_
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.models.care_connection import CareConnection
@@ -39,30 +39,86 @@ class CareConnectionRepository:
         self.session.refresh(connection)
         return connection
 
-    def list_incoming(self, doctor_id: str) -> list[CareConnection]:
-        return (
-            self.session.query(CareConnection)
-            .filter(CareConnection.doctor_id == doctor_id, CareConnection.status == "pending")
-            .order_by(CareConnection.requested_at.asc())
-            .all()
+    def list_incoming(
+        self,
+        doctor_id: str,
+        *,
+        limit: int,
+        after_requested_at: datetime | None,
+        after_connection_id: str | None,
+    ) -> list[CareConnection]:
+        query = self.session.query(CareConnection).filter(
+            CareConnection.doctor_id == doctor_id,
+            CareConnection.status == "pending",
         )
-
-    def list_outgoing(self, patient_id: str) -> list[CareConnection]:
-        return (
-            self.session.query(CareConnection)
-            .filter(CareConnection.patient_id == patient_id)
-            .order_by(CareConnection.requested_at.desc())
-            .all()
-        )
-
-    def list_for_user(self, user_id: str) -> list[CareConnection]:
-        return (
-            self.session.query(CareConnection)
-            .filter(
-                or_(CareConnection.patient_id == user_id, CareConnection.doctor_id == user_id),
-                CareConnection.status == "accepted",
+        if after_requested_at is not None and after_connection_id is not None:
+            query = query.filter(
+                or_(
+                    CareConnection.requested_at > after_requested_at,
+                    and_(
+                        CareConnection.requested_at == after_requested_at,
+                        CareConnection.id > after_connection_id,
+                    ),
+                )
             )
-            .order_by(CareConnection.requested_at.desc())
+        return (
+            query.order_by(CareConnection.requested_at.asc(), CareConnection.id.asc())
+            .limit(limit)
+            .all()
+        )
+
+    def list_outgoing(
+        self,
+        patient_id: str,
+        *,
+        limit: int,
+        before_requested_at: datetime | None,
+        before_connection_id: str | None,
+    ) -> list[CareConnection]:
+        query = self.session.query(CareConnection).filter(
+            CareConnection.patient_id == patient_id
+        )
+        if before_requested_at is not None and before_connection_id is not None:
+            query = query.filter(
+                or_(
+                    CareConnection.requested_at < before_requested_at,
+                    and_(
+                        CareConnection.requested_at == before_requested_at,
+                        CareConnection.id < before_connection_id,
+                    ),
+                )
+            )
+        return (
+            query.order_by(CareConnection.requested_at.desc(), CareConnection.id.desc())
+            .limit(limit)
+            .all()
+        )
+
+    def list_for_user(
+        self,
+        user_id: str,
+        *,
+        limit: int,
+        before_requested_at: datetime | None,
+        before_connection_id: str | None,
+    ) -> list[CareConnection]:
+        query = self.session.query(CareConnection).filter(
+            or_(CareConnection.patient_id == user_id, CareConnection.doctor_id == user_id),
+            CareConnection.status == "accepted",
+        )
+        if before_requested_at is not None and before_connection_id is not None:
+            query = query.filter(
+                or_(
+                    CareConnection.requested_at < before_requested_at,
+                    and_(
+                        CareConnection.requested_at == before_requested_at,
+                        CareConnection.id < before_connection_id,
+                    ),
+                )
+            )
+        return (
+            query.order_by(CareConnection.requested_at.desc(), CareConnection.id.desc())
+            .limit(limit)
             .all()
         )
 

@@ -1,0 +1,32 @@
+groups:
+  - name: medconnect-api
+    rules:
+      - alert: MedConnectApiTargetDown
+        expr: up{job="medconnect-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: MEDCONNECT X API scrape target is unavailable
+
+      - alert: MedConnectApiHighServerErrorRate
+        expr: |
+          sum(rate(medconnect_http_requests_total{job="medconnect-api",status_class="5xx"}[5m]))
+          / clamp_min(sum(rate(medconnect_http_requests_total{job="medconnect-api"}[5m])), 0.01) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: MEDCONNECT X API server error rate is above 5%
+
+      - alert: MedConnectApiHighRequestLatency
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(medconnect_http_request_duration_seconds_bucket{job="medconnect-api"}[10m]))
+          ) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: MEDCONNECT X API p95 latency is above one second
+

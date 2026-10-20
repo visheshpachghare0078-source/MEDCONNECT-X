@@ -1,11 +1,17 @@
-part of '../main.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-class _MedicalRecordCard extends StatefulWidget {
-  const _MedicalRecordCard({
+import '../services/medconnect_api.dart';
+import 'shared_widgets.dart';
+
+class MedicalRecordCard extends StatefulWidget {
+  const MedicalRecordCard({
     required this.record,
     required this.api,
     required this.token,
     this.allowUpload = false,
+    super.key,
   });
 
   final Map<String, dynamic> record;
@@ -14,10 +20,10 @@ class _MedicalRecordCard extends StatefulWidget {
   final bool allowUpload;
 
   @override
-  State<_MedicalRecordCard> createState() => _MedicalRecordCardState();
+  State<MedicalRecordCard> createState() => MedicalRecordCardState();
 }
 
-class _MedicalRecordCardState extends State<_MedicalRecordCard> {
+class MedicalRecordCardState extends State<MedicalRecordCard> {
   List<Map<String, dynamic>> _documents = [];
   bool _showDocuments = false;
   bool _loadedDocuments = false;
@@ -201,7 +207,7 @@ class _MedicalRecordCardState extends State<_MedicalRecordCard> {
   @override
   Widget build(BuildContext context) {
     final notes = widget.record['notes'] as String?;
-    final category = _recordCategoryLabel(widget.record['category']);
+    final category = recordCategoryLabel(widget.record['category']);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -258,7 +264,7 @@ class _MedicalRecordCardState extends State<_MedicalRecordCard> {
                             ),
                           ),
                           Text(
-                            _dateLabel(widget.record['recorded_on']),
+                            formatDateLabel(widget.record['recorded_on']),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],

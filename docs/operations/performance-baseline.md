@@ -20,7 +20,23 @@ behavior is being evaluated. Never use real patient data or production tokens.
 Store the k6 summary with the tested commit, API/database versions, environment
 size, and configuration. Do not include bearer tokens in reports.
 
-No baseline has been run yet. Before treating results as evidence, record
-latency percentiles, error rate, response sizes, resource limits, database
-utilization, and any throttling observed; repeat after material infrastructure
-or schema changes.
+## Local baseline record
+
+**Date:** 2026-10-21  
+**Environment:** isolated local FastAPI process, disposable PostgreSQL 16
+container, loopback only, ApacheBench 2.3, synthetic accounts and provider data.  
+**Dataset:** 250 synthetic verified doctors; no real patient data.
+
+| Route / check | Load | Result |
+| --- | --- | --- |
+| `/health` | 1,200 requests, concurrency 25 | 0 non-200 responses; p95 7 ms, maximum 12 ms. |
+| `/ready` | 1,200 requests, concurrency 25 | 0 non-200 responses; p95 22 ms, maximum 56 ms. |
+| Authenticated `/doctors?query=Synthetic%20Provider&limit=25` | 80 requests, concurrency 4, 250 directory rows | 80 HTTP 200; 0 failed requests; p95 57 ms, p99 68 ms; 125 requests/second. The response returned 25 ranked entries. |
+| Directory rate limit | 91 requests, concurrency 10, second synthetic user | 90 HTTP 200 and one expected HTTP 429 at the configured 90-request window limit. |
+
+This is a short local burst baseline, not the five-minute k6 ramp and not a
+production capacity claim. The API ran as one local worker and the measurements
+do not cover real provider infrastructure, multiple workers, external services,
+large medical documents, or production-sized data. Re-run the documented k6
+profile against an approved staging environment before setting release capacity
+or recovery targets.

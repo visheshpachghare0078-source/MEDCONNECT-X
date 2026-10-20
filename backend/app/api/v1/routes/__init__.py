@@ -10,6 +10,7 @@ from .notifications import router as notifications_router
 from .medical_records import router as medical_records_router
 from .medical_documents import router as medical_documents_router
 from .profile import router as profile_router
+from .privacy_requests import router as privacy_requests_router
 from .prescriptions import router as prescriptions_router
 from .system import router as system_router
 
@@ -24,6 +25,7 @@ __all__ = [
     "medical_records_router",
     "medical_documents_router",
     "profile_router",
+    "privacy_requests_router",
     "prescriptions_router",
     "system_router",
 ]

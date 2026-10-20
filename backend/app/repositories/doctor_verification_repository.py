@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.models.doctor_verification import DoctorVerification
@@ -45,11 +46,34 @@ class DoctorVerificationRepository:
             is not None
         )
 
-    def list_requests(self, status_filter: str | None = None) -> list[DoctorVerification]:
+    def list_requests(
+        self,
+        status_filter: str | None = None,
+        *,
+        limit: int = 50,
+        after_submitted_at: datetime | None = None,
+        after_request_id: str | None = None,
+    ) -> list[DoctorVerification]:
         query = self.session.query(DoctorVerification)
         if status_filter:
             query = query.filter(DoctorVerification.status == status_filter)
-        return query.order_by(DoctorVerification.submitted_at.asc()).all()
+        if after_submitted_at is not None and after_request_id is not None:
+            query = query.filter(
+                or_(
+                    DoctorVerification.submitted_at > after_submitted_at,
+                    and_(
+                        DoctorVerification.submitted_at == after_submitted_at,
+                        DoctorVerification.id > after_request_id,
+                    ),
+                )
+            )
+        return (
+            query.order_by(
+                DoctorVerification.submitted_at.asc(), DoctorVerification.id.asc()
+            )
+            .limit(limit)
+            .all()
+        )
 
     def create(
         self,

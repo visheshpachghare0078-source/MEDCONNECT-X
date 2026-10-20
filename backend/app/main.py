@@ -14,10 +14,12 @@ from app.api.v1.routes import (
     medical_documents_router,
     notifications_router,
     profile_router,
+    privacy_requests_router,
     prescriptions_router,
     system_router,
 )
 from app.core.config import settings
+from app.core.observability import initialize_error_reporting
 from app.db.session import init_db
 from app.middleware.request_logging import PrivacyRequestLoggingMiddleware
 from app.services.firebase_service import initialize_firebase_admin
@@ -25,6 +27,7 @@ from app.services.firebase_service import initialize_firebase_admin
 
 def create_app() -> PrivacyRequestLoggingMiddleware:
     """Build the FastAPI application with modular routers."""
+    initialize_error_reporting()
     init_db()
     initialize_firebase_admin()
     application = FastAPI(
@@ -48,6 +51,7 @@ def create_app() -> PrivacyRequestLoggingMiddleware:
     application.include_router(system_router, prefix="/api/v1")
     application.include_router(auth_router, prefix="/api/v1")
     application.include_router(profile_router, prefix="/api/v1")
+    application.include_router(privacy_requests_router, prefix="/api/v1")
     application.include_router(prescriptions_router, prefix="/api/v1")
     application.include_router(doctors_router, prefix="/api/v1")
     application.include_router(notifications_router, prefix="/api/v1")

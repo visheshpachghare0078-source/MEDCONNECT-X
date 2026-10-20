@@ -27,16 +27,20 @@ class DoctorDiscoveryRanker:
         *,
         name_query: str | None,
         limit: int,
+        after_doctor_id: str | None = None,
     ) -> list[DoctorDirectoryItem]:
         if not doctors:
             return []
 
         query = (name_query or "").strip()
         if not query:
-            return sorted(
+            ranked = sorted(
                 doctors,
                 key=lambda doctor: (doctor.name.casefold(), doctor.doctor_id),
-            )[:limit]
+            )
+            return DoctorDiscoveryRanker._page(
+                ranked, limit=limit, after_doctor_id=after_doctor_id
+            )
 
         # Character n-grams tolerate small spelling differences while keeping
         # matching lexical and limited to the name the user explicitly entered.
@@ -69,4 +73,30 @@ class DoctorDiscoveryRanker:
                 item[1].doctor_id,
             )
         )
-        return [doctor for _, doctor in ranked[:limit]]
+        return DoctorDiscoveryRanker._page(
+            [doctor for _, doctor in ranked],
+            limit=limit,
+            after_doctor_id=after_doctor_id,
+        )
+
+    @staticmethod
+    def _page(
+        doctors: Sequence[DoctorDirectoryItem],
+        *,
+        limit: int,
+        after_doctor_id: str | None,
+    ) -> list[DoctorDirectoryItem]:
+        start = 0
+        if after_doctor_id is not None:
+            cursor_index = next(
+                (
+                    index
+                    for index, doctor in enumerate(doctors)
+                    if doctor.doctor_id == after_doctor_id
+                ),
+                None,
+            )
+            if cursor_index is None:
+                return []
+            start = cursor_index + 1
+        return list(doctors[start : start + limit])
