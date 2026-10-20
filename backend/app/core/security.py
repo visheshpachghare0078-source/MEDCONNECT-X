@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import os
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 
 import jwt
 
@@ -67,7 +68,9 @@ def verify_password(password: str, password_hash: str) -> bool:
     return False
 
 
-def create_access_token(subject: str, expires_minutes: int = 60) -> str:
+def create_access_token(
+    subject: str, expires_minutes: int = 60, auth_token_version: int = 0
+) -> str:
     """Create a JWT access token for an authenticated user."""
     if not settings.jwt_secret:
         raise ValueError("JWT_SECRET is not configured.")
@@ -75,6 +78,8 @@ def create_access_token(subject: str, expires_minutes: int = 60) -> str:
     issued_at = datetime.now(timezone.utc)
     payload = {
         "sub": subject,
+        "jti": str(uuid4()),
+        "ver": auth_token_version,
         "iat": int(issued_at.timestamp()),
         "exp": int((issued_at + timedelta(minutes=expires_minutes)).timestamp()),
         "type": "access",
@@ -86,4 +91,17 @@ def decode_access_token(token: str) -> dict:
     """Decode and validate an access token."""
     if not settings.jwt_secret:
         raise ValueError("JWT_SECRET is not configured.")
-    return jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+    payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+    token_version = payload.get("ver", 0)
+    if (
+        payload.get("type") != "access"
+        or not isinstance(payload.get("sub"), str)
+        or not payload["sub"]
+        or not isinstance(payload.get("jti"), str)
+        or not payload["jti"]
+        or not isinstance(payload.get("exp"), int)
+        or type(token_version) is not int
+        or token_version < 0
+    ):
+        raise ValueError("Invalid access token claims.")
+    return payload

@@ -34,6 +34,19 @@ class AuditService:
         session.add(event)
         return event
 
+    @classmethod
+    def record_feed_read(cls, *, actor_user_id: str) -> None:
+        """Record administrator access to the audit feed without copying filters."""
+        init_db()
+        with SessionLocal() as session:
+            cls.record(
+                session,
+                actor_user_id=actor_user_id,
+                action="audit_event.collection_read",
+                resource_type="audit_event_collection",
+            )
+            session.commit()
+
     @staticmethod
     def list_events(
         *,

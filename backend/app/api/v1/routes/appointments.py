@@ -2,7 +2,9 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.core.config import settings
 from app.core.deps import require_roles
+from app.core.rate_limit import enforce_user_rate_limit
 from app.models.user import User
 from app.schemas.appointments import AppointmentCreate, AppointmentDecision, AppointmentResponse
 from app.schemas.video_calls import VideoCallSessionResponse
@@ -91,6 +93,12 @@ def create_video_session(
     appointment_id: str,
     user: User = Depends(require_roles("patient", "doctor")),
 ) -> VideoCallSessionResponse:
+    enforce_user_rate_limit(
+        user.id,
+        scope="video_session.create",
+        max_requests=settings.video_session_user_rate_limit,
+        window_seconds=settings.video_session_user_rate_window_seconds,
+    )
     try:
         return VideoCallService.create_session(user, appointment_id)
     except ResourceNotFoundError as exc:

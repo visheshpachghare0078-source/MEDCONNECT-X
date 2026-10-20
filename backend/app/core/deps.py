@@ -6,29 +6,35 @@ from fastapi import Depends, Header, HTTPException, status
 
 from app.core.security import decode_access_token
 from app.db.session import SessionLocal
+from app.models.revoked_access_token import RevokedAccessToken
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
 
 
-def get_current_user(authorization: str = Header(..., alias="Authorization")) -> User:
-    """Resolve the authenticated user from the Authorization bearer token."""
-    if not authorization.startswith("Bearer "):
+def get_bearer_token(authorization: str = Header(..., alias="Authorization")) -> str:
+    """Read a bearer token from the Authorization header."""
+    scheme, separator, token = authorization.partition(" ")
+    if not separator or scheme.lower() != "bearer" or not token.strip():
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid authorization header.")
+    return token.strip()
 
-    token = authorization.split(" ", 1)[1]
+
+def get_current_user(token: str = Depends(get_bearer_token)) -> User:
+    """Resolve an active user from a signed, unrevoked access token."""
     try:
         payload = decode_access_token(token)
     except Exception as exc:  # pragma: no cover - validation branch
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token.") from exc
 
-    user_id = payload.get("sub")
-    if not user_id:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload.")
-
     with SessionLocal() as session:
+        if session.get(RevokedAccessToken, payload["jti"]) is not None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token.")
+        user_id = payload["sub"]
         user = UserRepository(session).get_by_id(user_id)
         if user is None:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found.")
+        if payload.get("ver", 0) != user.auth_token_version:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token.")
         return user
 
 

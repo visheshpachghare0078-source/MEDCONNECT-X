@@ -16,7 +16,7 @@ MEDCONNECT X is a healthcare communication and care-coordination platform for do
 
 ## High-Level Architecture
 
-The repository is one project and one Git repository. The FastAPI backend is organized by responsibility and will remain a modular monolith initially. Flutter code is feature-oriented, while ML experiments and inference remain isolated under `ml/` so the backend can call inference through a deliberate boundary later. Supabase provides hosted PostgreSQL and platform services; no separate microservices are introduced at this stage.
+The repository is one project and one Git repository. The FastAPI backend is organized by responsibility and will remain a modular monolith initially. Flutter code is feature-oriented. ML experiments, datasets, and evaluation plans live under `ml/`; runtime inference components are packaged behind backend service boundaries. Supabase provides hosted PostgreSQL and platform services; no separate microservices are introduced at this stage.
 
 ## Folder Structure
 
@@ -52,6 +52,8 @@ tests/     Cross-module integration and end-to-end test areas
 
 For the prioritized delivery stages and production-readiness gate, see the
 [product roadmap](docs/roadmap.md).
+The [project progress scorecard](docs/project-progress.md) tracks the agreed
+75% secure startup pilot target.
 
 ## Working as a Two-Developer Team
 
@@ -64,6 +66,8 @@ Both developers work across the whole product rather than permanently dividing i
 - Use least-privilege credentials and server-side access for protected operations.
 - Treat medical data as sensitive and include auditability in feature design.
 - Do not place production credentials in Docker Compose, documentation, tests, or notebooks.
+- Review the [security threat model](docs/security/threat-model.md) and close its pilot gates before using real patient data.
+- Use the [data lifecycle decision draft](docs/security/data-lifecycle.md) to settle retention, export, correction, deletion, and incident workflows before the pilot.
 
 ## Local Setup
 
@@ -75,7 +79,8 @@ service-account file under the ignored `backend/secrets/` directory.
 The API liveness check is available at
 `http://localhost:8000/api/v1/health`; `/api/v1/ready` checks the database
 connection for deployment readiness. The mobile app uses the backend's
-registration/login JWT flow; Firebase Authentication and Supabase Auth are not
+registration/login JWT flow; sign-out asks the backend to revoke the current access
+token and clears the local session immediately. Firebase Authentication and Supabase Auth are not
 used for app sign-in. Firebase push registration covers connection, appointment,
 chat, and prescription events. Foreground notices appear in-app; tapping a push
 opens the relevant dashboard section. Notification payloads omit message and

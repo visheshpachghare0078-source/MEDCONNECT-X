@@ -4,7 +4,9 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.core.config import settings
 from app.core.deps import require_roles
+from app.core.rate_limit import enforce_user_rate_limit
 from app.models.user import User
 from app.schemas.audit_events import AuditEventResponse
 from app.services.audit_service import AuditService
@@ -26,9 +28,15 @@ def list_audit_events(
     occurred_before: datetime | None = Query(default=None),
     before_occurred_at: datetime | None = Query(default=None),
     before_event_id: str | None = Query(default=None, max_length=64),
-    _admin: User = Depends(require_roles("admin")),
+    admin: User = Depends(require_roles("admin")),
 ) -> list[AuditEventResponse]:
     """List recent audit metadata; event payloads never contain clinical content."""
+    enforce_user_rate_limit(
+        admin.id,
+        scope="admin.audit_feed_read",
+        max_requests=settings.admin_audit_user_rate_limit,
+        window_seconds=settings.admin_audit_user_rate_window_seconds,
+    )
     for name, value in (
         ("occurred_after", occurred_after),
         ("occurred_before", occurred_before),
@@ -51,6 +59,7 @@ def list_audit_events(
             detail="before_occurred_at and before_event_id must be provided together.",
         )
 
+    AuditService.record_feed_read(actor_user_id=admin.id)
     return AuditService.list_events(
         limit=limit,
         actor_user_id=actor_user_id,

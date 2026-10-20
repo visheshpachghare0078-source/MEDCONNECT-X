@@ -145,12 +145,7 @@ class _MedConnectAppState extends State<MedConnectApp> {
   void _signOut() {
     final token = _token;
     if (token != null) {
-      final notifications = _notifications;
-      if (notifications != null) {
-        unawaited(
-          notifications.unregisterDevice(api: _api, accessToken: token),
-        );
-      }
+      unawaited(_endSession(token, _notifications));
     }
     setState(() {
       _token = null;
@@ -160,6 +155,24 @@ class _MedConnectAppState extends State<MedConnectApp> {
       _pendingNotificationText = null;
       _notificationRevision++;
     });
+  }
+
+  Future<void> _endSession(
+    String token,
+    FirebaseMessagingService? notifications,
+  ) async {
+    if (notifications != null) {
+      try {
+        await notifications.unregisterDevice(api: _api, accessToken: token);
+      } catch (_) {
+        // A push-token cleanup failure must not prevent session revocation.
+      }
+    }
+    try {
+      await _api.post('logout', token: token);
+    } catch (_) {
+      // Local sign-out is immediate; the token also expires after its short TTL.
+    }
   }
 
   @override

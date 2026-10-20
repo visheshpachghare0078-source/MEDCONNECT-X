@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from uuid import uuid4
 
-from app.core.security import create_access_token, hash_password, verify_password
+from sqlalchemy.exc import IntegrityError
+
+from app.core.security import create_access_token, decode_access_token, hash_password, verify_password
 from app.db.session import SessionLocal, init_db
+from app.models.revoked_access_token import RevokedAccessToken
+from app.models.user import User
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import LoginRequest, TokenResponse, UserCreate, UserResponse
+from app.services.audit_service import AuditService
 
 
 class AuthService:
@@ -54,6 +60,45 @@ class AuthService:
             return cls._build_token_response(user)
 
     @classmethod
+    def logout(cls, user: User, token: str) -> None:
+        """Revoke the current access token and audit the security action."""
+        cls.initialize()
+        payload = decode_access_token(token)
+        if payload["sub"] != user.id:
+            raise ValueError("Token subject does not match the signed-in user.")
+
+        now = datetime.now(timezone.utc)
+        expires_at = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
+        with SessionLocal() as session:
+            session.query(RevokedAccessToken).filter(
+                RevokedAccessToken.expires_at <= now
+            ).delete(synchronize_session=False)
+            if session.get(RevokedAccessToken, payload["jti"]) is not None:
+                return
+
+            session.add(
+                RevokedAccessToken(
+                    jti=payload["jti"],
+                    user_id=user.id,
+                    expires_at=expires_at,
+                )
+            )
+            AuditService.record(
+                session,
+                actor_user_id=user.id,
+                action="auth.logged_out",
+                resource_type="session",
+                resource_id=payload["jti"],
+            )
+            try:
+                session.commit()
+            except IntegrityError:
+                # A concurrent logout can insert the same token ID first.
+                session.rollback()
+                if session.get(RevokedAccessToken, payload["jti"]) is None:
+                    raise
+
+    @classmethod
     def reset(cls) -> None:
         """Clear all users from the database; useful for test isolation."""
         cls.initialize()
@@ -62,7 +107,10 @@ class AuthService:
 
     @classmethod
     def _build_token_response(cls, user) -> TokenResponse:
-        token = create_access_token(user.id)
+        token = create_access_token(
+            user.id,
+            auth_token_version=user.auth_token_version,
+        )
         return TokenResponse(
             access_token=token,
             token_type="bearer",

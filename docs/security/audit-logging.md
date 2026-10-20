@@ -1,7 +1,7 @@
 # Audit logging
 
 The API records privacy-minimized audit events for sensitive workflows. Current
-events cover medical-record creation and reads, prescription creation and reads,
+events cover authentication sign-out, administrator audit-feed reads, medical-record creation and reads, prescription creation and reads,
 doctor-verification submission, review and reads, chat-message creation,
 care-connection requests, decisions and revocation, appointment requests,
 decisions and cancellation, and video-session requests.
@@ -11,7 +11,9 @@ resource type and opaque resource ID, and a UTC timestamp. Event rows do not cop
 record notes, message bodies, medication details, license numbers, appointment
 times, request payloads, video tokens, access tokens, IP addresses, or user-agent
 strings. Collection reads record the actor and collection resource; individual
-actions record the affected opaque resource ID.
+actions record the affected opaque resource ID. `auth.logged_out` records a
+random access-token identifier as the session resource ID; it does not store the
+bearer token.
 
 Events are added to the same database transaction as writes. Reads of sensitive
 collections commit an audit event before returning the result. Administrators

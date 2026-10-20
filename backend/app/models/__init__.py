@@ -7,8 +7,11 @@ from .chat_message import ChatMessage
 from .device_token import DeviceToken
 from .doctor_verification import DoctorVerification
 from .medical_record import MedicalRecord
+from .password_reset_token import PasswordResetToken
 from .prescription import Prescription
 from .profile import Profile
+from .rate_limit_bucket import RateLimitBucket
+from .revoked_access_token import RevokedAccessToken
 from .user import User
 
 __all__ = [
@@ -19,7 +22,10 @@ __all__ = [
     "DeviceToken",
     "DoctorVerification",
     "MedicalRecord",
+    "PasswordResetToken",
     "Prescription",
     "Profile",
+    "RateLimitBucket",
+    "RevokedAccessToken",
     "User",
 ]

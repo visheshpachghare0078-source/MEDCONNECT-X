@@ -18,10 +18,11 @@ from app.api.v1.routes import (
 )
 from app.core.config import settings
 from app.db.session import init_db
+from app.middleware.request_logging import PrivacyRequestLoggingMiddleware
 from app.services.firebase_service import initialize_firebase_admin
 
 
-def create_app() -> FastAPI:
+def create_app() -> PrivacyRequestLoggingMiddleware:
     """Build the FastAPI application with modular routers."""
     init_db()
     initialize_firebase_admin()
@@ -41,6 +42,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["Authorization", "Content-Type"],
+        expose_headers=["X-Request-ID"],
     )
     application.include_router(system_router, prefix="/api/v1")
     application.include_router(auth_router, prefix="/api/v1")
@@ -53,7 +55,9 @@ def create_app() -> FastAPI:
     application.include_router(chat_router, prefix="/api/v1")
     application.include_router(medical_records_router, prefix="/api/v1")
     application.include_router(connections_router, prefix="/api/v1")
-    return application
+    # Keep the request logger outside FastAPI's exception middleware so even
+    # unexpected 500 responses receive the correlation header.
+    return PrivacyRequestLoggingMiddleware(application)
 
 
 app = create_app()

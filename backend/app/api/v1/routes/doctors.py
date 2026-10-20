@@ -2,7 +2,9 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.core.config import settings
 from app.core.deps import require_roles
+from app.core.rate_limit import enforce_user_rate_limit
 from app.models.user import User
 from app.schemas.verification import (
     DoctorDirectoryItem,
@@ -27,9 +29,15 @@ def list_verified_doctors(
     ),
     specialty: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=25, ge=1, le=100),
-    _current_user: User = Depends(require_roles("patient", "doctor")),
+    current_user: User = Depends(require_roles("patient", "doctor")),
 ) -> list[DoctorDirectoryItem]:
     """List verified doctors without exposing credential numbers or email addresses."""
+    enforce_user_rate_limit(
+        current_user.id,
+        scope="doctor_directory.search",
+        max_requests=settings.doctor_directory_user_rate_limit,
+        window_seconds=settings.doctor_directory_user_rate_window_seconds,
+    )
     return DoctorVerificationService.list_verified_doctors(
         query=query,
         specialty=specialty,

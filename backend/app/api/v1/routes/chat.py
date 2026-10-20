@@ -2,7 +2,9 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.core.config import settings
 from app.core.deps import require_roles
+from app.core.rate_limit import enforce_user_rate_limit
 from app.models.user import User
 from app.schemas.chat import ChatMessageCreate, ChatMessageResponse
 from app.services.chat_service import ChatService
@@ -38,6 +40,12 @@ def send_message(
     payload: ChatMessageCreate,
     user: User = Depends(require_roles("patient", "doctor")),
 ) -> ChatMessageResponse:
+    enforce_user_rate_limit(
+        user.id,
+        scope="chat.message_send",
+        max_requests=settings.chat_send_user_rate_limit,
+        window_seconds=settings.chat_send_user_rate_window_seconds,
+    )
     try:
         return ChatService.send_message(user, connection_id, payload.body)
     except ResourceNotFoundError as exc:

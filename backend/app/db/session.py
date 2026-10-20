@@ -43,8 +43,11 @@ def init_db() -> None:
         device_token,
         doctor_verification,
         medical_record,
+        password_reset_token,
         prescription,
         profile,
+        rate_limit_bucket,
+        revoked_access_token,
         user,
     )
 
