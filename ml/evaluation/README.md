@@ -39,5 +39,8 @@ returns a non-zero exit code when the model/source hash, data hash, or metrics
 change. Review any drift before updating the reference. The output contains no
 query text or provider names. This is a development regression check, not a
 runtime alert or production monitor, and it never automatically changes
-ranking behavior. The documented rollback remains alphabetical doctor-directory
-ordering until an operator deliberately removes the ranker call.
+ranking behavior. The kill switch
+`DOCTOR_DISCOVERY_RANKING_ENABLED=false` restores case-insensitive substring
+matching and alphabetical ordering. Both hosted environment templates keep the
+model disabled until a human-reviewed relevance set, approved threshold, and
+production monitoring owner are in place.

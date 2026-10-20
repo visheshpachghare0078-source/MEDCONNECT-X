@@ -17,6 +17,7 @@ class PrivacyRequest(Base):
     __table_args__ = (
         Index("ix_privacy_requests_status_created", "status", "created_at"),
         Index("ix_privacy_requests_user_created", "user_id", "created_at"),
+        Index("ix_privacy_requests_reviewer_user_id", "reviewer_user_id"),
     )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -35,4 +36,8 @@ class PrivacyRequest(Base):
     reviewer_user_id: Mapped[str | None] = mapped_column(
         String(64), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    export_completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    admin_notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
 

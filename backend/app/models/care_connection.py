@@ -15,6 +15,7 @@ class CareConnection(Base):
 
     __tablename__ = "care_connections"
     __table_args__ = (
+        Index("ix_care_connections_closed_by_user_id", "closed_by_user_id"),
         Index(
             "uq_active_patient_doctor_connection",
             "patient_id",

@@ -15,6 +15,7 @@ class DoctorVerification(Base):
 
     __tablename__ = "doctor_verifications"
     __table_args__ = (
+        Index("ix_doctor_verifications_reviewed_by_user_id", "reviewed_by_user_id"),
         Index(
             "uq_active_doctor_verification",
             "doctor_id",

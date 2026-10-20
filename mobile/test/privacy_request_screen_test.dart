@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:medconnect_mobile/features/privacy/privacy_request_screen.dart';
 import 'package:medconnect_mobile/services/medconnect_api.dart';
@@ -103,5 +104,37 @@ void main() {
       findsOneWidget,
     );
     semantics.dispose();
+  });
+
+  testWidgets('formats request dates using the selected English locale', (
+    tester,
+  ) async {
+    final api = _PrivacyApi();
+    api.requests.add({
+      'id': 'request-locale',
+      'request_type': 'access',
+      'status': 'received',
+      'created_at': '2026-10-21T10:00:00',
+      'updated_at': '2026-10-21T10:00:00',
+      'resolved_at': null,
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en', 'IN'),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('en'), Locale('en', 'IN')],
+        home: Scaffold(
+          body: PrivacyRequestScreen(api: api, token: 'in-memory-test-token'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final localization = MaterialLocalizations.of(
+      tester.element(find.byType(PrivacyRequestScreen)),
+    );
+    final expectedDate = localization.formatMediumDate(DateTime(2026, 10, 21));
+    expect(find.textContaining(expectedDate), findsOneWidget);
   });
 }

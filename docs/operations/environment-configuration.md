@@ -26,8 +26,11 @@ Use a separate project, database, storage bucket, credentials, and admin origin
 for staging and production. Do not promote staging secrets or patient data into
 production. Keep rotations and access grants in the provider's audit trail.
 
-This repository contains no actual environment values and no deployment has
-been performed. Record provider-specific evidence, reviewers, dates, and open
-findings in the access-controlled release record described in
+The connected Supabase project is documented in
+[`supabase-project-review.md`](supabase-project-review.md), but its designation
+as staging or production is unresolved. The backend/API and administrator web
+app have not been deployed or verified as a complete environment. Record
+provider-specific evidence, reviewers, dates, and open findings in the
+access-controlled release record described in
 [`release-and-rollback.md`](release-and-rollback.md) and
 [`production-security-review.md`](production-security-review.md).

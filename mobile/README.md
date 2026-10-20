@@ -7,8 +7,8 @@ recovery, doctor credential submission,
 patient doctor discovery, patient-doctor connection requests and decisions, and
 appointment scheduling, text chat, and text health records. Patients can add
 and view records; connected doctors can read them while the connection remains
-active. Chat refreshes messages periodically; it does not yet use WebSockets or
-attachments. Patients can upload private PDF, JPEG, and PNG attachments to
+active. Chat uses authenticated WebSocket delivery with polling fallback; it
+does not support message attachments. Patients can upload private PDF, JPEG, and PNG attachments to
 their records, and patients plus connected doctors can list and open them with
 short-lived links. Uploads also require a reachable private ClamAV scanner; the
 backend rejects uploads unless it confirms a clean scan. Configure the private

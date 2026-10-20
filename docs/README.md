@@ -11,7 +11,8 @@ Project documentation is grouped by concern so both developers can find and upda
   [user data request intake](security/privacy-requests.md)
 - `operations/`: environment templates, pilot hosting review, release gates, and recovery runbooks;
   see [staging and production configuration](operations/environment-configuration.md);
-  begin with the [production security review](operations/production-security-review.md)
+  see the [production security review](operations/production-security-review.md),
+  [connected Supabase project review](operations/supabase-project-review.md),
   and [incident response](operations/incident-response.md)
 - `ai-ml/`: ML assumptions, datasets, and inference contracts; begin with
   [model governance](ai-ml/model-governance.md)

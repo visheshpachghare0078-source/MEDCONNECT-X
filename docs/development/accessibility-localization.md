@@ -23,6 +23,19 @@ patient-facing and clinical workflow strings, including error and empty states.
 - Text contrast was raised for hints, metadata, and navigation labels; buttons
   retain platform minimum touch targets.
 
+## Pilot verification and scope limits
+
+- The administrator integration test signs in through the MFA form, moves focus
+  to the skip link with the keyboard, activates it, and completes a privacy
+  request review using accessible role/name queries.
+- Flutter widget tests check the privacy request screen at 1.8x text scaling on
+  a 320-pixel viewport, verify the request status is exposed as one semantic
+  announcement, and confirm English (India) date formatting.
+- These checks cover the secure startup pilot's English-language and core
+  privacy flows. They do not claim formal WCAG certification or replace a
+  qualified assistive-technology review before expanding to additional
+  languages or a wider patient rollout.
+
 ## Recheck commands
 
 From `mobile/`, run `flutter analyze` and `flutter test`. From `admin/`, run

@@ -53,7 +53,8 @@ tests/     Cross-module integration and end-to-end test areas
 For the prioritized delivery stages and production-readiness gate, see the
 [product roadmap](docs/roadmap.md).
 The [project progress scorecard](docs/project-progress.md) tracks the agreed
-75% secure startup pilot target.
+95% secure startup pilot target and distinguishes repository delivery from
+hosted deployment evidence.
 
 ## Working as a Two-Developer Team
 
@@ -87,8 +88,8 @@ used for app sign-in. Firebase push registration covers connection, appointment,
 chat, and prescription events. Foreground notices appear in-app; tapping a push
 opens the relevant dashboard section. Notification payloads omit message and
 medication details. The chat MVP supports text messages over accepted
-patient-doctor connections and
-refreshes messages periodically; WebSocket delivery is not yet configured. The
+patient-doctor connections, authenticated WebSocket delivery, and polling
+fallback. The
 medical-records MVP stores patient-created text summaries, visible to their
 currently connected doctors. Patients can attach private PDF, JPEG, and PNG
 files from the mobile app; connected doctors can request short-lived download
@@ -108,9 +109,9 @@ and [dataset split instructions](ml/preprocessing/README.md).
 ## Testing
 
 From the repository root, run the backend suite with
-`DATABASE_URL= backend/.venv/bin/python -m pytest -q backend/tests`. Build the
-admin dashboard with `npm --prefix admin ci` followed by
-`npm --prefix admin run build`. GitHub Actions runs these checks and applies the
-Alembic migrations to a temporary SQLite database. Mobile and cross-module
-checks will be added with those foundations; cross-module tests belong under
-`tests/`.
+`backend/.venv/bin/python -m pytest -q backend/tests`. Run administrator tests
+and build with `npm --prefix admin test` and `npm --prefix admin run build`.
+From `mobile/`, run `flutter analyze` and `flutter test`. GitHub Actions checks
+the backend, OpenAPI snapshot, SQLite migrations, admin tests/build, Flutter
+analysis/widget tests, and synthetic ML evaluation/drift. Cross-workflow API
+tests live under `backend/tests/`.

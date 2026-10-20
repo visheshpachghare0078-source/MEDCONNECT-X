@@ -10,7 +10,7 @@ from sqlalchemy import select
 from app.db.session import SessionLocal, init_db
 from app.models.privacy_request import PrivacyRequest
 from app.models.user import User
-from app.schemas.privacy_requests import PrivacyRequestResponse
+from app.schemas.privacy_requests import DataExportResponse, PrivacyRequestResponse
 from app.services.audit_service import AuditService
 
 
@@ -47,6 +47,41 @@ class PrivacyRequestService:
             return [PrivacyRequestResponse.model_validate(row) for row in rows]
 
     @staticmethod
+    def get_export_for_user(*, user_id: str, request_id: str) -> DataExportResponse:
+        """Return the data export for a completed access request owned by the user.
+
+        Raises LookupError if the request does not exist or has not been exported yet.
+        Raises PermissionError if the request belongs to another user.
+        """
+        from app.services.privacy_fulfillment_service import _collect_export  # avoid circular
+
+        init_db()
+        with SessionLocal() as session:
+            request = session.scalar(
+                select(PrivacyRequest).where(PrivacyRequest.id == request_id)
+            )
+            if request is None:
+                raise LookupError("Privacy request not found.")
+            if request.user_id != user_id:
+                raise PermissionError("You can only access your own requests.")
+            if request.request_type != "access":
+                raise LookupError("This request does not have an associated data export.")
+            if request.export_completed_at is None:
+                raise LookupError(
+                    "The export has not been generated yet. Check back after your request is completed."
+                )
+            AuditService.record(
+                session,
+                actor_user_id=user_id,
+                action="privacy_request.export_downloaded",
+                resource_type="privacy_request",
+                resource_id=request_id,
+            )
+            export = _collect_export(session, user_id)
+            session.commit()
+            return export
+
+    @staticmethod
     def list_for_admin(*, status_filter: str | None, limit: int) -> list[dict[str, object]]:
         init_db()
         with SessionLocal() as session:
@@ -72,6 +107,8 @@ class PrivacyRequestService:
                     "updated_at": request.updated_at,
                     "resolved_at": request.resolved_at,
                     "reviewer_user_id": request.reviewer_user_id,
+                    "export_completed_at": request.export_completed_at,
+                    "admin_notes": request.admin_notes,
                 }
                 for request, email, full_name in rows
             ]
