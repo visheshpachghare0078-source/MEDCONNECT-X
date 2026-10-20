@@ -30,3 +30,11 @@ implementation behavior; it is not representative real-world validation and
 must not be described as clinical, personalized, or fairness evidence. See the
 model card and dataset cards under `ml/`. The grouped dataset split utility
 remains the starting point for future supervised experiments.
+
+The ranker is controlled by `DOCTOR_DISCOVERY_RANKING_ENABLED`. It is disabled
+by default in application settings and in the production template; the local
+and staging templates opt in. To roll back the ranker, set the flag to `false`
+and restart the API. Name searches then use case-insensitive substring matching
+and alphabetical ordering. The backend workflow tests exercise both the
+enabled fuzzy-name path and the disabled fallback. This switch is a code-level
+fallback, not a tested production rollback or monitoring control.

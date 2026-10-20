@@ -297,23 +297,23 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
         </nav>
         <section className="page-heading">
           <div>
-            <p className="eyebrow">{page === 'verification' ? 'PRACTICE NETWORK' : 'SECURITY & OPERATIONS'}</p>
-            <h1>{page === 'verification' ? 'Doctor verification' : 'Audit log'}</h1>
-            <p className="muted">{page === 'verification' ? 'Review license information before a doctor appears in patient discovery.' : 'Review administrative actions and associated resource metadata.'}</p>
+            <p className="eyebrow">{page === 'verification' ? 'PRACTICE NETWORK' : page === 'audit' ? 'SECURITY & OPERATIONS' : 'USER SUPPORT'}</p>
+            <h1>{page === 'verification' ? 'Doctor verification' : page === 'audit' ? 'Audit log' : 'Privacy requests'}</h1>
+            <p className="muted">{page === 'verification' ? 'Review license information before a doctor appears in patient discovery.' : page === 'audit' ? 'Review administrative actions and associated resource metadata.' : 'Review access, correction, and deletion requests using the approved fulfillment procedure.'}</p>
           </div>
-          <button className="button button-secondary" onClick={() => page === 'verification' ? setReloadKey((value) => value + 1) : setAuditReloadKey((value) => value + 1)} disabled={page === 'verification' && loading}>Refresh {page === 'verification' ? 'queue' : 'log'}</button>
+          {page !== 'privacy' && <button className="button button-secondary" onClick={() => page === 'verification' ? setReloadKey((value) => value + 1) : setAuditReloadKey((value) => value + 1)} disabled={page === 'verification' && loading}>Refresh {page === 'verification' ? 'queue' : 'log'}</button>}
         </section>
 
         {page === 'audit' ? <AuditLogPanel token={session.accessToken} reloadKey={auditReloadKey} /> : page === 'privacy' ? (
-          <section className="queue-panel" aria-label="User privacy requests">
+          <section className="queue-panel" aria-label="User privacy requests" aria-busy={privacyLoading}>
             <div className="queue-toolbar">
               <h2>Data access and account requests</h2>
               <button className="button button-secondary" onClick={() => setPrivacyReloadKey((value) => value + 1)} disabled={privacyLoading}>Refresh queue</button>
             </div>
             {privacyError && <p className="notice notice-error" role="alert">{privacyError}</p>}
             {privacyNotice && <p className="notice notice-success" role="status">{privacyNotice}</p>}
-            {privacyLoading ? <div className="empty-state">Loading privacy requests</div> : privacyRequests.length === 0 ? (
-              <div className="empty-state"><h2>No privacy requests</h2><p>No requests have been submitted.</p></div>
+            {privacyLoading ? <div className="empty-state" role="status" aria-live="polite">Loading privacy requests</div> : privacyRequests.length === 0 ? (
+              <div className="empty-state" role="status" aria-live="polite"><h2>No privacy requests</h2><p>No open requests have been submitted.</p></div>
             ) : (
               <div className="request-list">
                 {privacyRequests.map((request) => (
@@ -410,8 +410,11 @@ function App() {
     : <Login onLogin={setSession} />;
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+const rootElement = document.getElementById('root');
+if (rootElement) {
+  createRoot(rootElement).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}

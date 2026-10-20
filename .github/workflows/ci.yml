@@ -48,6 +48,12 @@ jobs:
           DATABASE_URL: sqlite:////tmp/medconnect-ci.sqlite
         run: alembic upgrade head
 
+      - name: Evaluate synthetic doctor-name ranking
+        run: python ../ml/evaluation/evaluate_doctor_discovery.py --output ../ml/evaluation/current-report.json
+
+      - name: Check synthetic ranking drift
+        run: python ../ml/evaluation/monitor_doctor_discovery.py
+
   admin:
     name: Admin dashboard build
     runs-on: ubuntu-latest
@@ -70,3 +76,32 @@ jobs:
 
       - name: Build admin dashboard
         run: npm run build
+
+      - name: Test admin dashboard
+        run: npm test
+
+  mobile:
+    name: Mobile analysis and widget tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.7"
+          channel: stable
+          cache: true
+
+      - name: Install mobile dependencies
+        run: flutter pub get
+
+      - name: Analyze mobile application
+        run: flutter analyze
+
+      - name: Run mobile widget tests
+        run: flutter test

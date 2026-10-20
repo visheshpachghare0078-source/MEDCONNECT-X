@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from sqlalchemy.exc import IntegrityError
 
+from app.core.config import settings
 from app.db.session import SessionLocal, init_db
 from app.ml.doctor_discovery_ranker import DoctorDiscoveryRanker
 from app.models.doctor_verification import DoctorVerification
@@ -191,9 +192,23 @@ class DoctorVerificationService:
                 )
                 for doctor, verification, bio in rows
             ]
+            if settings.doctor_discovery_ranking_enabled:
+                return DoctorDiscoveryRanker.rank(
+                    doctors,
+                    name_query=query,
+                    limit=limit,
+                    after_doctor_id=after_doctor_id,
+                )
+
+            normalized_query = (query or "").strip().casefold()
+            matching_doctors = (
+                [doctor for doctor in doctors if normalized_query in doctor.name.casefold()]
+                if normalized_query
+                else doctors
+            )
             return DoctorDiscoveryRanker.rank(
-                doctors,
-                name_query=query,
+                matching_doctors,
+                name_query=None,
                 limit=limit,
                 after_doctor_id=after_doctor_id,
             )

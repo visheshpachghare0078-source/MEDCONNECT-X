@@ -16,3 +16,4 @@ Project documentation is grouped by concern so both developers can find and upda
 - `ai-ml/`: ML assumptions, datasets, and inference contracts; begin with
   [model governance](ai-ml/model-governance.md)
 - `development/`: local workflows, testing, and contribution practices
+  including [accessibility and locale support](development/accessibility-localization.md)

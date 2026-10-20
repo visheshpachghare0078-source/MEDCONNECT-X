@@ -70,6 +70,7 @@ void main() {
   testWidgets('submits a structured request and displays its status', (
     tester,
   ) async {
+    final semantics = tester.ensureSemantics();
     final api = _PrivacyApi();
     await tester.pumpWidget(
       MaterialApp(
@@ -97,5 +98,10 @@ void main() {
     expect(find.text('Deletion request'), findsNWidgets(2));
     expect(find.text('Received'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
+    expect(
+      find.bySemanticsLabel(RegExp(r'Deletion request, Received, submitted')),
+      findsOneWidget,
+    );
+    semantics.dispose();
   });
 }
