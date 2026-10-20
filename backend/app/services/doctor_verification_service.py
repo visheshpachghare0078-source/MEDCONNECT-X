@@ -7,6 +7,7 @@ from uuid import uuid4
 from sqlalchemy.exc import IntegrityError
 
 from app.db.session import SessionLocal, init_db
+from app.ml.doctor_discovery_ranker import DoctorDiscoveryRanker
 from app.models.doctor_verification import DoctorVerification
 from app.models.user import User
 from app.repositories.doctor_verification_repository import DoctorVerificationRepository
@@ -17,6 +18,7 @@ from app.schemas.verification import (
     DoctorVerificationResponse,
     VerificationSubmission,
 )
+from app.services.audit_service import AuditService
 from app.services.errors import ConflictError, ResourceNotFoundError
 
 
@@ -36,9 +38,17 @@ class DoctorVerificationService:
             repository = DoctorVerificationRepository(session)
             if repository.get_active_for_doctor(doctor.id):
                 raise ConflictError("A pending or approved verification already exists.")
+            request_id = str(uuid4())
+            AuditService.record(
+                session,
+                actor_user_id=doctor.id,
+                action="doctor_verification.submitted",
+                resource_type="doctor_verification",
+                resource_id=request_id,
+            )
             try:
                 request = repository.create(
-                    request_id=str(uuid4()),
+                    request_id=request_id,
                     doctor_id=doctor.id,
                     specialty=payload.specialty,
                     license_number=payload.license_number,
@@ -56,10 +66,21 @@ class DoctorVerificationService:
             request = DoctorVerificationRepository(session).get_latest_for_doctor(doctor_id)
             if request is None:
                 raise ResourceNotFoundError("No doctor verification request was found.")
-            return cls._response(request)
+            response = cls._response(request)
+            AuditService.record(
+                session,
+                actor_user_id=doctor_id,
+                action="doctor_verification.viewed",
+                resource_type="doctor_verification",
+                resource_id=request.id,
+            )
+            session.commit()
+            return response
 
     @classmethod
-    def list_queue(cls, status_filter: str | None) -> list[DoctorVerificationQueueItem]:
+    def list_queue(
+        cls, status_filter: str | None, *, admin_id: str
+    ) -> list[DoctorVerificationQueueItem]:
         cls.initialize()
         with SessionLocal() as session:
             verification_repository = DoctorVerificationRepository(session)
@@ -76,6 +97,13 @@ class DoctorVerificationService:
                         doctor_email=doctor.email,
                     )
                 )
+            AuditService.record(
+                session,
+                actor_user_id=admin_id,
+                action="doctor_verification.queue_read",
+                resource_type="doctor_verification_queue",
+            )
+            session.commit()
             return items
 
     @classmethod
@@ -95,6 +123,13 @@ class DoctorVerificationService:
                 raise ResourceNotFoundError("Doctor verification request not found.")
             if request.status != "pending":
                 raise ConflictError("Only pending verification requests can be reviewed.")
+            AuditService.record(
+                session,
+                actor_user_id=reviewer_id,
+                action=f"doctor_verification.{decision}",
+                resource_type="doctor_verification",
+                resource_id=request.id,
+            )
             request = repository.review(
                 request,
                 decision=decision,
@@ -124,14 +159,12 @@ class DoctorVerificationService:
                     DoctorVerification.status == "approved",
                 )
             )
-            if query:
-                statement = statement.filter(User.full_name.ilike(f"%{query.strip()}%"))
             if specialty:
                 statement = statement.filter(
                     DoctorVerification.specialty.ilike(f"%{specialty.strip()}%")
                 )
-            rows = statement.order_by(User.full_name.asc()).limit(limit).all()
-            return [
+            rows = statement.order_by(User.full_name.asc()).all()
+            doctors = [
                 DoctorDirectoryItem(
                     doctor_id=doctor.id,
                     name=doctor.full_name or "Doctor",
@@ -139,6 +172,11 @@ class DoctorVerificationService:
                 )
                 for doctor, verification in rows
             ]
+            return DoctorDiscoveryRanker.rank(
+                doctors,
+                name_query=query,
+                limit=limit,
+            )
 
     @staticmethod
     def _response(request) -> DoctorVerificationResponse:

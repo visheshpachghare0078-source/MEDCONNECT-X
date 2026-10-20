@@ -16,5 +16,8 @@ Do not commit private healthcare data, model artifacts, credentials, or generate
 
 The initial preprocessing utility is `preprocessing/split_by_group.py`. It keeps
 records from one subject in a single split and omits the grouping key from output
-files by default. See `docs/ai-ml/model-governance.md` before starting an
-experiment. No clinical prediction model is currently approved for product use.
+files by default. The first runtime ML feature is an experimental lexical ranker
+for explicit doctor-name searches; it is documented in
+`models/doctor-discovery-name-ranker.md`. No clinical prediction model is
+approved for product use. See `docs/ai-ml/model-governance.md` before starting an
+experiment.

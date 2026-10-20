@@ -13,6 +13,7 @@ from app.models.chat_message import ChatMessage
 from app.models.user import User
 from app.repositories.chat_message_repository import ChatMessageRepository
 from app.schemas.chat import ChatMessageResponse
+from app.services.audit_service import AuditService
 from app.services.errors import ResourceNotFoundError
 from app.services.notification_service import NotificationService
 
@@ -49,6 +50,13 @@ class ChatService:
                 connection_id=connection_id,
                 sender_id=user.id,
                 body=body,
+            )
+            AuditService.record(
+                session,
+                actor_user_id=user.id,
+                action="chat.message_sent",
+                resource_type="chat_message",
+                resource_id=message.id,
             )
             message = ChatMessageRepository(session).create(message)
             response = cls._response(session, message)

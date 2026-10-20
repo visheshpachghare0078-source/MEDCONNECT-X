@@ -15,6 +15,7 @@ from app.repositories.appointment_repository import AppointmentRepository
 from app.repositories.doctor_verification_repository import DoctorVerificationRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.appointments import AppointmentCreate, AppointmentResponse
+from app.services.audit_service import AuditService
 from app.services.errors import ConflictError, ResourceNotFoundError
 from app.services.notification_service import NotificationService
 
@@ -38,6 +39,13 @@ class AppointmentService:
                 starts_at=payload.starts_at,
                 ends_at=payload.ends_at,
             )
+            AuditService.record(
+                session,
+                actor_user_id=patient.id,
+                action="appointment.created",
+                resource_type="appointment",
+                resource_id=appointment.id,
+            )
             AppointmentRepository(session).create(appointment)
             response = cls._response(session, appointment)
 
@@ -54,7 +62,16 @@ class AppointmentService:
         cls.initialize()
         with SessionLocal() as session:
             items = AppointmentRepository(session).list_for_user(user.id)
-            return [cls._response(session, item) for item in items]
+            response = [cls._response(session, item) for item in items]
+            AuditService.record(
+                session,
+                actor_user_id=user.id,
+                action="appointment.collection_read",
+                resource_type="appointment_collection",
+                resource_id=user.id,
+            )
+            session.commit()
+            return response
 
     @classmethod
     def respond(
@@ -84,6 +101,13 @@ class AppointmentService:
 
             appointment.status = decision
             appointment.responded_at = datetime.now(timezone.utc)
+            AuditService.record(
+                session,
+                actor_user_id=doctor.id,
+                action=f"appointment.{decision}",
+                resource_type="appointment",
+                resource_id=appointment.id,
+            )
             session.commit()
             session.refresh(appointment)
             response = cls._response(session, appointment)
@@ -108,6 +132,13 @@ class AppointmentService:
                 raise ConflictError("Only pending or confirmed appointments can be cancelled.")
             appointment.status = "cancelled"
             appointment.cancelled_at = datetime.now(timezone.utc)
+            AuditService.record(
+                session,
+                actor_user_id=user.id,
+                action="appointment.cancelled",
+                resource_type="appointment",
+                resource_id=appointment.id,
+            )
             session.commit()
             session.refresh(appointment)
             response = cls._response(session, appointment)

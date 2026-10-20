@@ -23,10 +23,12 @@ From the repository root, start the API with the Firebase Admin mount:
 docker compose -f docker-compose.yml -f docker-compose.firebase.yml up --build api
 ```
 
-This starts the API and its declared PostgreSQL dependency. The health endpoint
-at `http://localhost:8000/api/v1/health` is a liveness check; it does not prove
-that the database connection is usable. The API keeps its own registration and
-login endpoints and issues JWT access tokens.
+This starts the API after PostgreSQL reports healthy. The `/api/v1/health`
+endpoint is a liveness check. The `/api/v1/ready` endpoint probes the database
+and returns HTTP 503 when a production database is unconfigured or unreachable;
+Docker Compose uses it as the API health check. In development, the in-memory
+SQLite fallback remains ready when no `DATABASE_URL` is set. The API keeps its
+own registration and login endpoints and issues JWT access tokens.
 
 ## Android emulator
 

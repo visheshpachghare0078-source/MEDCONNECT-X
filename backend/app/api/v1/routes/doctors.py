@@ -20,7 +20,11 @@ router = APIRouter()
 
 @router.get("/doctors", response_model=list[DoctorDirectoryItem], tags=["doctors"])
 def list_verified_doctors(
-    query: str | None = Query(default=None, max_length=100),
+    query: str | None = Query(
+        default=None,
+        max_length=100,
+        description="Optional doctor-name search; results are ranked by name similarity.",
+    ),
     specialty: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=25, ge=1, le=100),
     _current_user: User = Depends(require_roles("patient", "doctor")),
@@ -72,10 +76,10 @@ def get_my_doctor_verification(
 )
 def list_doctor_verifications(
     status_filter: VerificationStatus | None = Query(default=None, alias="status"),
-    _admin: User = Depends(require_roles("admin")),
+    admin: User = Depends(require_roles("admin")),
 ) -> list[DoctorVerificationQueueItem]:
     """List credential requests for an administrator to review."""
-    return DoctorVerificationService.list_queue(status_filter)
+    return DoctorVerificationService.list_queue(status_filter, admin_id=admin.id)
 
 
 @router.patch(

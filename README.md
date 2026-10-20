@@ -50,6 +50,9 @@ tests/     Cross-module integration and end-to-end test areas
 16. Testing
 17. Deployment
 
+For the prioritized delivery stages and production-readiness gate, see the
+[product roadmap](docs/roadmap.md).
+
 ## Working as a Two-Developer Team
 
 Both developers work across the whole product rather than permanently dividing into frontend and backend roles. For each phase, agree on the contract first, make small vertical changes, review one another's work, and keep module boundaries explicit. Use feature branches and pull requests in this single repository. Pair on cross-cutting concerns such as authentication, data contracts, security, and integration tests.
@@ -70,7 +73,8 @@ Keep local credentials in ignored `.env` files and keep the Firebase Admin
 service-account file under the ignored `backend/secrets/` directory.
 
 The API liveness check is available at
-`http://localhost:8000/api/v1/health`. The mobile app uses the backend's
+`http://localhost:8000/api/v1/health`; `/api/v1/ready` checks the database
+connection for deployment readiness. The mobile app uses the backend's
 registration/login JWT flow; Firebase Authentication and Supabase Auth are not
 used for app sign-in. Firebase push registration covers connection, appointment,
 chat, and prescription events. Foreground notices appear in-app; tapping a push
@@ -84,11 +88,19 @@ record medication instructions for accepted care connections, and patients can
 review their prescription history. This is a record-keeping workflow, not an
 electronic prescribing or pharmacy integration. Use test data only.
 
-AI/ML work is currently limited to grouped dataset preparation and governance;
-no clinical prediction model is approved or integrated. Before starting an
+The first AI/ML feature is an experimental TF-IDF ranker for explicit doctor-name
+searches in the verified directory. It ranks names only, leaves the choice to the
+user, and does not interpret symptoms or provide clinical recommendations. No
+clinical prediction model is approved or integrated. Before starting another
 experiment, review the [AI/ML governance guide](docs/ai-ml/model-governance.md)
 and [dataset split instructions](ml/preprocessing/README.md).
 
 ## Testing
 
-Backend, mobile, ML, integration, and end-to-end test commands will be added with their respective foundations. Cross-module tests belong under `tests/`.
+From the repository root, run the backend suite with
+`DATABASE_URL= backend/.venv/bin/python -m pytest -q backend/tests`. Build the
+admin dashboard with `npm --prefix admin ci` followed by
+`npm --prefix admin run build`. GitHub Actions runs these checks and applies the
+Alembic migrations to a temporary SQLite database. Mobile and cross-module
+checks will be added with those foundations; cross-module tests belong under
+`tests/`.

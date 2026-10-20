@@ -12,6 +12,7 @@ from app.models.medical_record import MedicalRecord
 from app.models.user import User
 from app.repositories.medical_record_repository import MedicalRecordRepository
 from app.schemas.medical_records import MedicalRecordCreate, MedicalRecordResponse
+from app.services.audit_service import AuditService
 from app.services.errors import ResourceNotFoundError
 
 
@@ -30,6 +31,13 @@ class MedicalRecordService:
                 recorded_on=payload.recorded_on,
                 notes=payload.notes,
             )
+            AuditService.record(
+                session,
+                actor_user_id=patient.id,
+                action="medical_record.created",
+                resource_type="medical_record",
+                resource_id=record.id,
+            )
             MedicalRecordRepository(session).create(record)
             return cls._response(record)
 
@@ -38,7 +46,16 @@ class MedicalRecordService:
         init_db()
         with SessionLocal() as session:
             records = MedicalRecordRepository(session).list_for_patient(patient.id)
-            return [cls._response(record) for record in records]
+            response = [cls._response(record) for record in records]
+            AuditService.record(
+                session,
+                actor_user_id=patient.id,
+                action="medical_record.collection_read",
+                resource_type="medical_record_collection",
+                resource_id=patient.id,
+            )
+            session.commit()
+            return response
 
     @classmethod
     def list_for_connection(
@@ -57,7 +74,16 @@ class MedicalRecordService:
             records = MedicalRecordRepository(session).list_for_patient(
                 connection.patient_id
             )
-            return [cls._response(record) for record in records]
+            response = [cls._response(record) for record in records]
+            AuditService.record(
+                session,
+                actor_user_id=doctor.id,
+                action="medical_record.collection_read",
+                resource_type="medical_record_collection",
+                resource_id=connection.patient_id,
+            )
+            session.commit()
+            return response
 
     @staticmethod
     def _response(record: MedicalRecord) -> MedicalRecordResponse:

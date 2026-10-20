@@ -22,5 +22,10 @@ as evidence of real-world performance. Keep raw text and identifiers out of mode
 logs. Any future model that processes health information needs an explicitly
 approved use case and dataset before product integration.
 
-The first implementation in this phase is a grouped dataset split utility. It
-provides reproducible data preparation without making a clinical prediction.
+The first runtime ML feature is an experimental lexical ranker for explicit
+doctor-name searches. It uses only verified provider display names, does not
+consume patient health records or interpret symptoms, and leaves provider choice
+to the user. See the model card and provider-directory dataset card under
+`ml/`. It has no labeled evaluation set and must not be described as validated
+or personalized. The grouped dataset split utility remains the starting point
+for future supervised experiments.

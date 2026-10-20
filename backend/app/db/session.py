@@ -37,6 +37,7 @@ def init_db() -> None:
     # callers initialize the database outside the API import path.
     from app.models import (  # noqa: F401
         appointment,
+        audit_event,
         care_connection,
         chat_message,
         device_token,

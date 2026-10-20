@@ -14,6 +14,7 @@ from app.models.user import User
 from app.repositories.prescription_repository import PrescriptionRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.prescriptions import PrescriptionCreate, PrescriptionResponse
+from app.services.audit_service import AuditService
 from app.services.errors import ResourceNotFoundError
 from app.services.notification_service import NotificationService
 
@@ -42,6 +43,13 @@ class PrescriptionService:
                 end_date=payload.end_date,
                 instructions=payload.instructions,
             )
+            AuditService.record(
+                session,
+                actor_user_id=doctor.id,
+                action="prescription.created",
+                resource_type="prescription",
+                resource_id=prescription.id,
+            )
             PrescriptionRepository(session).create(prescription)
             response = cls._response(session, prescription)
 
@@ -58,7 +66,16 @@ class PrescriptionService:
         init_db()
         with SessionLocal() as session:
             records = PrescriptionRepository(session).list_for_patient(patient.id)
-            return [cls._response(session, record) for record in records]
+            response = [cls._response(session, record) for record in records]
+            AuditService.record(
+                session,
+                actor_user_id=patient.id,
+                action="prescription.collection_read",
+                resource_type="prescription_collection",
+                resource_id=patient.id,
+            )
+            session.commit()
+            return response
 
     @classmethod
     def list_for_connection(
@@ -66,9 +83,18 @@ class PrescriptionService:
     ) -> list[PrescriptionResponse]:
         init_db()
         with SessionLocal() as session:
-            cls._require_active_connection(session, doctor.id, connection_id)
+            connection = cls._require_active_connection(session, doctor.id, connection_id)
             records = PrescriptionRepository(session).list_for_connection(connection_id)
-            return [cls._response(session, record) for record in records]
+            response = [cls._response(session, record) for record in records]
+            AuditService.record(
+                session,
+                actor_user_id=doctor.id,
+                action="prescription.collection_read",
+                resource_type="prescription_collection",
+                resource_id=connection.patient_id,
+            )
+            session.commit()
+            return response
 
     @staticmethod
     def _require_active_connection(

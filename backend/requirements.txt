@@ -9,5 +9,6 @@ PyJWT
 supabase
 firebase-admin
 python-dotenv
+scikit-learn
 pytest
 httpx

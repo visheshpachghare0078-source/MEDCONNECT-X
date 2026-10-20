@@ -13,6 +13,7 @@ from app.models.appointment import Appointment
 from app.models.care_connection import CareConnection
 from app.models.user import User
 from app.schemas.video_calls import VideoCallSessionResponse
+from app.services.audit_service import AuditService
 from app.services.errors import ResourceNotFoundError, VideoCallUnavailableError, VideoProviderError
 
 
@@ -50,6 +51,14 @@ class VideoCallService:
                     "Join is available 15 minutes before the appointment until 30 minutes after it ends."
                 )
 
+            AuditService.record(
+                session,
+                actor_user_id=user.id,
+                action="video_session.requested",
+                resource_type="appointment",
+                resource_id=appointment.id,
+            )
+            session.commit()
             participant_name = user.full_name or ("Patient" if user.role == "patient" else "Doctor")
             room_name = cls._room_name(appointment.id)
 

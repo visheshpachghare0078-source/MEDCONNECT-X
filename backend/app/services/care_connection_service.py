@@ -16,6 +16,7 @@ from app.repositories.care_connection_repository import CareConnectionRepository
 from app.repositories.doctor_verification_repository import DoctorVerificationRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.connections import ConnectionResponse
+from app.services.audit_service import AuditService
 from app.services.errors import ConflictError, ResourceNotFoundError
 from app.services.notification_service import NotificationService
 
@@ -42,9 +43,17 @@ class CareConnectionService:
             if connections.get_active_pair(patient.id, doctor.id):
                 raise ConflictError("A pending or accepted connection already exists.")
 
+            connection_id = str(uuid4())
+            AuditService.record(
+                session,
+                actor_user_id=patient.id,
+                action="care_connection.requested",
+                resource_type="care_connection",
+                resource_id=connection_id,
+            )
             try:
                 connection = connections.create(
-                    connection_id=str(uuid4()),
+                    connection_id=connection_id,
                     patient_id=patient.id,
                     doctor_id=doctor.id,
                 )
@@ -68,14 +77,31 @@ class CareConnectionService:
             if not DoctorVerificationRepository(session).is_verified(doctor.id):
                 raise ConflictError("Doctor verification is required to review connection requests.")
             connections = CareConnectionRepository(session).list_incoming(doctor.id)
-            return [cls._response(session, connection) for connection in connections]
+            response = [cls._response(session, connection) for connection in connections]
+            AuditService.record(
+                session,
+                actor_user_id=doctor.id,
+                action="care_connection.queue_read",
+                resource_type="care_connection_queue",
+            )
+            session.commit()
+            return response
 
     @classmethod
     def list_outgoing(cls, patient: User) -> list[ConnectionResponse]:
         cls.initialize()
         with SessionLocal() as session:
             connections = CareConnectionRepository(session).list_outgoing(patient.id)
-            return [cls._response(session, connection) for connection in connections]
+            response = [cls._response(session, connection) for connection in connections]
+            AuditService.record(
+                session,
+                actor_user_id=patient.id,
+                action="care_connection.requests_read",
+                resource_type="care_connection_collection",
+                resource_id=patient.id,
+            )
+            session.commit()
+            return response
 
     @classmethod
     def respond(
@@ -95,6 +121,13 @@ class CareConnectionService:
                 raise ConflictError("Only pending connection requests can be answered.")
             if decision == "accepted" and not DoctorVerificationRepository(session).is_verified(doctor.id):
                 raise ConflictError("Doctor verification is required to accept connection requests.")
+            AuditService.record(
+                session,
+                actor_user_id=doctor.id,
+                action=f"care_connection.{decision}",
+                resource_type="care_connection",
+                resource_id=connection.id,
+            )
             connection = repository.update_status(
                 connection,
                 status=decision,
@@ -129,7 +162,16 @@ class CareConnectionService:
         cls.initialize()
         with SessionLocal() as session:
             connections = CareConnectionRepository(session).list_for_user(user.id)
-            return [cls._response(session, connection) for connection in connections]
+            response = [cls._response(session, connection) for connection in connections]
+            AuditService.record(
+                session,
+                actor_user_id=user.id,
+                action="care_connection.collection_read",
+                resource_type="care_connection_collection",
+                resource_id=user.id,
+            )
+            session.commit()
+            return response
 
     @classmethod
     def revoke(cls, user: User, connection_id: str) -> ConnectionResponse:
@@ -151,6 +193,14 @@ class CareConnectionService:
                 .all()
             ]
             if appointment_ids:
+                for appointment_id in appointment_ids:
+                    AuditService.record(
+                        session,
+                        actor_user_id=user.id,
+                        action="appointment.cancelled",
+                        resource_type="appointment",
+                        resource_id=appointment_id,
+                    )
                 session.query(Appointment).filter(Appointment.id.in_(appointment_ids)).update(
                     {
                         Appointment.status: "cancelled",
@@ -158,6 +208,13 @@ class CareConnectionService:
                     },
                     synchronize_session=False,
                 )
+            AuditService.record(
+                session,
+                actor_user_id=user.id,
+                action="care_connection.revoked",
+                resource_type="care_connection",
+                resource_id=connection.id,
+            )
             connection = repository.update_status(
                 connection,
                 status="revoked",

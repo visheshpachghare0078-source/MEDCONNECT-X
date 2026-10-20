@@ -1,8 +1,11 @@
 """System-related API endpoints."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response, status
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
+from app.db.session import engine
 
 router = APIRouter()
 
@@ -14,16 +17,34 @@ def health_check() -> dict[str, str]:
 
 
 @router.get("/ready", tags=["system"])
-def readiness_check() -> dict[str, object]:
-    """Report whether the service and required external configuration are ready."""
-    return {
-        "status": "ok",
+def readiness_check(response: Response) -> dict[str, object]:
+    """Check the database connection and required production configuration."""
+    database_connected = False
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+        database_connected = True
+    except SQLAlchemyError:
+        database_connected = False
+
+    database_configured = bool(settings.database_url)
+    database_configuration_ready = (
+        database_configured or settings.environment.lower() == "development"
+    )
+    is_ready = database_connected and database_configuration_ready
+    payload: dict[str, object] = {
+        "status": "ok" if is_ready else "not_ready",
         "service": settings.app_name.lower().replace(" ", "-"),
         "environment": settings.environment,
         "version": "0.1.0",
-        "database_configured": bool(settings.database_url),
+        "database_configured": database_configured,
+        "database_connected": database_connected,
         "supabase_configured": bool(settings.supabase_url and settings.supabase_anon_key),
     }
+    response.status_code = (
+        status.HTTP_200_OK if is_ready else status.HTTP_503_SERVICE_UNAVAILABLE
+    )
+    return payload
 
 
 @router.get("/info", tags=["system"])
