@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date, datetime
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
@@ -42,10 +43,24 @@ class MedicalRecordService:
             return cls._response(record)
 
     @classmethod
-    def list_for_patient(cls, patient: User) -> list[MedicalRecordResponse]:
+    def list_for_patient(
+        cls,
+        patient: User,
+        *,
+        limit: int,
+        before_recorded_on: date | None = None,
+        before_created_at: datetime | None = None,
+        before_record_id: str | None = None,
+    ) -> list[MedicalRecordResponse]:
         init_db()
         with SessionLocal() as session:
-            records = MedicalRecordRepository(session).list_for_patient(patient.id)
+            records = MedicalRecordRepository(session).list_for_patient(
+                patient.id,
+                limit=limit,
+                before_recorded_on=before_recorded_on,
+                before_created_at=before_created_at,
+                before_record_id=before_record_id,
+            )
             response = [cls._response(record) for record in records]
             AuditService.record(
                 session,
@@ -59,7 +74,14 @@ class MedicalRecordService:
 
     @classmethod
     def list_for_connection(
-        cls, doctor: User, connection_id: str
+        cls,
+        doctor: User,
+        connection_id: str,
+        *,
+        limit: int,
+        before_recorded_on: date | None = None,
+        before_created_at: datetime | None = None,
+        before_record_id: str | None = None,
     ) -> list[MedicalRecordResponse]:
         init_db()
         with SessionLocal() as session:
@@ -72,7 +94,11 @@ class MedicalRecordService:
                 # Keep access to another patient's records indistinguishable from missing.
                 raise ResourceNotFoundError("Active care connection not found.")
             records = MedicalRecordRepository(session).list_for_patient(
-                connection.patient_id
+                connection.patient_id,
+                limit=limit,
+                before_recorded_on=before_recorded_on,
+                before_created_at=before_created_at,
+                before_record_id=before_record_id,
             )
             response = [cls._response(record) for record in records]
             AuditService.record(

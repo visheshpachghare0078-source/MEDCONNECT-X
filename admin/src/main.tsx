@@ -25,6 +25,12 @@ type DashboardPage = 'verification' | 'audit';
 function Login({ onLogin }: { onLogin: (session: Session) => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [resetCode, setResetCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [resetMode, setResetMode] = useState(false);
+  const [resetRequested, setResetRequested] = useState(false);
+  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -35,7 +41,7 @@ function Login({ onLogin }: { onLogin: (session: Session) => void }) {
     try {
       const result = await api<{ access_token: string; user: AdminUser }>('/login', {
         method: 'POST',
-        body: { email, password },
+        body: { email, password, mfa_code: mfaCode },
       });
       if (result.user.role !== 'admin') {
         throw new Error('This account does not have administrator access.');
@@ -48,27 +54,103 @@ function Login({ onLogin }: { onLogin: (session: Session) => void }) {
     }
   }
 
+  async function requestReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const response = await api<{ message: string }>('/password-reset/request', {
+        method: 'POST',
+        body: { email },
+      });
+      setNotice(response.message);
+      setResetRequested(true);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to request a reset code.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await api<null>('/password-reset/confirm', {
+        method: 'POST',
+        body: { token: resetCode.trim(), new_password: newPassword },
+      });
+      setResetMode(false);
+      setResetRequested(false);
+      setPassword('');
+      setResetCode('');
+      setNewPassword('');
+      setNotice('Password updated. Sign in with your new password.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to reset the password.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main className="login-layout">
       <section className="login-card" aria-labelledby="login-title">
         <div className="brand-mark" aria-hidden="true">M</div>
         <p className="eyebrow">MEDCONNECT X · ADMIN</p>
-        <h1 id="login-title">Review doctor credentials</h1>
-        <p className="muted">Sign in with an administrator account to manage verification requests.</p>
-        <form onSubmit={submit} className="form-stack">
-          <label>
-            Email address
-            <input autoComplete="username" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-          </label>
-          <label>
-            Password
-            <input autoComplete="current-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-          </label>
-          {error && <p className="notice notice-error" role="alert">{error}</p>}
-          <button className="button button-primary button-wide" type="submit" disabled={busy}>
-            {busy ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
+        <h1 id="login-title">{resetMode ? 'Reset your password' : 'Review doctor credentials'}</h1>
+        <p className="muted">{resetMode ? 'Request a one-time code, then enter it with a new password.' : 'Sign in with your administrator password and current authenticator code.'}</p>
+        {resetMode ? (
+          <form onSubmit={resetRequested ? confirmReset : requestReset} className="form-stack">
+            <label>Email address<input autoComplete="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+            {resetRequested && <>
+              <label>One-time code<input autoComplete="one-time-code" value={resetCode} onChange={(event) => setResetCode(event.target.value)} minLength={32} maxLength={128} required /></label>
+              <label>New password<input autoComplete="new-password" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={12} maxLength={128} required /></label>
+            </>}
+            {notice && <p className="notice notice-success" role="status">{notice}</p>}
+            {error && <p className="notice notice-error" role="alert">{error}</p>}
+            <button className="button button-primary button-wide" type="submit" disabled={busy}>
+              {busy ? 'Please wait…' : resetRequested ? 'Update password' : 'Send reset code'}
+            </button>
+            <button className="button button-quiet" type="button" onClick={() => { setResetMode(false); setResetRequested(false); setError(''); setNotice(''); }}>Back to sign in</button>
+          </form>
+        ) : (
+          <form onSubmit={submit} className="form-stack">
+            <label>
+              Email address
+              <input autoComplete="username" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+            </label>
+            <label>
+              Password
+              <input autoComplete="current-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+            </label>
+            <label>
+              Authenticator code
+              <input
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                type="text"
+                value={mfaCode}
+                onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                pattern="[0-9]{6}"
+                minLength={6}
+                maxLength={6}
+                aria-describedby="mfa-code-help"
+                required
+              />
+            </label>
+            <p className="muted" id="mfa-code-help">Enter the current six-digit code from your authenticator app.</p>
+            {notice && <p className="notice notice-success" role="status">{notice}</p>}
+            {error && <p className="notice notice-error" role="alert">{error}</p>}
+            <button className="button button-primary button-wide" type="submit" disabled={busy}>
+              {busy ? 'Signing in…' : 'Sign in'}
+            </button>
+            <button className="button button-quiet" type="button" onClick={() => { setResetMode(true); setError(''); setNotice(''); }}>Forgot password?</button>
+          </form>
+        )}
       </section>
     </main>
   );
@@ -136,15 +218,15 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
       <main className="dashboard">
         <nav className="dashboard-tabs" role="tablist" aria-label="Administrator sections">
           <button role="tab" aria-selected={page === 'verification'} className={`section-tab ${page === 'verification' ? 'section-tab-active' : ''}`} onClick={() => setPage('verification')}>Doctor verification</button>
-          <button role="tab" aria-selected={page === 'audit'} className={`section-tab ${page === 'audit' ? 'section-tab-active' : ''}`} onClick={() => setPage('audit')}>Audit activity</button>
+          <button role="tab" aria-selected={page === 'audit'} className={`section-tab ${page === 'audit' ? 'section-tab-active' : ''}`} onClick={() => setPage('audit')}>Audit log</button>
         </nav>
         <section className="page-heading">
           <div>
             <p className="eyebrow">{page === 'verification' ? 'PRACTICE NETWORK' : 'SECURITY & OPERATIONS'}</p>
-            <h1>{page === 'verification' ? 'Doctor verification' : 'Audit activity'}</h1>
-            <p className="muted">{page === 'verification' ? 'Review license information before a doctor appears in patient discovery.' : 'Review who performed sensitive actions and which records were affected.'}</p>
+            <h1>{page === 'verification' ? 'Doctor verification' : 'Audit log'}</h1>
+            <p className="muted">{page === 'verification' ? 'Review license information before a doctor appears in patient discovery.' : 'Review administrative actions and associated resource metadata.'}</p>
           </div>
-          <button className="button button-secondary" onClick={() => page === 'verification' ? setReloadKey((value) => value + 1) : setAuditReloadKey((value) => value + 1)} disabled={page === 'verification' && loading}>Refresh {page === 'verification' ? 'queue' : 'activity'}</button>
+          <button className="button button-secondary" onClick={() => page === 'verification' ? setReloadKey((value) => value + 1) : setAuditReloadKey((value) => value + 1)} disabled={page === 'verification' && loading}>Refresh {page === 'verification' ? 'queue' : 'log'}</button>
         </section>
 
         {page === 'audit' ? <AuditLogPanel token={session.accessToken} reloadKey={auditReloadKey} /> : <section className="queue-panel" aria-label="Doctor verification requests">

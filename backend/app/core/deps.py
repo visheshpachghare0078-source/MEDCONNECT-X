@@ -33,6 +33,11 @@ def get_current_user(token: str = Depends(get_bearer_token)) -> User:
         user = UserRepository(session).get_by_id(user_id)
         if user is None:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found.")
+        if user.role == "admin" and not user.mfa_secret_encrypted:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Administrator MFA is not configured.",
+            )
         if payload.get("ver", 0) != user.auth_token_version:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token.")
         return user

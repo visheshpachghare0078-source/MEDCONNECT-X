@@ -1,0 +1,346 @@
+part of '../main.dart';
+
+class _MedicalRecordCard extends StatefulWidget {
+  const _MedicalRecordCard({
+    required this.record,
+    required this.api,
+    required this.token,
+    this.allowUpload = false,
+  });
+
+  final Map<String, dynamic> record;
+  final MedConnectApi api;
+  final String token;
+  final bool allowUpload;
+
+  @override
+  State<_MedicalRecordCard> createState() => _MedicalRecordCardState();
+}
+
+class _MedicalRecordCardState extends State<_MedicalRecordCard> {
+  List<Map<String, dynamic>> _documents = [];
+  bool _showDocuments = false;
+  bool _loadedDocuments = false;
+  bool _loadingDocuments = false;
+  bool _uploading = false;
+  String? _documentError;
+  String? _openingDocumentId;
+
+  String get _documentsPath =>
+      'medical-records/${Uri.encodeComponent(widget.record['id'] as String)}/documents';
+
+  Future<void> _loadDocuments() async {
+    if (_loadingDocuments) return;
+    setState(() {
+      _loadingDocuments = true;
+      _documentError = null;
+    });
+    try {
+      final result = await widget.api.get(_documentsPath, token: widget.token);
+      if (!mounted) return;
+      setState(() {
+        _documents = (result as List)
+            .map((item) => Map<String, dynamic>.from(item as Map))
+            .toList();
+        _loadedDocuments = true;
+      });
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _documentError = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _documentError = 'Unable to load attachments.');
+      }
+    } finally {
+      if (mounted) setState(() => _loadingDocuments = false);
+    }
+  }
+
+  Future<void> _toggleDocuments() async {
+    final show = !_showDocuments;
+    setState(() => _showDocuments = show);
+    if (show && !_loadedDocuments) await _loadDocuments();
+  }
+
+  Future<void> _uploadDocument() async {
+    if (_uploading) return;
+    try {
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
+      );
+      if (file == null || !mounted) return;
+      final size = await file.length();
+      if (!mounted) return;
+      const maximumBytes = 20 * 1024 * 1024;
+      if (size == null || size > maximumBytes) {
+        _showDocumentMessage(
+          'Choose a file no larger than 20 MiB.',
+          isError: true,
+        );
+        return;
+      }
+      setState(() => _uploading = true);
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      if (bytes.length > maximumBytes) {
+        _showDocumentMessage(
+          'Choose a file no larger than 20 MiB.',
+          isError: true,
+        );
+        return;
+      }
+      final extension = file.extension?.toLowerCase() ?? '';
+      final contentType = switch (extension) {
+        'pdf' => 'application/pdf',
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        _ => null,
+      };
+      if (contentType == null) {
+        _showDocumentMessage('Choose a PDF, JPEG, or PNG file.', isError: true);
+        return;
+      }
+      await widget.api.uploadMedicalDocument(
+        medicalRecordId: widget.record['id'] as String,
+        token: widget.token,
+        bytes: bytes,
+        filename: file.name,
+        contentType: contentType,
+      );
+      _loadedDocuments = false;
+      if (mounted) {
+        _showDocumentMessage('Attachment uploaded securely.');
+        await _loadDocuments();
+      }
+    } on ApiException catch (error) {
+      if (mounted) _showDocumentMessage(error.message, isError: true);
+    } catch (_) {
+      if (mounted) {
+        _showDocumentMessage(
+          'Unable to upload this attachment.',
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Future<void> _openDocument(Map<String, dynamic> document) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Open secure attachment?'),
+        content: const Text(
+          'The file opens through a secure link that expires after about one minute.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Open'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final documentId = document['id'] as String;
+    setState(() => _openingDocumentId = documentId);
+    try {
+      final response = await widget.api.post(
+        '$_documentsPath/$documentId/download-link',
+        token: widget.token,
+      ) as Map;
+      final uri = Uri.tryParse(response['url'] as String? ?? '');
+      final isLocalHttp =
+          uri != null &&
+          uri.scheme == 'http' &&
+          const {'localhost', '127.0.0.1', '10.0.2.2'}.contains(uri.host);
+      if (uri == null || !(uri.scheme == 'https' || isLocalHttp)) {
+        throw const ApiException('The secure document link is invalid.');
+      }
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) {
+        _showDocumentMessage(
+          'Could not open the secure attachment.',
+          isError: true,
+        );
+      }
+    } on ApiException catch (error) {
+      if (mounted) _showDocumentMessage(error.message, isError: true);
+    } catch (_) {
+      if (mounted) {
+        _showDocumentMessage('Unable to open this attachment.', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _openingDocumentId = null);
+    }
+  }
+
+  void _showDocumentMessage(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? const Color(0xffa33a40) : null,
+      ),
+    );
+  }
+
+  String _documentSize(dynamic value) {
+    final bytes = value is int ? value : 0;
+    if (bytes >= 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MiB';
+    }
+    return '${(bytes / 1024).ceil()} KiB';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final notes = widget.record['notes'] as String?;
+    final category = _recordCategoryLabel(widget.record['category']);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xffe8f4f1),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: const Icon(
+                    Icons.description_outlined,
+                    color: Color(0xff087e78),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.record['title'] as String,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xffe8f4f1),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              category,
+                              style: const TextStyle(
+                                color: Color(0xff087e78),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            _dateLabel(widget.record['recorded_on']),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                      if (notes?.isNotEmpty ?? false) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          notes!,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: const Color(0xff526f7b)),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton.icon(
+                  onPressed: _toggleDocuments,
+                  icon: const Icon(Icons.attach_file_rounded),
+                  label: Text(
+                    _showDocuments ? 'Hide attachments' : 'Attachments',
+                  ),
+                ),
+                if (widget.allowUpload)
+                  FilledButton.tonalIcon(
+                    onPressed: _uploading ? null : _uploadDocument,
+                    icon: _uploading
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.upload_file_outlined),
+                    label: Text(_uploading ? 'Uploading…' : 'Attach file'),
+                  ),
+              ],
+            ),
+            if (_showDocuments) ...[
+              const Divider(height: 12),
+              if (_loadingDocuments)
+                const LinearProgressIndicator()
+              else if (_documentError != null)
+                TextButton.icon(
+                  onPressed: _loadDocuments,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: Text(_documentError!),
+                )
+              else if (_documents.isEmpty)
+                const Text('No attachments for this record yet.')
+              else
+                ..._documents.map((document) {
+                  final id = document['id'] as String;
+                  final contentType =
+                      document['content_type'] as String? ?? 'Document';
+                  final isOpening = _openingDocumentId == id;
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.insert_drive_file_outlined),
+                    title: Text(contentType),
+                    subtitle: Text(_documentSize(document['size_bytes'])),
+                    trailing: IconButton(
+                      tooltip: 'Open secure attachment',
+                      onPressed: isOpening
+                          ? null
+                          : () => _openDocument(document),
+                      icon: isOpening
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.open_in_new_rounded),
+                    ),
+                  );
+                }),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

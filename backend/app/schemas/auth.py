@@ -15,6 +15,7 @@ class UserCreate(BaseModel):
 class LoginRequest(BaseModel):
     email: str
     password: str = Field(..., min_length=8)
+    mfa_code: str | None = Field(default=None, pattern=r"^\d{6}$")
 
 
 class UserResponse(BaseModel):

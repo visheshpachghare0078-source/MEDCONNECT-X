@@ -8,6 +8,7 @@ from .connections import router as connections_router
 from .doctors import router as doctors_router
 from .notifications import router as notifications_router
 from .medical_records import router as medical_records_router
+from .medical_documents import router as medical_documents_router
 from .profile import router as profile_router
 from .prescriptions import router as prescriptions_router
 from .system import router as system_router
@@ -21,6 +22,7 @@ __all__ = [
     "doctors_router",
     "notifications_router",
     "medical_records_router",
+    "medical_documents_router",
     "profile_router",
     "prescriptions_router",
     "system_router",

@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from app.db.session import SessionLocal, init_db
 from app.ml.doctor_discovery_ranker import DoctorDiscoveryRanker
 from app.models.doctor_verification import DoctorVerification
+from app.models.profile import Profile
 from app.models.user import User
 from app.repositories.doctor_verification_repository import DoctorVerificationRepository
 from app.repositories.user_repository import UserRepository
@@ -159,18 +160,23 @@ class DoctorVerificationService:
                     DoctorVerification.status == "approved",
                 )
             )
+            statement = statement.outerjoin(
+                Profile,
+                (Profile.user_id == User.id) & (Profile.bio_public.is_(True)),
+            )
             if specialty:
                 statement = statement.filter(
                     DoctorVerification.specialty.ilike(f"%{specialty.strip()}%")
                 )
-            rows = statement.order_by(User.full_name.asc()).all()
+            rows = statement.order_by(User.full_name.asc()).add_columns(Profile.bio).all()
             doctors = [
                 DoctorDirectoryItem(
                     doctor_id=doctor.id,
                     name=doctor.full_name or "Doctor",
                     specialty=verification.specialty,
+                    bio=bio,
                 )
-                for doctor, verification in rows
+                for doctor, verification, bio in rows
             ]
             return DoctorDiscoveryRanker.rank(
                 doctors,

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timezone
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.db.session import SessionLocal, init_db
 from app.models.care_connection import CareConnection
 from app.models.chat_message import ChatMessage
+from app.models.revoked_access_token import RevokedAccessToken
 from app.models.user import User
 from app.repositories.chat_message_repository import ChatMessageRepository
 from app.schemas.chat import ChatMessageResponse
@@ -20,18 +21,45 @@ from app.services.notification_service import NotificationService
 
 class ChatService:
     @classmethod
+    def require_active_participant(
+        cls,
+        user_id: str,
+        connection_id: str,
+        token_id: str,
+        token_expires_at: int,
+        token_version: int,
+    ) -> None:
+        """Recheck authorization for long-lived realtime subscriptions."""
+        init_db()
+        with SessionLocal() as session:
+            user = session.get(User, user_id)
+            if (
+                datetime.now(timezone.utc).timestamp() >= token_expires_at
+                or session.get(RevokedAccessToken, token_id) is not None
+                or user is None
+                or user.auth_token_version != token_version
+            ):
+                raise ResourceNotFoundError("Active care connection not found.")
+            cls._require_active_participant(session, user_id, connection_id)
+
+    @classmethod
     def list_messages(
         cls,
         user: User,
         connection_id: str,
         *,
         limit: int,
+        before_created_at: datetime | None = None,
+        before_message_id: str | None = None,
     ) -> list[ChatMessageResponse]:
         init_db()
         with SessionLocal() as session:
             cls._require_active_participant(session, user.id, connection_id)
             messages = ChatMessageRepository(session).list_for_connection(
-                connection_id, limit=limit
+                connection_id,
+                limit=limit,
+                before_created_at=before_created_at,
+                before_message_id=before_message_id,
             )
             return [cls._response(session, message) for message in messages]
 

@@ -1,0 +1,78 @@
+part of '../main.dart';
+
+class _PrescriptionCard extends StatelessWidget {
+  const _PrescriptionCard({required this.prescription});
+
+  final Map<String, dynamic> prescription;
+
+  @override
+  Widget build(BuildContext context) {
+    final endDate = prescription['end_date'] as String?;
+    final instructions = prescription['instructions'] as String?;
+    final prescribedBy = prescription['doctor_name'] as String?;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: const Color(0xffe8f4f1),
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: const Icon(
+                Icons.medication_outlined,
+                color: Color(0xff087e78),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    prescription['medication_name'] as String? ?? 'Medication',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${prescription['dosage']} · ${prescription['route']} · ${prescription['frequency']}',
+                    style: const TextStyle(
+                      color: Color(0xff526f7b),
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'From ${_dateLabel(prescription['start_date'])}'
+                    '${endDate == null ? '' : ' to ${_dateLabel(endDate)}'}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  if (prescribedBy != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Prescribed by $prescribedBy',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  if (instructions?.isNotEmpty ?? false) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      instructions!,
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: const Color(0xff526f7b)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

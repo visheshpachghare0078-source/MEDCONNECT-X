@@ -3,6 +3,7 @@
 from ipaddress import ip_network
 import secrets
 
+from cryptography.fernet import Fernet
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -16,6 +17,18 @@ class Settings(BaseSettings):
     supabase_url: str | None = None
     supabase_anon_key: str | None = None
     supabase_service_role_key: str | None = None
+    medical_documents_bucket: str = "medical-record-documents"
+    medical_document_max_bytes: int = Field(default=20 * 1024 * 1024, ge=1024, le=20 * 1024 * 1024)
+    medical_document_signed_url_ttl_seconds: int = Field(default=60, ge=30, le=300)
+    medical_document_retention_days: int = Field(default=0, ge=0, le=36500)
+    medical_document_scan_enabled: bool = True
+    medical_document_scanner_host: str | None = None
+    medical_document_scanner_port: int = Field(default=3310, ge=1, le=65535)
+    medical_document_scanner_timeout_seconds: int = Field(default=30, ge=1, le=300)
+    medical_document_upload_user_rate_limit: int = Field(default=10, ge=1, le=1000)
+    medical_document_upload_user_rate_window_seconds: int = Field(default=3600, ge=1, le=86400)
+    medical_document_link_user_rate_limit: int = Field(default=60, ge=1, le=1000)
+    medical_document_link_user_rate_window_seconds: int = Field(default=3600, ge=1, le=86400)
     firebase_credentials_path: str | None = None
     daily_api_key: str | None = None
     jwt_secret: str | None = None
@@ -46,6 +59,7 @@ class Settings(BaseSettings):
     smtp_from_email: str | None = None
     smtp_starttls: bool = True
     smtp_use_ssl: bool = False
+    mfa_encryption_key: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -70,6 +84,38 @@ class Settings(BaseSettings):
                     raise ValueError("TRUSTED_PROXY_IPS must contain IP addresses or CIDR networks.") from exc
         if self.smtp_starttls and self.smtp_use_ssl:
             raise ValueError("Configure either SMTP_STARTTLS or SMTP_USE_SSL, not both.")
+        smtp_transport_is_encrypted = self.smtp_starttls or self.smtp_use_ssl
+        if self.smtp_username and not smtp_transport_is_encrypted:
+            raise ValueError("SMTP credentials require STARTTLS or SSL transport.")
+        if (
+            self.smtp_host
+            and self.environment.lower() != "development"
+            and not smtp_transport_is_encrypted
+        ):
+            raise ValueError("SMTP delivery outside development requires STARTTLS or SSL.")
+        if self.environment.lower() != "development" and not self.mfa_encryption_key:
+            raise ValueError("MFA_ENCRYPTION_KEY must be configured outside development.")
+        if (
+            self.environment.lower() != "development"
+            and self.supabase_service_role_key
+            and self.medical_document_retention_days <= 0
+        ):
+            raise ValueError(
+                "MEDICAL_DOCUMENT_RETENTION_DAYS must be explicitly configured when document storage is enabled."
+            )
+        if (
+            self.environment.lower() != "development"
+            and self.supabase_service_role_key
+            and (not self.medical_document_scan_enabled or not self.medical_document_scanner_host)
+        ):
+            raise ValueError(
+                "Medical-document storage outside development requires an enabled malware scanner host."
+            )
+        if self.mfa_encryption_key:
+            try:
+                Fernet(self.mfa_encryption_key.encode("ascii"))
+            except (UnicodeEncodeError, TypeError, ValueError) as exc:
+                raise ValueError("MFA_ENCRYPTION_KEY must be a valid Fernet key.") from exc
         return self
 
     @property
@@ -79,6 +125,20 @@ class Settings(BaseSettings):
             self.smtp_host
             and self.smtp_from_email
             and bool(self.smtp_username) == bool(self.smtp_password)
+        )
+
+    @property
+    def medical_document_storage_configured(self) -> bool:
+        """Return whether the server can access its private document bucket."""
+        return bool(self.supabase_url and self.supabase_service_role_key)
+
+    @property
+    def medical_document_scanner_configured(self) -> bool:
+        """Return whether the API can connect to the configured ClamAV daemon."""
+        return bool(
+            self.medical_document_scan_enabled
+            and self.medical_document_scanner_host
+            and self.medical_document_scanner_port
         )
 
 

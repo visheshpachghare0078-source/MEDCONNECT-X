@@ -11,6 +11,7 @@ from app.api.v1.routes import (
     connections_router,
     doctors_router,
     medical_records_router,
+    medical_documents_router,
     notifications_router,
     profile_router,
     prescriptions_router,
@@ -54,6 +55,7 @@ def create_app() -> PrivacyRequestLoggingMiddleware:
     application.include_router(audit_router, prefix="/api/v1")
     application.include_router(chat_router, prefix="/api/v1")
     application.include_router(medical_records_router, prefix="/api/v1")
+    application.include_router(medical_documents_router, prefix="/api/v1")
     application.include_router(connections_router, prefix="/api/v1")
     # Keep the request logger outside FastAPI's exception middleware so even
     # unexpected 500 responses receive the correlation header.

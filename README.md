@@ -67,6 +67,8 @@ Both developers work across the whole product rather than permanently dividing i
 - Treat medical data as sensitive and include auditability in feature design.
 - Do not place production credentials in Docker Compose, documentation, tests, or notebooks.
 - Review the [security threat model](docs/security/threat-model.md) and close its pilot gates before using real patient data.
+- Configure [abuse monitoring and ingress controls](docs/security/abuse-monitoring.md) in the actual hosting environment; repository examples do not prove deployed protections.
+- Review the [medical-document storage workflow](docs/security/medical-document-storage.md) before configuring its private bucket or using real files.
 - Use the [data lifecycle decision draft](docs/security/data-lifecycle.md) to settle retention, export, correction, deletion, and incident workflows before the pilot.
 
 ## Local Setup
@@ -88,7 +90,10 @@ medication details. The chat MVP supports text messages over accepted
 patient-doctor connections and
 refreshes messages periodically; WebSocket delivery is not yet configured. The
 medical-records MVP stores patient-created text summaries, visible to their
-currently connected doctors; file uploads are not configured. Doctors can also
+currently connected doctors. Patients can attach private PDF, JPEG, and PNG
+files from the mobile app; connected doctors can request short-lived download
+links. The pilot bucket, retention policy, and scheduled cleanup still need
+deployment configuration. Doctors can also
 record medication instructions for accepted care connections, and patients can
 review their prescription history. This is a record-keeping workflow, not an
 electronic prescribing or pharmacy integration. Use test data only.

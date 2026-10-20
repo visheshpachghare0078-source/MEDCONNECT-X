@@ -8,6 +8,10 @@ Project documentation is grouped by concern so both developers can find and upda
 - `database/`: schema and data ownership notes
 - `security/`: security, privacy, and audit requirements; see
   [audit logging](security/audit-logging.md)
+- `operations/`: environment templates, pilot hosting review, release gates, and recovery runbooks;
+  see [staging and production configuration](operations/environment-configuration.md);
+  begin with the [production security review](operations/production-security-review.md)
+  and [incident response](operations/incident-response.md)
 - `ai-ml/`: ML assumptions, datasets, and inference contracts; begin with
   [model governance](ai-ml/model-governance.md)
 - `development/`: local workflows, testing, and contribution practices

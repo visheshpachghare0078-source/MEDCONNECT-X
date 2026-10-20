@@ -24,7 +24,16 @@ class UserRepository:
         """Return a user by normalized email address."""
         return self.session.query(User).filter(User.email == email.lower()).first()
 
-    def create(self, *, user_id: str, email: str, full_name: str | None, role: str, password_hash: str) -> User:
+    def create(
+        self,
+        *,
+        user_id: str,
+        email: str,
+        full_name: str | None,
+        role: str,
+        password_hash: str,
+        mfa_secret_encrypted: str | None = None,
+    ) -> User:
         """Persist a new user record."""
         user = User(
             id=user_id,
@@ -32,6 +41,7 @@ class UserRepository:
             full_name=full_name,
             role=role,
             password_hash=password_hash,
+            mfa_secret_encrypted=mfa_secret_encrypted,
         )
         self.session.add(user)
         self.session.commit()

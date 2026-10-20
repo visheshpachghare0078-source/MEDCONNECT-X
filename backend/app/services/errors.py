@@ -15,3 +15,27 @@ class VideoCallUnavailableError(Exception):
 
 class VideoProviderError(Exception):
     """Raised when the external video provider cannot create a session."""
+
+
+class InvalidMedicalDocumentError(Exception):
+    """Raised when an uploaded medical document has an unsupported format."""
+
+
+class MedicalDocumentTooLargeError(Exception):
+    """Raised when a medical document exceeds the configured size limit."""
+
+
+class MedicalDocumentStorageError(Exception):
+    """Raised when private medical-document storage is unavailable."""
+
+
+class MedicalDocumentScanUnavailableError(MedicalDocumentStorageError):
+    """Raised when a document cannot be scanned before storage."""
+
+
+class MedicalDocumentMalwareDetectedError(Exception):
+    """Raised when the malware scanner rejects an uploaded document."""
+
+
+class MedicalDocumentPurgeIncompleteError(MedicalDocumentStorageError):
+    """Raised when a bounded cleanup leaves failed storage objects for retry."""

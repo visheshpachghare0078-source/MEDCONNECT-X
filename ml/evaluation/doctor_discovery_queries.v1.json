@@ -1,0 +1,30 @@
+{
+  "benchmark_id": "medconnect-doctor-name-retrieval-synthetic-v1",
+  "data_type": "synthetic",
+  "description": "Fictional provider names and hand-labeled name-search relevance cases for development evaluation only.",
+  "providers": [
+    {"doctor_id": "synthetic-001", "name": "Avery Sampleton", "specialty": "Family Medicine"},
+    {"doctor_id": "synthetic-002", "name": "Jordan Demo", "specialty": "Cardiology"},
+    {"doctor_id": "synthetic-003", "name": "Morgan Q Placeholder", "specialty": "Dermatology"},
+    {"doctor_id": "synthetic-004", "name": "Amélie Test", "specialty": "Pediatrics"},
+    {"doctor_id": "synthetic-005", "name": "José Example", "specialty": "Neurology"},
+    {"doctor_id": "synthetic-006", "name": "Mira Chen", "specialty": "Internal Medicine"},
+    {"doctor_id": "synthetic-007", "name": "Mira Cheng", "specialty": "Internal Medicine"},
+    {"doctor_id": "synthetic-008", "name": "Li Example", "specialty": "Family Medicine"},
+    {"doctor_id": "synthetic-009", "name": "Nia Example", "specialty": "Dermatology"},
+    {"doctor_id": "synthetic-010", "name": "Dr. Ren Sample", "specialty": "Cardiology"}
+  ],
+  "queries": [
+    {"query_id": "exact-name", "query": "Avery Sampleton", "relevant_ids": ["synthetic-001"], "slice": "exact"},
+    {"query_id": "case-variation", "query": "jordan demo", "relevant_ids": ["synthetic-002"], "slice": "case-variation"},
+    {"query_id": "minor-typo", "query": "Averi Sampleton", "relevant_ids": ["synthetic-001"], "slice": "minor-typo"},
+    {"query_id": "punctuation-variation", "query": "Morgan Q. Placeholder", "relevant_ids": ["synthetic-003"], "slice": "punctuation"},
+    {"query_id": "diacritic-amelie", "query": "Amelie Test", "relevant_ids": ["synthetic-004"], "slice": "diacritic"},
+    {"query_id": "diacritic-jose", "query": "Jose Example", "relevant_ids": ["synthetic-005"], "slice": "diacritic"},
+    {"query_id": "similar-name-chen", "query": "Mira Chen", "relevant_ids": ["synthetic-006"], "slice": "similar-name"},
+    {"query_id": "similar-name-cheng", "query": "Mira Cheng", "relevant_ids": ["synthetic-007"], "slice": "similar-name"},
+    {"query_id": "short-name", "query": "Li", "relevant_ids": ["synthetic-008"], "slice": "short-name"},
+    {"query_id": "title-omission", "query": "Ren Sample", "relevant_ids": ["synthetic-010"], "slice": "title-omission"},
+    {"query_id": "no-match", "query": "Zyxwq", "relevant_ids": [], "slice": "no-match"}
+  ]
+}

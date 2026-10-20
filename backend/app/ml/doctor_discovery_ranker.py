@@ -17,6 +17,10 @@ from app.schemas.verification import DoctorDirectoryItem
 class DoctorDiscoveryRanker:
     """Rank verified doctors for a patient-entered doctor-name query."""
 
+    # Conservative development cutoff. Recalibrate with an approved, reviewed
+    # relevance set before relying on this threshold beyond the pilot.
+    MIN_SIMILARITY = 0.15
+
     @staticmethod
     def rank(
         doctors: Sequence[DoctorDirectoryItem],
@@ -56,7 +60,7 @@ class DoctorDiscoveryRanker:
         ranked = [
             (float(score), doctor)
             for score, doctor in zip(scores, doctors, strict=True)
-            if score > 0
+            if score >= DoctorDiscoveryRanker.MIN_SIMILARITY
         ]
         ranked.sort(
             key=lambda item: (

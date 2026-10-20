@@ -1,0 +1,435 @@
+part of '../../main.dart';
+
+class ChatScreen extends StatefulWidget {
+  const ChatScreen({
+    required this.api,
+    required this.token,
+    required this.connectionId,
+    required this.peerName,
+    required this.userId,
+    super.key,
+  });
+
+  final MedConnectApi api;
+  final String token;
+  final String connectionId;
+  final String peerName;
+  final String userId;
+
+  @override
+  State<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends State<ChatScreen> {
+  final _composer = TextEditingController();
+  final List<Map<String, dynamic>> _messages = [];
+  Timer? _refreshTimer;
+  Timer? _reconnectTimer;
+  WebSocket? _socket;
+  StreamSubscription<dynamic>? _socketSubscription;
+  bool _loading = true;
+  bool _fetching = false;
+  bool _sending = false;
+  bool _connectingRealtime = false;
+  String? _error;
+
+  String get _messagesPath => 'connections/${widget.connectionId}/messages';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMessages();
+    _connectRealtime();
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    _reconnectTimer?.cancel();
+    _socketSubscription?.cancel();
+    _socket?.close(WebSocketStatus.normalClosure);
+    _composer.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadMessages({bool silent = false}) async {
+    if (_fetching) return;
+    _fetching = true;
+    if (!silent && mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final result = await widget.api.get(
+        _messagesPath,
+        token: widget.token,
+        query: const {'limit': 100},
+      );
+      if (!mounted) return;
+      final incoming = (result as List)
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+      setState(() {
+        _mergeMessages(incoming);
+        _error = null;
+      });
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to load this conversation.');
+    } finally {
+      _fetching = false;
+      if (mounted && _loading) setState(() => _loading = false);
+    }
+  }
+
+  void _mergeMessages(Iterable<Map<String, dynamic>> incoming) {
+    final byId = <String, Map<String, dynamic>>{
+      for (final message in _messages) message['id'] as String: message,
+    };
+    for (final message in incoming) {
+      byId[message['id'] as String] = message;
+    }
+    final merged = byId.values.toList()
+      ..sort(
+        (left, right) => (left['created_at'] as String).compareTo(
+          right['created_at'] as String,
+        ),
+      );
+    _messages
+      ..clear()
+      ..addAll(
+        merged.length > 500 ? merged.sublist(merged.length - 500) : merged,
+      );
+  }
+
+  Future<void> _connectRealtime() async {
+    if (_connectingRealtime || _socket?.readyState == WebSocket.open) return;
+    _connectingRealtime = true;
+    try {
+      final socket = await widget.api.connectChatRealtime(
+        connectionId: widget.connectionId,
+        token: widget.token,
+      );
+      if (!mounted) {
+        await socket.close(WebSocketStatus.normalClosure);
+        return;
+      }
+      _reconnectTimer?.cancel();
+      _reconnectTimer = null;
+      _socket = socket;
+      _refreshTimer?.cancel();
+      _refreshTimer = null;
+      _socketSubscription = socket.listen(
+        _handleRealtimeEvent,
+        onError: (_) => _handleRealtimeDisconnect(socket),
+        onDone: () => _handleRealtimeDisconnect(socket),
+        cancelOnError: true,
+      );
+      await _loadMessages(silent: true);
+    } catch (_) {
+      _startPollingFallback();
+      _scheduleReconnect();
+    } finally {
+      _connectingRealtime = false;
+    }
+  }
+
+  void _handleRealtimeEvent(dynamic event) {
+    try {
+      final decoded = jsonDecode(event as String);
+      if (decoded is! Map) return;
+      final message = Map<String, dynamic>.from(decoded);
+      if (message['connection_id'] != widget.connectionId ||
+          message['id'] is! String) {
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _mergeMessages([message]));
+    } on FormatException {
+      // Ignore malformed frames; the authenticated HTTP history remains the source of truth.
+    }
+  }
+
+  void _handleRealtimeDisconnect(WebSocket socket) {
+    if (!identical(_socket, socket)) return;
+    _socket = null;
+    _socketSubscription = null;
+    if (!mounted) return;
+    _startPollingFallback();
+    _scheduleReconnect();
+  }
+
+  void _startPollingFallback() {
+    if (_refreshTimer != null || !mounted) return;
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _loadMessages(silent: true),
+    );
+  }
+
+  void _scheduleReconnect() {
+    if (_reconnectTimer != null || !mounted) return;
+    _reconnectTimer = Timer(const Duration(seconds: 5), () {
+      _reconnectTimer = null;
+      _connectRealtime();
+    });
+  }
+
+  Future<void> _sendMessage() async {
+    final body = _composer.text.trim();
+    if (body.isEmpty || _sending) return;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await widget.api.post(
+        _messagesPath,
+        token: widget.token,
+        body: {'body': body},
+      );
+      _composer.clear();
+      await _loadMessages(silent: true);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to send this message.');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            const CircleAvatar(
+              radius: 18,
+              backgroundColor: Color(0xffe3f2ef),
+              foregroundColor: Color(0xff087e78),
+              child: Icon(Icons.person_outline_rounded, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    widget.peerName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const Text(
+                    'Secure care conversation',
+                    style: TextStyle(
+                      color: Color(0xff687f89),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton.filledTonal(
+            tooltip: 'Refresh messages',
+            onPressed: () => _loadMessages(),
+            icon: const Icon(Icons.refresh_rounded),
+            style: IconButton.styleFrom(
+              backgroundColor: const Color(0xffe6f2f0),
+              foregroundColor: colors.primary,
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            if (_error != null)
+              _ErrorBanner(message: _error!, onRetry: _loadMessages),
+            Expanded(
+              child: _loading
+                  ? const _LoadingState(message: 'Loading conversation')
+                  : _messages.isEmpty
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: _EmptyCard(
+                          icon: Icons.forum_outlined,
+                          title: 'Start a conversation',
+                          subtitle: 'Send a secure message to keep your care team connected.',
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      reverse: true,
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                      itemCount: _messages.length,
+                      itemBuilder: (context, index) {
+                        final message = _messages[_messages.length - index - 1];
+                        final isMine = message['sender_id'] == widget.userId;
+                        return _ChatMessageBubble(
+                          body: message['body'] as String? ?? '',
+                          sender: isMine
+                              ? 'You'
+                              : message['sender_name'] as String? ??
+                                    widget.peerName,
+                          time: _chatTime(message['created_at']),
+                          isMine: isMine,
+                          primary: colors.primary,
+                        );
+                      },
+                    ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: colors.outlineVariant)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _composer,
+                      minLines: 1,
+                      maxLines: 4,
+                      maxLength: 4000,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        hintText: 'Write a message',
+                        counterText: '',
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                      ),
+                      onSubmitted: (_) => _sendMessage(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: IconButton.filled(
+                      tooltip: 'Send message',
+                      onPressed: _sending ? null : _sendMessage,
+                      icon: _sending
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.send_rounded),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChatMessageBubble extends StatelessWidget {
+  const _ChatMessageBubble({
+    required this.body,
+    required this.sender,
+    required this.time,
+    required this.isMine,
+    required this.primary,
+  });
+
+  final String body;
+  final String sender;
+  final String time;
+  final bool isMine;
+  final Color primary;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isMine ? primary : Colors.white;
+    final textColor = isMine ? Colors.white : const Color(0xff173b52);
+    return Align(
+      alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * .78,
+        ),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(18),
+            topRight: const Radius.circular(18),
+            bottomLeft: Radius.circular(isMine ? 18 : 4),
+            bottomRight: Radius.circular(isMine ? 4 : 18),
+          ),
+          border: isMine ? null : Border.all(color: const Color(0xffdce7e9)),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xff173b52).withValues(alpha: .06),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              sender,
+              style: TextStyle(
+                color: textColor.withValues(alpha: .78),
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(body, style: TextStyle(color: textColor, height: 1.35)),
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.bottomRight,
+              child: Text(
+                time,
+                style: TextStyle(
+                  color: textColor.withValues(alpha: .72),
+                  fontSize: 10,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _chatTime(dynamic value) {
+  if (value is! String) return '';
+  final parsed = DateTime.tryParse(value)?.toLocal();
+  if (parsed == null) return '';
+  final hour = parsed.hour.toString().padLeft(2, '0');
+  final minute = parsed.minute.toString().padLeft(2, '0');
+  return '$hour:$minute';
+}

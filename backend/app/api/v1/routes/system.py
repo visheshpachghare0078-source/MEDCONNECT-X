@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
 from app.db.session import engine
+from app.services.medical_document_scanner import MedicalDocumentScanner
 
 router = APIRouter()
 
@@ -31,7 +32,12 @@ def readiness_check(response: Response) -> dict[str, object]:
     database_configuration_ready = (
         database_configured or settings.environment.lower() == "development"
     )
-    is_ready = database_connected and database_configuration_ready
+    document_storage_configured = settings.medical_document_storage_configured
+    scanner_connected = (
+        MedicalDocumentScanner.is_available() if document_storage_configured else None
+    )
+    scanner_ready = not document_storage_configured or scanner_connected is True
+    is_ready = database_connected and database_configuration_ready and scanner_ready
     payload: dict[str, object] = {
         "status": "ok" if is_ready else "not_ready",
         "service": settings.app_name.lower().replace(" ", "-"),
@@ -40,6 +46,8 @@ def readiness_check(response: Response) -> dict[str, object]:
         "database_configured": database_configured,
         "database_connected": database_connected,
         "supabase_configured": bool(settings.supabase_url and settings.supabase_anon_key),
+        "medical_document_storage_configured": document_storage_configured,
+        "medical_document_scanner_connected": scanner_connected,
     }
     response.status_code = (
         status.HTTP_200_OK if is_ready else status.HTTP_503_SERVICE_UNAVAILABLE

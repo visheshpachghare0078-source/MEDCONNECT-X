@@ -17,6 +17,15 @@ The Android app and backend Firebase setup use different configuration files:
   this file. The Firebase Compose override mounts it read-only into the API
   container.
 
+Before starting against an existing local PostgreSQL database, apply pending
+migrations with `docker compose run --build --rm api alembic upgrade head`. If
+that database predates Alembic, follow the baseline and backup procedure in the
+backend README first; do not stamp a database until its schema has been checked.
+The API does not run schema migrations automatically at startup.
+Set `MFA_ENCRYPTION_KEY` in the repository-root `.env` before creating an
+administrator. Existing administrator accounts need `rotate-admin-mfa` once
+after migration so sign-in can require an enrolled authenticator.
+
 From the repository root, start the API with the Firebase Admin mount:
 
 ```sh
@@ -28,7 +37,21 @@ endpoint is a liveness check. The `/api/v1/ready` endpoint probes the database
 and returns HTTP 503 when a production database is unconfigured or unreachable;
 Docker Compose uses it as the API health check. In development, the in-memory
 SQLite fallback remains ready when no `DATABASE_URL` is set. The API keeps its
-own registration and login endpoints and issues JWT access tokens.
+own registration and login endpoints and issues JWT access tokens. If medical
+document storage is configured, readiness also requires a reachable ClamAV
+scanner.
+
+To exercise medical-document uploads locally, start the private ClamAV profile
+with the API. Its first startup downloads signature data and may take several
+minutes; upload requests fail closed until the daemon can return a clean scan:
+
+```sh
+docker compose --profile security -f docker-compose.yml -f docker-compose.firebase.yml up --build api clamav
+```
+
+ClamAV's port is not published to the host. Keep API and scanner on a trusted
+private network, and review memory capacity and signature freshness for the
+environment where they run.
 
 ## Android emulator
 

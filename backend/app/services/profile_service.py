@@ -27,6 +27,7 @@ class ProfileService:
                 display_name=profile.display_name,
                 specialty=profile.specialty,
                 bio=profile.bio,
+                bio_public=profile.bio_public,
                 phone_number=profile.phone_number,
             )
 
@@ -41,6 +42,7 @@ class ProfileService:
                 display_name=payload.display_name,
                 specialty=payload.specialty,
                 bio=payload.bio,
+                bio_public=payload.bio_public,
                 phone_number=payload.phone_number,
             )
             return ProfileResponse(
@@ -49,5 +51,6 @@ class ProfileService:
                 display_name=profile.display_name,
                 specialty=profile.specialty,
                 bio=profile.bio,
+                bio_public=profile.bio_public,
                 phone_number=profile.phone_number,
             )

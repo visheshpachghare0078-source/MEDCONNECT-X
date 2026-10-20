@@ -1,6 +1,8 @@
 """Patient-owned medical record endpoints."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import date, datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.core.deps import require_roles
 from app.models.user import User
@@ -17,9 +19,20 @@ router = APIRouter()
     tags=["medical records"],
 )
 def list_patient_records(
+    limit: int = Query(default=50, ge=1, le=100),
+    before_recorded_on: date | None = None,
+    before_created_at: datetime | None = None,
+    before_record_id: str | None = None,
     patient: User = Depends(require_roles("patient")),
 ) -> list[MedicalRecordResponse]:
-    return MedicalRecordService.list_for_patient(patient)
+    _validate_cursor(before_recorded_on, before_created_at, before_record_id)
+    return MedicalRecordService.list_for_patient(
+        patient,
+        limit=limit,
+        before_recorded_on=before_recorded_on,
+        before_created_at=before_created_at,
+        before_record_id=before_record_id,
+    )
 
 
 @router.post(
@@ -42,9 +55,37 @@ def create_patient_record(
 )
 def list_connected_patient_records(
     connection_id: str,
+    limit: int = Query(default=50, ge=1, le=100),
+    before_recorded_on: date | None = None,
+    before_created_at: datetime | None = None,
+    before_record_id: str | None = None,
     doctor: User = Depends(require_roles("doctor")),
 ) -> list[MedicalRecordResponse]:
+    _validate_cursor(before_recorded_on, before_created_at, before_record_id)
     try:
-        return MedicalRecordService.list_for_connection(doctor, connection_id)
+        return MedicalRecordService.list_for_connection(
+            doctor,
+            connection_id,
+            limit=limit,
+            before_recorded_on=before_recorded_on,
+            before_created_at=before_created_at,
+            before_record_id=before_record_id,
+        )
     except ResourceNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+def _validate_cursor(
+    recorded_on: date | None,
+    created_at: datetime | None,
+    record_id: str | None,
+) -> None:
+    supplied = (recorded_on is not None, created_at is not None, record_id is not None)
+    if any(supplied) and not all(supplied):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                "before_recorded_on, before_created_at, and before_record_id "
+                "must be provided together."
+            ),
+        )

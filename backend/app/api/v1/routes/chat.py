@@ -1,16 +1,57 @@
 """Text chat endpoints for accepted care connections."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from datetime import datetime
+
+import jwt
+from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
-from app.core.deps import require_roles
+from app.core.deps import get_current_user, require_roles
+from app.core.security import decode_access_token
 from app.core.rate_limit import enforce_user_rate_limit
 from app.models.user import User
 from app.schemas.chat import ChatMessageCreate, ChatMessageResponse
+from app.services.chat_realtime import chat_realtime
 from app.services.chat_service import ChatService
 from app.services.errors import ResourceNotFoundError
 
 router = APIRouter()
+
+
+@router.websocket("/connections/{connection_id}/messages/realtime")
+async def realtime_messages(websocket: WebSocket, connection_id: str) -> None:
+    """Push new messages to an accepted participant using a bearer header."""
+    authorization = websocket.headers.get("authorization", "")
+    scheme, separator, token = authorization.partition(" ")
+    if not separator or scheme.lower() != "bearer" or not token.strip():
+        await websocket.close(code=4401)
+        return
+    try:
+        claims = await run_in_threadpool(decode_access_token, token.strip())
+        user = await run_in_threadpool(get_current_user, token.strip())
+        # The history use case enforces accepted-connection participant access.
+        await run_in_threadpool(ChatService.list_messages, user, connection_id, limit=1)
+    except (HTTPException, ResourceNotFoundError, jwt.PyJWTError, ValueError):
+        await websocket.close(code=4403)
+        return
+
+    await websocket.accept()
+    await chat_realtime.subscribe(
+        connection_id,
+        user.id,
+        claims["jti"],
+        claims["exp"],
+        claims.get("ver", 0),
+        websocket,
+    )
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        pass
+    finally:
+        await chat_realtime.unsubscribe(connection_id, websocket)
 
 
 @router.get(
@@ -21,10 +62,31 @@ router = APIRouter()
 def list_messages(
     connection_id: str,
     limit: int = Query(default=100, ge=1, le=100),
+    before_created_at: datetime | None = Query(
+        default=None,
+        description="Return the page before this message timestamp; pair with before_message_id.",
+    ),
+    before_message_id: str | None = Query(
+        default=None,
+        min_length=1,
+        max_length=64,
+        description="Tie-breaker message ID for stable cursor pagination.",
+    ),
     user: User = Depends(require_roles("patient", "doctor")),
 ) -> list[ChatMessageResponse]:
+    if (before_created_at is None) != (before_message_id is None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="before_created_at and before_message_id must be provided together.",
+        )
     try:
-        return ChatService.list_messages(user, connection_id, limit=limit)
+        return ChatService.list_messages(
+            user,
+            connection_id,
+            limit=limit,
+            before_created_at=before_created_at,
+            before_message_id=before_message_id,
+        )
     except ResourceNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
@@ -35,18 +97,25 @@ def list_messages(
     status_code=status.HTTP_201_CREATED,
     tags=["chat"],
 )
-def send_message(
+async def send_message(
     connection_id: str,
     payload: ChatMessageCreate,
     user: User = Depends(require_roles("patient", "doctor")),
 ) -> ChatMessageResponse:
-    enforce_user_rate_limit(
-        user.id,
-        scope="chat.message_send",
-        max_requests=settings.chat_send_user_rate_limit,
-        window_seconds=settings.chat_send_user_rate_window_seconds,
-    )
     try:
-        return ChatService.send_message(user, connection_id, payload.body)
+        await run_in_threadpool(
+            enforce_user_rate_limit,
+            user.id,
+            scope="chat.message_send",
+            max_requests=settings.chat_send_user_rate_limit,
+            window_seconds=settings.chat_send_user_rate_window_seconds,
+        )
+        message = await run_in_threadpool(
+            ChatService.send_message, user, connection_id, payload.body
+        )
+        # Include only the normal message response; subscribers are authorized
+        # participants on this accepted connection.
+        await chat_realtime.publish(connection_id, message.model_dump(mode="json"))
+        return message
     except ResourceNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

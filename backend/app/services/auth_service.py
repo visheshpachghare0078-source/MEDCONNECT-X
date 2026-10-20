@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from sqlalchemy import or_, update
 from sqlalchemy.exc import IntegrityError
 
 from app.core.security import create_access_token, decode_access_token, hash_password, verify_password
@@ -13,6 +14,7 @@ from app.models.revoked_access_token import RevokedAccessToken
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import LoginRequest, TokenResponse, UserCreate, UserResponse
+from app.services.admin_mfa_service import AdminMFAService
 from app.services.audit_service import AuditService
 
 
@@ -54,8 +56,48 @@ class AuthService:
             if user is None or not verify_password(payload.password, user.password_hash):
                 raise ValueError("Invalid email or password.")
 
+            changed = False
+            if user.role == "admin":
+                if not user.mfa_secret_encrypted:
+                    raise ValueError("Administrator MFA is not configured. Contact an operator.")
+                if payload.mfa_code is None:
+                    raise ValueError("Invalid email, password, or verification code.")
+                matched_step = AdminMFAService.matching_step(
+                    user.mfa_secret_encrypted,
+                    payload.mfa_code,
+                )
+                if matched_step is None:
+                    raise ValueError("Invalid email, password, or verification code.")
+                updated = session.execute(
+                    update(User)
+                    .where(
+                        User.id == user.id,
+                        or_(
+                            User.mfa_last_totp_step.is_(None),
+                            User.mfa_last_totp_step < matched_step,
+                        ),
+                    )
+                    .values(mfa_last_totp_step=matched_step)
+                )
+                if updated.rowcount != 1:
+                    session.rollback()
+                    raise ValueError("Invalid email, password, or verification code.")
+                user.mfa_last_totp_step = matched_step
+                AuditService.record(
+                    session,
+                    actor_user_id=user.id,
+                    action="auth.admin_mfa_authenticated",
+                    resource_type="user",
+                    resource_id=user.id,
+                )
+                changed = True
+
             if not user.password_hash.startswith("pbkdf2_sha256$"):
-                user = repository.update_password_hash(user, hash_password(payload.password))
+                user.password_hash = hash_password(payload.password)
+                changed = True
+
+            if changed:
+                session.commit()
 
             return cls._build_token_response(user)
 

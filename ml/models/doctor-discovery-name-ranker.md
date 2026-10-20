@@ -16,22 +16,22 @@
 
 ## Data and training
 
-- Dataset card references: [`../datasets/verified-provider-directory.md`](../datasets/verified-provider-directory.md)
+- Dataset card references: [`../datasets/verified-provider-directory.md`](../datasets/verified-provider-directory.md) for runtime directory data; [`../datasets/synthetic-doctor-name-relevance.v1.md`](../datasets/synthetic-doctor-name-relevance.v1.md) for development evaluation only
 - Training procedure and parameters: No supervised training. At request time, a scikit-learn character n-gram TF-IDF vectorizer (2–5 character n-grams, word-boundary aware) is fit over current approved doctor display names and cosine similarity ranks them against the entered name query.
 - Group/subject split strategy: Not applicable; no labels or learned weights are persisted
 - Known leakage risks: Keep patient text and identifiers out of the query path and logs; only the doctor's display name is a model feature
 
 ## Evaluation
 
-- Overall metrics and confidence intervals: Not measured; no relevance-labeled dataset is available, so no performance claim is made
-- Subgroup error analysis: Pending; include names with diacritics, transliterations, short names, and similar-name collisions
-- Calibration and threshold choice: No confidence calibration; only positive lexical similarity is used to return candidates
-- External or temporal validation: Required before claiming quality beyond a development retrieval baseline
+- Overall metrics and confidence intervals: See `../evaluation/doctor_discovery_synthetic_v1.report.json`; it is a small synthetic benchmark and does not support a real-world performance claim
+- Subgroup error analysis: Synthetic query slices cover case, punctuation, typos, diacritics, similar-name collisions, short names, title omission, and no-match abstention; real-world subgroup analysis remains pending
+- Calibration and threshold choice: A 0.15 minimum cosine similarity is a conservative development cutoff, not a calibrated confidence score. The synthetic no-match case is used to check abstention; an approved, human-reviewed relevance set is needed to recalibrate before broader use.
+- External or temporal validation: An approved, representative relevance set and human review are required before claiming quality beyond a development retrieval baseline
 - Known limitations: Character similarity is not semantic understanding; misspellings and similar names can produce misleading ordering
 
 ## Operations and privacy
 
 - Input/output schema: Optional doctor-name query plus verified directory entries in; the same `DoctorDirectoryItem` schema out, reordered
 - Logging and retention behavior: Do not log raw query text, vectors, or similarity scores; no separate model artifact or query history is stored
-- Monitoring plan and review owner: Review top-ranked results against a curated, non-patient relevance set before broader deployment; owner is the MEDCONNECT X project
+- Monitoring plan and review owner: Re-run the versioned synthetic evaluator after ranker changes; review top-ranked results against an approved, representative non-patient relevance set before broader deployment. Owner: MEDCONNECT X project.
 - Rollback procedure: Revert the directory endpoint to alphabetical ordering and remove its ranker call

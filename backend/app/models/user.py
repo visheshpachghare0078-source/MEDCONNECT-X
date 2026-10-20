@@ -23,6 +23,8 @@ class User(Base):
     auth_token_version: Mapped[int] = mapped_column(
         Integer, default=0, server_default=text("0"), nullable=False
     )
+    mfa_secret_encrypted: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    mfa_last_totp_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

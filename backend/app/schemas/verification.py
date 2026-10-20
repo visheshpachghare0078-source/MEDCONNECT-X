@@ -49,3 +49,4 @@ class DoctorDirectoryItem(BaseModel):
     doctor_id: str
     name: str
     specialty: str
+    bio: str | None = None

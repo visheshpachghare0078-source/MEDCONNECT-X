@@ -1,0 +1,852 @@
+part of '../../main.dart';
+
+class PatientDashboard extends StatefulWidget {
+  const PatientDashboard({
+    required this.api,
+    required this.token,
+    required this.user,
+    this.initialTab = 0,
+    required this.onSignOut,
+    super.key,
+  });
+
+  final MedConnectApi api;
+  final String token;
+  final Map<String, dynamic> user;
+  final int initialTab;
+  final VoidCallback onSignOut;
+
+  @override
+  State<PatientDashboard> createState() => _PatientDashboardState();
+}
+
+class _PatientDashboardState extends State<PatientDashboard> {
+  final _search = TextEditingController();
+  CancelToken? _doctorSearchCancelToken;
+  int _loadRevision = 0;
+  List<Map<String, dynamic>> _doctors = [];
+  List<Map<String, dynamic>> _requests = [];
+  List<Map<String, dynamic>> _connections = [];
+  List<Map<String, dynamic>> _appointments = [];
+  List<Map<String, dynamic>> _medicalRecords = [];
+  bool _hasMoreMedicalRecords = false;
+  bool _loadingMoreMedicalRecords = false;
+  List<Map<String, dynamic>> _prescriptions = [];
+  bool _loading = true;
+  String? _error;
+  String? _busyId;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _doctorSearchCancelToken?.cancel('Patient dashboard disposed.');
+    _search.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> _asRecords(dynamic value) => (value as List)
+      .map((item) => Map<String, dynamic>.from(item as Map))
+      .toList();
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    final revision = ++_loadRevision;
+    _doctorSearchCancelToken?.cancel('Superseded by a newer dashboard load.');
+    final doctorSearchCancelToken = CancelToken();
+    _doctorSearchCancelToken = doctorSearchCancelToken;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final query = _search.text.trim();
+      final doctorsFuture = widget.api.get(
+        'doctors',
+        token: widget.token,
+        query: query.isEmpty ? null : {'query': query},
+        cancelToken: doctorSearchCancelToken,
+      );
+      final results = await Future.wait([
+        widget.api.get('connections/requests/outgoing', token: widget.token),
+        widget.api.get('connections', token: widget.token),
+        widget.api.get('appointments', token: widget.token),
+        widget.api.get(
+          'medical-records',
+          token: widget.token,
+          query: {'limit': 50},
+        ),
+        widget.api.get('prescriptions', token: widget.token),
+      ]);
+      final doctors = await doctorsFuture;
+      if (!mounted || revision != _loadRevision) return;
+      setState(() {
+        _doctors = _asRecords(doctors);
+        _requests = _asRecords(results[0]);
+        _connections = _asRecords(results[1]);
+        _appointments = _asRecords(results[2]);
+        _medicalRecords = _asRecords(results[3]);
+        _hasMoreMedicalRecords = _medicalRecords.length == 50;
+        _prescriptions = _asRecords(results[4]);
+      });
+    } on ApiException catch (error) {
+      if (mounted && revision == _loadRevision) {
+        setState(() => _error = error.message);
+      }
+    } on DioException catch (error) {
+      if (!CancelToken.isCancel(error) &&
+          mounted &&
+          revision == _loadRevision) {
+        setState(() => _error = 'Unable to load your care dashboard.');
+      }
+    } catch (_) {
+      if (mounted && revision == _loadRevision) {
+        setState(() => _error = 'Unable to load your care dashboard.');
+      }
+    } finally {
+      if (mounted && revision == _loadRevision) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<void> _loadMoreMedicalRecords() async {
+    if (_loadingMoreMedicalRecords ||
+        !_hasMoreMedicalRecords ||
+        _medicalRecords.isEmpty) {
+      return;
+    }
+    final oldest = _medicalRecords.last;
+    setState(() => _loadingMoreMedicalRecords = true);
+    try {
+      final result = await widget.api.get(
+        'medical-records',
+        token: widget.token,
+        query: {
+          'limit': 50,
+          'before_recorded_on': oldest['recorded_on'],
+          'before_created_at': oldest['created_at'],
+          'before_record_id': oldest['id'],
+        },
+      );
+      if (!mounted) return;
+      final page = _asRecords(result);
+      setState(() {
+        _medicalRecords = [..._medicalRecords, ...page];
+        _hasMoreMedicalRecords = page.length == 50;
+      });
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _loadingMoreMedicalRecords = false);
+    }
+  }
+
+  Map<String, Map<String, dynamic>> get _latestRequestByDoctor {
+    final latest = <String, Map<String, dynamic>>{};
+    for (final request in _requests) {
+      latest.putIfAbsent(request['doctor_id'] as String, () => request);
+    }
+    return latest;
+  }
+
+  Future<void> _requestConnection(String doctorId) async {
+    setState(() => _busyId = doctorId);
+    try {
+      await widget.api.post(
+        'connections/requests',
+        token: widget.token,
+        body: {'doctor_id': doctorId},
+      );
+      if (mounted) _showMessage('Connection request sent.');
+      await _load();
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  Future<void> _revoke(String connectionId) async {
+    setState(() => _busyId = connectionId);
+    try {
+      await widget.api.delete('connections/$connectionId', token: widget.token);
+      if (mounted) _showMessage('Connection access revoked.');
+      await _load();
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  Future<void> _openChat(Map<String, dynamic> connection) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatScreen(
+          api: widget.api,
+          token: widget.token,
+          connectionId: connection['id'] as String,
+          peerName: connection['doctor_name'] as String,
+          userId: widget.user['id'] as String,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _scheduleAppointment(Map<String, dynamic> connection) async {
+    final now = DateTime.now();
+    final initial = now.add(const Duration(days: 1));
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
+    if (time == null || !mounted) return;
+    final start = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    if (!start.isAfter(DateTime.now())) {
+      _showMessage('Choose a future appointment time.', isError: true);
+      return;
+    }
+    setState(() => _busyId = connection['id'] as String);
+    try {
+      await widget.api.post(
+        'appointments',
+        token: widget.token,
+        body: {
+          'connection_id': connection['id'],
+          'starts_at': start.toUtc().toIso8601String(),
+          'ends_at': start
+              .add(const Duration(minutes: 60))
+              .toUtc()
+              .toIso8601String(),
+        },
+      );
+      if (mounted) _showMessage('Appointment request sent.');
+      await _load();
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  Future<void> _cancelAppointment(String appointmentId) async {
+    setState(() => _busyId = appointmentId);
+    try {
+      await widget.api.delete(
+        'appointments/$appointmentId',
+        token: widget.token,
+      );
+      if (mounted) _showMessage('Appointment cancelled.');
+      await _load();
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  Future<void> _joinVideoCall(Map<String, dynamic> appointment) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => VideoCallScreen(
+          api: widget.api,
+          token: widget.token,
+          appointmentId: appointment['id'] as String,
+          peerName: appointment['doctor_name'] as String,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _addMedicalRecord() async {
+    final titleController = TextEditingController();
+    final notesController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    var category = 'visit_summary';
+    var recordedOn = DateTime.now();
+
+    final record = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Add a health record'),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: titleController,
+                    maxLength: 160,
+                    decoration: const InputDecoration(labelText: 'Title'),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Enter a title.'
+                        : null,
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: category,
+                    decoration: const InputDecoration(labelText: 'Type'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'visit_summary',
+                        child: Text('Visit summary'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'lab_result',
+                        child: Text('Lab result'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'prescription',
+                        child: Text('Prescription'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'imaging',
+                        child: Text('Imaging'),
+                      ),
+                      DropdownMenuItem(value: 'other', child: Text('Other')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => category = value);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: dialogContext,
+                          initialDate: recordedOn,
+                          firstDate: DateTime(1900),
+                          lastDate: DateTime.now(),
+                        );
+                        if (picked != null) {
+                          setDialogState(() => recordedOn = picked);
+                        }
+                      },
+                      icon: const Icon(Icons.calendar_today_outlined),
+                      label: Text(
+                        'Date: ${_dateLabel(recordedOn.toIso8601String())}',
+                      ),
+                    ),
+                  ),
+                  TextFormField(
+                    controller: notesController,
+                    minLines: 2,
+                    maxLines: 4,
+                    maxLength: 4000,
+                    decoration: const InputDecoration(
+                      labelText: 'Notes (optional)',
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (!formKey.currentState!.validate()) return;
+                final date = recordedOn;
+                Navigator.of(dialogContext).pop({
+                  'title': titleController.text.trim(),
+                  'category': category,
+                  'recorded_on':
+                      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+                  'notes': notesController.text.trim().isEmpty
+                      ? null
+                      : notesController.text.trim(),
+                });
+              },
+              child: const Text('Save record'),
+            ),
+          ],
+        ),
+      ),
+    );
+    titleController.dispose();
+    notesController.dispose();
+    if (record == null || !mounted) return;
+
+    setState(() => _busyId = 'medical-record');
+    try {
+      await widget.api.post(
+        'medical-records',
+        token: widget.token,
+        body: record,
+      );
+      if (mounted) _showMessage('Health record saved.');
+      await _load();
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 5,
+      initialIndex: widget.initialTab,
+      child: Scaffold(
+        appBar: _DashboardAppBar(
+          user: widget.user,
+          onRefresh: _loading ? null : _load,
+          onSignOut: widget.onSignOut,
+        ),
+        bottomNavigationBar: const _DashboardTabs(
+          tabs: [
+            Tab(icon: Icon(Icons.search_rounded), text: 'Find care'),
+            Tab(icon: Icon(Icons.outgoing_mail), text: 'Requests'),
+            Tab(icon: Icon(Icons.link_rounded), text: 'Connected'),
+            Tab(icon: Icon(Icons.calendar_month_outlined), text: 'Visits'),
+            Tab(icon: Icon(Icons.folder_open_outlined), text: 'Records'),
+          ],
+        ),
+        body: Column(
+          children: [
+            if (_error != null) _ErrorBanner(message: _error!, onRetry: _load),
+            Expanded(
+              child: _loading && _doctors.isEmpty
+                  ? const _LoadingState(message: 'Loading your care dashboard')
+                  : TabBarView(
+                      children: [
+                        _buildDirectory(),
+                        _buildRequests(),
+                        _buildConnections(),
+                        _buildAppointments(),
+                        _buildMedicalRecords(),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDirectory() {
+    final latest = _latestRequestByDoctor;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+        children: [
+          const _IntroPanel(
+            icon: Icons.health_and_safety_outlined,
+            eyebrow: 'CARE, CONNECTED',
+            title: 'Find care that fits you',
+            subtitle:
+                'Connect with verified doctors and keep your care team close.',
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _search,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _load(),
+            decoration: InputDecoration(
+              hintText: 'Search doctors by name',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: IconButton(
+                tooltip: 'Search',
+                onPressed: _load,
+                icon: const Icon(Icons.arrow_forward_rounded),
+              ),
+            ),
+          ),
+          const SizedBox(height: 22),
+          const _SectionHeading(
+            title: 'Verified doctors',
+            subtitle: 'Credentials reviewed by our team. Directory cards show only the doctor’s name, verified specialty, and optional professional bio.',
+          ),
+          const SizedBox(height: 12),
+          if (_doctors.isEmpty)
+            const _EmptyCard(
+              icon: Icons.medical_services_outlined,
+              title: 'No doctors found',
+              subtitle: 'Try another name or check back later.',
+            )
+          else
+            ..._doctors.map((doctor) {
+              final id = doctor['doctor_id'] as String;
+              final status = latest[id]?['status'] as String?;
+              final hasActive = status == 'pending' || status == 'accepted';
+              return Card(
+                margin: const EdgeInsets.only(bottom: 11),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 25,
+                        backgroundColor: const Color(0xffe7f4f1),
+                        foregroundColor: Theme.of(context).colorScheme.primary,
+                        child: Text(
+                          _firstCharacter(doctor['name'] as String),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              doctor['name'] as String,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              doctor['specialty'] as String,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.blueGrey.shade600,
+                                fontSize: 13,
+                              ),
+                            ),
+                            if ((doctor['bio'] as String?)?.trim().isNotEmpty ==
+                                true) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                doctor['bio'] as String,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.blueGrey.shade700,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 6),
+                            const _VerifiedLabel(),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      if (hasActive)
+                        _StatusChip(status: status!)
+                      else
+                        FilledButton.tonal(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 42),
+                            padding: const EdgeInsets.symmetric(horizontal: 13),
+                          ),
+                          onPressed: _busyId == id
+                              ? null
+                              : () => _requestConnection(id),
+                          child: _ButtonLabel(
+                            label: status == null ? 'Request' : 'Again',
+                            busy: _busyId == id,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRequests() => RefreshIndicator(
+    onRefresh: _load,
+    child: ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+      children: [
+        const _SectionHeading(
+          title: 'Your requests',
+          subtitle: 'Track the status of your care connections',
+        ),
+        const SizedBox(height: 16),
+        if (_requests.isEmpty)
+          const _EmptyCard(
+            icon: Icons.outgoing_mail,
+            title: 'No requests yet',
+            subtitle: 'Find a verified doctor to start a connection.',
+          )
+        else
+          ..._requests.map(
+            (request) => Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                title: Text(request['doctor_name'] as String),
+                subtitle: Text(
+                  '${request['specialty']} · Sent ${_dateLabel(request['requested_at'])}',
+                ),
+                leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+                trailing: _requestCanBeWithdrawn(request['status'] as String)
+                    ? TextButton(
+                        onPressed: _busyId == request['id']
+                            ? null
+                            : () => _revoke(request['id'] as String),
+                        child: Text(
+                          _busyId == request['id'] ? 'Saving…' : 'Withdraw',
+                        ),
+                      )
+                    : _StatusChip(status: request['status'] as String),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _buildConnections() => RefreshIndicator(
+    onRefresh: _load,
+    child: ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+      children: [
+        const _SectionHeading(
+          title: 'Connected doctors',
+          subtitle: 'Your active care team',
+        ),
+        const SizedBox(height: 16),
+        if (_connections.isEmpty)
+          const _EmptyCard(
+            icon: Icons.link_off,
+            title: 'No active connections',
+            subtitle: 'Accepted doctor connections will appear here.',
+          )
+        else
+          ..._connections.map(
+            (connection) => Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Column(
+                children: [
+                  ListTile(
+                    title: Text(connection['doctor_name'] as String),
+                    subtitle: Text(connection['specialty'] as String),
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.verified_user_outlined),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Message doctor',
+                          onPressed: () => _openChat(connection),
+                          icon: const Icon(Icons.chat_bubble_outline_rounded),
+                        ),
+                        IconButton(
+                          tooltip: 'Request appointment',
+                          onPressed: _busyId == connection['id']
+                              ? null
+                              : () => _scheduleAppointment(connection),
+                          icon: const Icon(Icons.calendar_month_outlined),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _busyId == connection['id']
+                          ? null
+                          : () => _revoke(connection['id'] as String),
+                      child: Text(
+                        _busyId == connection['id']
+                            ? 'Saving…'
+                            : 'Revoke connection',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _buildAppointments() => RefreshIndicator(
+    onRefresh: _load,
+    child: ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+      children: [
+        const _SectionHeading(
+          title: 'Your appointments',
+          subtitle: 'Requests and confirmed visits with your care team',
+        ),
+        const SizedBox(height: 16),
+        if (_appointments.isEmpty)
+          const _EmptyCard(
+            icon: Icons.calendar_month_outlined,
+            title: 'No appointments yet',
+            subtitle: 'Request a 60-minute visit from a connected doctor.',
+          )
+        else
+          ..._appointments.map(
+            (appointment) => Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Column(
+                children: [
+                  ListTile(
+                    title: Text(appointment['doctor_name'] as String),
+                    subtitle: Text(
+                      '${_appointmentTime(appointment['starts_at'] as String)} · ${appointment['specialty']}',
+                    ),
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.medical_services_outlined),
+                    ),
+                    trailing: _StatusChip(
+                      status: appointment['status'] as String,
+                    ),
+                  ),
+                  if (appointment['status'] == 'confirmed')
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => _joinVideoCall(appointment),
+                        icon: const Icon(Icons.video_call_outlined),
+                        label: const Text('Join video call'),
+                      ),
+                    ),
+                  if (appointment['status'] == 'pending' ||
+                      appointment['status'] == 'confirmed')
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _busyId == appointment['id']
+                            ? null
+                            : () => _cancelAppointment(
+                                appointment['id'] as String,
+                              ),
+                        child: Text(
+                          _busyId == appointment['id']
+                              ? 'Saving…'
+                              : 'Cancel appointment',
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _buildMedicalRecords() => RefreshIndicator(
+    onRefresh: _load,
+    child: ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+      children: [
+        const _SectionHeading(
+          title: 'Your health records',
+          subtitle: 'Keep short notes about visits, tests, and prescriptions',
+        ),
+        const SizedBox(height: 10),
+        const Text(
+          'Doctors can view these records while they are connected to your care.',
+          style: TextStyle(color: Color(0xff687f89), height: 1.4),
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _busyId == 'medical-record' ? null : _addMedicalRecord,
+          icon: const Icon(Icons.add_rounded),
+          label: _ButtonLabel(
+            label: 'Add a record',
+            busy: _busyId == 'medical-record',
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (_medicalRecords.isEmpty)
+          const _EmptyCard(
+            icon: Icons.folder_open_outlined,
+            title: 'No records yet',
+            subtitle: 'Add a visit note, lab result, or prescription summary.',
+          )
+        else
+          ..._medicalRecords.map(
+            (record) => _MedicalRecordCard(
+              record: record,
+              api: widget.api,
+              token: widget.token,
+              allowUpload: true,
+            ),
+          ),
+        if (_hasMoreMedicalRecords)
+          Align(
+            alignment: Alignment.center,
+            child: TextButton.icon(
+              onPressed: _loadingMoreMedicalRecords
+                  ? null
+                  : _loadMoreMedicalRecords,
+              icon: _loadingMoreMedicalRecords
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.expand_more_rounded),
+              label: Text(
+                _loadingMoreMedicalRecords ? 'Loading…' : 'Load older records',
+              ),
+            ),
+          ),
+        const SizedBox(height: 18),
+        const Divider(height: 1),
+        const SizedBox(height: 18),
+        const _SectionHeading(
+          title: 'Your medications',
+          subtitle: 'Prescription details shared by your connected doctors',
+        ),
+        const SizedBox(height: 16),
+        if (_prescriptions.isEmpty)
+          const _EmptyCard(
+            icon: Icons.medication_outlined,
+            title: 'No prescriptions yet',
+            subtitle: 'New prescriptions from your care team will appear here.',
+          )
+        else
+          ..._prescriptions.map(
+            (prescription) => _PrescriptionCard(prescription: prescription),
+          ),
+      ],
+    ),
+  );
+}

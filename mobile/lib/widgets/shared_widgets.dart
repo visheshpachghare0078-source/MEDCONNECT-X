@@ -1,0 +1,603 @@
+part of '../main.dart';
+
+class _BrandMark extends StatelessWidget {
+  const _BrandMark({this.size = 42});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(size * .30),
+    child: Image.asset(
+      'assets/branding/medconnect_app_icon.png',
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+      semanticLabel: 'MEDCONNECT X icon',
+    ),
+  );
+}
+
+class _DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const _DashboardAppBar({
+    required this.user,
+    required this.onRefresh,
+    required this.onSignOut,
+  });
+
+  final Map<String, dynamic> user;
+  final VoidCallback? onRefresh;
+  final VoidCallback onSignOut;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(68);
+
+  @override
+  Widget build(BuildContext context) {
+    final name = user['full_name'] as String? ?? 'there';
+    return AppBar(
+      titleSpacing: 18,
+      title: Row(
+        children: [
+          const _BrandMark(size: 42),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'MEDCONNECT X',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: .3,
+                  ),
+                ),
+                Text(
+                  'Welcome, $name',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xff687f89),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        IconButton.filledTonal(
+          tooltip: 'Refresh',
+          onPressed: onRefresh,
+          icon: const Icon(Icons.refresh_rounded),
+          style: IconButton.styleFrom(
+            backgroundColor: const Color(0xffe6f2f0),
+            foregroundColor: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+        IconButton.filledTonal(
+          tooltip: 'Sign out',
+          onPressed: onSignOut,
+          icon: const Icon(Icons.logout_rounded),
+          style: IconButton.styleFrom(
+            backgroundColor: const Color(0xffe6f2f0),
+            foregroundColor: Theme.of(context).colorScheme.secondary,
+          ),
+        ),
+        const SizedBox(width: 10),
+      ],
+    );
+  }
+}
+
+class _DashboardTabs extends StatelessWidget {
+  const _DashboardTabs({required this.tabs});
+
+  final List<Widget> tabs;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        border: Border(top: BorderSide(color: Color(0xffe3ecee))),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x10173b52),
+            blurRadius: 16,
+            offset: Offset(0, -5),
+          ),
+        ],
+      ),
+      child: TabBar(
+        tabs: tabs,
+        indicatorSize: TabBarIndicatorSize.tab,
+        splashBorderRadius: BorderRadius.circular(14),
+        padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
+        labelColor: Theme.of(context).colorScheme.primary,
+        unselectedLabelColor: const Color(0xff71858d),
+        labelStyle: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+        ),
+        unselectedLabelStyle: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+  );
+}
+
+class _IntroPanel extends StatelessWidget {
+  const _IntroPanel({
+    required this.icon,
+    required this.eyebrow,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String eyebrow;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [Color(0xff087e78), Color(0xff116b70)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      borderRadius: BorderRadius.circular(24),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xff173b52).withValues(alpha: .10),
+          blurRadius: 20,
+          offset: const Offset(0, 8),
+        ),
+      ],
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                eyebrow,
+                style: const TextStyle(
+                  color: Color(0xffb9e4dc),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.1,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 21,
+                  height: 1.15,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.3,
+                ),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  color: Color(0xffe0f1ee),
+                  fontSize: 12,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Container(
+          width: 54,
+          height: 54,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .14),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Icon(icon, color: Colors.white, size: 30),
+        ),
+      ],
+    ),
+  );
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        title,
+        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+          color: const Color(0xff173b52),
+          fontWeight: FontWeight.w800,
+          letterSpacing: -.3,
+        ),
+      ),
+      const SizedBox(height: 3),
+      Text(
+        subtitle,
+        style: TextStyle(color: Colors.blueGrey.shade600, fontSize: 13),
+      ),
+    ],
+  );
+}
+
+class _VerifiedLabel extends StatelessWidget {
+  const _VerifiedLabel();
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(
+        Icons.verified_rounded,
+        size: 14,
+        color: Theme.of(context).colorScheme.primary,
+      ),
+      const SizedBox(width: 4),
+      Text(
+        'Verified doctor',
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.primary,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ],
+  );
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.status});
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (status.toLowerCase()) {
+      'accepted' || 'confirmed' => const Color(0xff247453),
+      'rejected' || 'declined' => const Color(0xffa13c38),
+      'revoked' || 'cancelled' => Colors.blueGrey,
+      _ => const Color(0xff956517),
+    };
+    final label = switch (status.toLowerCase()) {
+      'pending' => 'Pending',
+      'accepted' => 'Accepted',
+      'rejected' => 'Rejected',
+      'revoked' => 'Revoked',
+      'confirmed' => 'Confirmed',
+      'declined' => 'Declined',
+      'cancelled' => 'Cancelled',
+      _ =>
+        status.isEmpty
+            ? 'Unknown'
+            : '${status[0].toUpperCase()}${status.substring(1)}',
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .1),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyCard extends StatelessWidget {
+  const _EmptyCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
+      child: Column(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: const Color(0xffe9f5f2),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Icon(
+              icon,
+              size: 29,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 5),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: Colors.blueGrey.shade600),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _StatusCard extends StatelessWidget {
+  const _StatusCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    color: const Color(0xffe9f6f3),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: const BorderSide(color: Color(0xffd5ebe5)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, color: Theme.of(context).colorScheme.primary),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(subtitle, style: const TextStyle(height: 1.4)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _ErrorBanner extends StatelessWidget {
+  const _ErrorBanner({required this.message, required this.onRetry});
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: colors.errorContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline_rounded, color: colors.onErrorContainer),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(color: colors.onErrorContainer, height: 1.3),
+            ),
+          ),
+          TextButton(
+            onPressed: onRetry,
+            style: TextButton.styleFrom(
+              foregroundColor: colors.onErrorContainer,
+            ),
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoadingState extends StatelessWidget {
+  const _LoadingState({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(
+          width: 30,
+          height: 30,
+          child: CircularProgressIndicator(strokeWidth: 2.5),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          message,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.secondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ButtonLabel extends StatelessWidget {
+  const _ButtonLabel({required this.label, required this.busy, this.color});
+
+  final String label;
+  final bool busy;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      if (busy) ...[
+        SizedBox(
+          width: 16,
+          height: 16,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: color ?? Theme.of(context).colorScheme.onPrimary,
+          ),
+        ),
+        const SizedBox(width: 9),
+      ],
+      Text(busy ? 'Please wait…' : label),
+    ],
+  );
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice({
+    required this.message,
+    this.isError = false,
+    this.isWarning = false,
+  });
+  final String message;
+  final bool isError;
+  final bool isWarning;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = isError
+        ? Theme.of(context).colorScheme.error
+        : isWarning
+        ? const Color(0xff815b18)
+        : const Color(0xff31514f);
+    final background = isError
+        ? Theme.of(context).colorScheme.errorContainer
+        : isWarning
+        ? const Color(0xfffff4dd)
+        : const Color(0xffe9f6f3);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            isError
+                ? Icons.error_outline
+                : isWarning
+                ? Icons.info_outline
+                : Icons.check_circle_outline,
+            size: 19,
+            color: foreground,
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: foreground,
+                height: 1.4,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+bool _requestCanBeWithdrawn(String status) => status == 'pending';
+
+String _dateLabel(dynamic value) {
+  if (value is! String) return 'recently';
+  final date = DateTime.tryParse(value)?.toLocal();
+  if (date == null) return 'recently';
+  return '${date.day}/${date.month}/${date.year}';
+}
+
+String _recordCategoryLabel(dynamic value) => switch (value) {
+  'visit_summary' => 'Visit summary',
+  'lab_result' => 'Lab result',
+  'prescription' => 'Prescription',
+  'imaging' => 'Imaging',
+  _ => 'Other',
+};
+
+String _appointmentTime(String value) {
+  final date = DateTime.tryParse(value)?.toLocal();
+  if (date == null) return 'Time unavailable';
+  final day = date.day.toString().padLeft(2, '0');
+  final month = date.month.toString().padLeft(2, '0');
+  final hour = date.hour.toString().padLeft(2, '0');
+  final minute = date.minute.toString().padLeft(2, '0');
+  return '$day/$month/${date.year} · $hour:$minute';
+}
+
+String _firstCharacter(String value) =>
+    value.isEmpty ? 'D' : String.fromCharCode(value.runes.first).toUpperCase();

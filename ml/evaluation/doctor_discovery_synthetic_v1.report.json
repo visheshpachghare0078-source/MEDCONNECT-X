@@ -1,0 +1,109 @@
+{
+  "benchmark_id": "medconnect-doctor-name-retrieval-synthetic-v1",
+  "cutoff": 3,
+  "data_type": "synthetic",
+  "dataset_sha256": "78391d30bdca640243d8e8da580036951f7fed1e05e5a97b8bf7fa4dd66553da",
+  "limitations": [
+    "Synthetic names and hand-authored labels are development checks only.",
+    "Results do not establish real-world relevance, fairness, or clinical benefit.",
+    "The benchmark measures name retrieval only; specialty does not affect ranking."
+  ],
+  "metrics": {
+    "hit_rate_at_1": 1.0,
+    "hit_rate_at_3": 1.0,
+    "mrr_at_3": 1.0,
+    "no_match_abstention_rate": 1.0,
+    "no_match_query_count": 1,
+    "positive_query_count": 10,
+    "query_count": 11
+  },
+  "minimum_similarity_threshold": 0.15,
+  "model_version": "0.1.0",
+  "provider_count": 10,
+  "python_version": "3.15.0",
+  "ranker_source_sha256": "fa23fcc945ff424d634261dbd3b995cd2d86b635e4c570ef6b2c9c06e9b465c1",
+  "scikit_learn_version": "1.9.1",
+  "slice_metrics": {
+    "case-variation": {
+      "hit_rate_at_1": 1.0,
+      "hit_rate_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "no_match_abstention_rate": 0.0,
+      "no_match_query_count": 0,
+      "positive_query_count": 1,
+      "query_count": 1
+    },
+    "diacritic": {
+      "hit_rate_at_1": 1.0,
+      "hit_rate_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "no_match_abstention_rate": 0.0,
+      "no_match_query_count": 0,
+      "positive_query_count": 2,
+      "query_count": 2
+    },
+    "exact": {
+      "hit_rate_at_1": 1.0,
+      "hit_rate_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "no_match_abstention_rate": 0.0,
+      "no_match_query_count": 0,
+      "positive_query_count": 1,
+      "query_count": 1
+    },
+    "minor-typo": {
+      "hit_rate_at_1": 1.0,
+      "hit_rate_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "no_match_abstention_rate": 0.0,
+      "no_match_query_count": 0,
+      "positive_query_count": 1,
+      "query_count": 1
+    },
+    "no-match": {
+      "hit_rate_at_1": 0.0,
+      "hit_rate_at_3": 0.0,
+      "mrr_at_3": 0.0,
+      "no_match_abstention_rate": 1.0,
+      "no_match_query_count": 1,
+      "positive_query_count": 0,
+      "query_count": 1
+    },
+    "punctuation": {
+      "hit_rate_at_1": 1.0,
+      "hit_rate_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "no_match_abstention_rate": 0.0,
+      "no_match_query_count": 0,
+      "positive_query_count": 1,
+      "query_count": 1
+    },
+    "short-name": {
+      "hit_rate_at_1": 1.0,
+      "hit_rate_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "no_match_abstention_rate": 0.0,
+      "no_match_query_count": 0,
+      "positive_query_count": 1,
+      "query_count": 1
+    },
+    "similar-name": {
+      "hit_rate_at_1": 1.0,
+      "hit_rate_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "no_match_abstention_rate": 0.0,
+      "no_match_query_count": 0,
+      "positive_query_count": 2,
+      "query_count": 2
+    },
+    "title-omission": {
+      "hit_rate_at_1": 1.0,
+      "hit_rate_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "no_match_abstention_rate": 0.0,
+      "no_match_query_count": 0,
+      "positive_query_count": 1,
+      "query_count": 1
+    }
+  }
+}

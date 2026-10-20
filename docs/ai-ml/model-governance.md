@@ -25,7 +25,8 @@ approved use case and dataset before product integration.
 The first runtime ML feature is an experimental lexical ranker for explicit
 doctor-name searches. It uses only verified provider display names, does not
 consume patient health records or interpret symptoms, and leaves provider choice
-to the user. See the model card and provider-directory dataset card under
-`ml/`. It has no labeled evaluation set and must not be described as validated
-or personalized. The grouped dataset split utility remains the starting point
-for future supervised experiments.
+to the user. A small fictional, hand-labeled retrieval benchmark now checks
+implementation behavior; it is not representative real-world validation and
+must not be described as clinical, personalized, or fairness evidence. See the
+model card and dataset cards under `ml/`. The grouped dataset split utility
+remains the starting point for future supervised experiments.

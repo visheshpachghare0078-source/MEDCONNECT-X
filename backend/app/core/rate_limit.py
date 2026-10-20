@@ -10,13 +10,14 @@ from functools import lru_cache
 from threading import Lock
 
 from fastapi import HTTPException, Request, status
-from sqlalchemy import case, delete, select
+from sqlalchemy import case, delete
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
 from app.db.session import SessionLocal, engine, init_db
+from app.middleware.request_logging import configure_security_logger
 from app.models.rate_limit_bucket import RateLimitBucket
 
 _cleanup_lock = Lock()
@@ -158,21 +159,16 @@ def _enforce_rate_limit(
                 set_={
                     "request_count": case(
                         (
-                            RateLimitBucket.request_count <= max_requests,
+                            RateLimitBucket.request_count < max_requests + 2,
                             RateLimitBucket.request_count + 1,
                         ),
-                        else_=max_requests + 1,
+                        else_=max_requests + 2,
                     )
                 },
             )
-            session.execute(statement)
-            count = session.scalar(
-                select(RateLimitBucket.request_count).where(
-                    RateLimitBucket.key_hash == key_hash,
-                    RateLimitBucket.scope == scope,
-                    RateLimitBucket.window_start == window_start,
-                )
-            )
+            count = session.execute(
+                statement.returning(RateLimitBucket.request_count)
+            ).scalar_one_or_none()
             session.commit()
     except SQLAlchemyError as exc:
         # Fail closed: an unavailable counter store must not silently disable limits.
@@ -190,6 +186,19 @@ def _enforce_rate_limit(
         )
     if count > max_requests:
         retry_after = max(1, window_start + window_seconds - now)
+        if count == max_requests + 1:
+            configure_security_logger().warning(
+                "security.rate_limit.threshold_exceeded",
+                extra={
+                    "security_scope": scope,
+                    "identity_hash": _hashed_identity(
+                        scope, f"{identity}\0{window_start}"
+                    ),
+                    "threshold": max_requests,
+                    "window_seconds": window_seconds,
+                    "retry_after_seconds": retry_after,
+                },
+            )
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many requests. Please try again later.",
