@@ -21,7 +21,7 @@
   "model_version": "0.1.0",
   "provider_count": 10,
   "python_version": "3.15.0",
-  "ranker_source_sha256": "fa23fcc945ff424d634261dbd3b995cd2d86b635e4c570ef6b2c9c06e9b465c1",
+  "ranker_source_sha256": "f7a71d2376fe0acc50ca100e65e900dae08311aa9e444bd11a235502f27a6a3c",
   "scikit_learn_version": "1.9.1",
   "slice_metrics": {
     "case-variation": {

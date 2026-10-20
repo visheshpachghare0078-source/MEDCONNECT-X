@@ -9,6 +9,7 @@ import '../../widgets/medical_record_card.dart';
 import '../../widgets/prescription_card.dart';
 import '../../widgets/shared_widgets.dart';
 import '../chat/chat_screen.dart';
+import '../privacy/privacy_request_screen.dart';
 
 class PatientDashboard extends StatefulWidget {
   const PatientDashboard({
@@ -598,7 +599,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 5,
+      length: 6,
       initialIndex: widget.initialTab,
       child: Scaffold(
         appBar: DashboardAppBar(
@@ -613,6 +614,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
             Tab(icon: Icon(Icons.link_rounded), text: 'Connected'),
             Tab(icon: Icon(Icons.calendar_month_outlined), text: 'Visits'),
             Tab(icon: Icon(Icons.folder_open_outlined), text: 'Records'),
+            Tab(icon: Icon(Icons.privacy_tip_outlined), text: 'Privacy'),
           ],
         ),
         body: Column(
@@ -628,6 +630,10 @@ class _PatientDashboardState extends State<PatientDashboard> {
                         _buildConnections(),
                         _buildAppointments(),
                         _buildMedicalRecords(),
+                        PrivacyRequestScreen(
+                          api: widget.api,
+                          token: widget.token,
+                        ),
                       ],
                     ),
             ),

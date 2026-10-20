@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../features/auth/auth_screen.dart';
 import '../features/doctor/doctor_dashboard.dart';
@@ -183,6 +184,8 @@ class _MedConnectAppState extends State<MedConnectApp> {
     return MaterialApp(
       scaffoldMessengerKey: _messengerKey,
       title: 'MEDCONNECT X',
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('en'), Locale('en', 'IN')],
       theme: ThemeData(
         colorScheme:
             ColorScheme.fromSeed(

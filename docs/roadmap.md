@@ -1,7 +1,7 @@
 # MEDCONNECT X product roadmap
 
 See the [project progress scorecard](project-progress.md) for the current
-evidence-based percentage and the fixed 75% completion target.
+evidence-based percentage and the fixed 95% completion target.
 
 ## Product goal
 

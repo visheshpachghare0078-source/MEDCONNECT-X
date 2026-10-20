@@ -13,6 +13,6 @@ void main() {
   testWidgets('renders the application shell', (WidgetTester tester) async {
     await tester.pumpWidget(const MedConnectApp());
 
-    expect(find.text('MEDCONNECT X'), findsOneWidget);
+    expect(find.text('Care, connected.'), findsOneWidget);
   });
 }

@@ -33,5 +33,5 @@
 
 - Input/output schema: Optional doctor-name query plus verified directory entries in; the same `DoctorDirectoryItem` schema out, reordered
 - Logging and retention behavior: Do not log raw query text, vectors, or similarity scores; no separate model artifact or query history is stored
-- Monitoring plan and review owner: Re-run the versioned synthetic evaluator after ranker changes; review top-ranked results against an approved, representative non-patient relevance set before broader deployment. Owner: MEDCONNECT X project.
+- Monitoring plan and review owner: Run `python ml/evaluation/monitor_doctor_discovery.py` after ranker or benchmark changes. It compares the current synthetic metrics, data hash, and source hash with the checked-in reference and emits only aggregate metrics and changed field names. Any drift requires review; it does not change traffic, disable ranking, or use patient data. This synthetic check is not production monitoring. Review top-ranked results against an approved, representative non-patient relevance set before broader deployment. Owner: MEDCONNECT X project.
 - Rollback procedure: Revert the directory endpoint to alphabetical ordering and remove its ranker call

@@ -8,6 +8,7 @@ import '../../widgets/shared_widgets.dart';
 import '../chat/chat_screen.dart';
 import '../prescriptions/doctor_prescriptions_screen.dart';
 import '../records/doctor_records_screen.dart';
+import '../privacy/privacy_request_screen.dart';
 
 class DoctorDashboard extends StatefulWidget {
   const DoctorDashboard({
@@ -412,7 +413,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 4,
+      length: 5,
       initialIndex: widget.initialTab,
       child: Scaffold(
         appBar: DashboardAppBar(
@@ -426,6 +427,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             Tab(icon: Icon(Icons.inbox_outlined), text: 'Requests'),
             Tab(icon: Icon(Icons.people_outline), text: 'Connected'),
             Tab(icon: Icon(Icons.calendar_month_outlined), text: 'Visits'),
+            Tab(icon: Icon(Icons.privacy_tip_outlined), text: 'Privacy'),
           ],
         ),
         body: Column(
@@ -440,6 +442,10 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                         _buildRequests(),
                         _buildConnections(),
                         _buildAppointments(),
+                        PrivacyRequestScreen(
+                          api: widget.api,
+                          token: widget.token,
+                        ),
                       ],
                     ),
             ),

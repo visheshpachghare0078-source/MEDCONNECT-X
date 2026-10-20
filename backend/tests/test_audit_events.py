@@ -14,6 +14,7 @@ from app.models.device_token import DeviceToken
 from app.models.doctor_verification import DoctorVerification
 from app.models.medical_record import MedicalRecord
 from app.models.prescription import Prescription
+from app.models.privacy_request import PrivacyRequest
 from app.models.profile import Profile
 from app.models.user import User
 
@@ -31,6 +32,7 @@ def setup_function() -> None:
             ChatMessage,
             Appointment,
             DeviceToken,
+            PrivacyRequest,
             CareConnection,
             DoctorVerification,
             Profile,
@@ -50,6 +52,7 @@ def _create_user(role: str) -> tuple[str, dict[str, str]]:
                 full_name=f"Test {role.title()}",
                 role=role,
                 password_hash="unused-test-password-hash",
+                mfa_secret_encrypted="test-only-encrypted-secret" if role == "admin" else None,
             )
         )
         session.commit()

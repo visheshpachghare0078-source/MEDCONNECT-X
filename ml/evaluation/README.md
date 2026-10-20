@@ -27,3 +27,17 @@ broader pilot.
 The checked-in v1 report covers 11 synthetic queries: it records hit rate at 1
 of 1.0 for the 10 positive cases and abstention of 1.0 for the single no-match
 case. These small, hand-authored examples are a regression aid only.
+
+Run the aggregate drift check after a ranker or dataset change:
+
+```sh
+backend/.venv/bin/python ml/evaluation/monitor_doctor_discovery.py
+```
+
+It compares the current benchmark with the checked-in synthetic reference and
+returns a non-zero exit code when the model/source hash, data hash, or metrics
+change. Review any drift before updating the reference. The output contains no
+query text or provider names. This is a development regression check, not a
+runtime alert or production monitor, and it never automatically changes
+ranking behavior. The documented rollback remains alphabetical doctor-directory
+ordering until an operator deliberately removes the ranker call.
