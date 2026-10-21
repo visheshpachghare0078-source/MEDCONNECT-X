@@ -54,7 +54,7 @@ set. These limits must be addressed before production use with real patient data
   and shared components.
   - [x] Move the existing authentication, patient, doctor, records,
     prescriptions, and chat screens out of `main.dart` into feature files.
-  - [ ] Separate feature libraries and move API DTOs/data access into typed
+  - [x] Separate feature libraries and move API DTOs/data access into typed
     models and repositories.
 - Establish shared loading, empty, error, and retry patterns and accessible
   navigation on mobile and web.
@@ -63,7 +63,7 @@ set. These limits must be addressed before production use with real patient data
   between Flutter, the administrator app, and FastAPI.
   - [x] Commit a deterministic FastAPI OpenAPI snapshot and fail CI when it is
     stale.
-  - [ ] Generate or validate the Flutter and administrator client bindings
+  - [x] Generate or validate the Flutter and administrator client bindings
     against that snapshot.
 
 ### 3. Raise security and privacy maturity

@@ -1,64 +1,63 @@
 # Connected Supabase project review
 
-**Inspection date:** 2026-10-21  
-**Method:** read-only Supabase project metadata, table listing, SQL catalog
-queries, and security/performance advisors. No rows or secrets were read, and
-no remote changes were made.
+**Inspection and change date:** 2026-10-21
+**Method:** Supabase project metadata, SQL catalog queries, and
+security/performance advisors. No application rows or secrets were read. Two
+reviewed, additive migrations were applied to the confirmed staging project.
 
-## Observed project
+## Observed project and changes
 
-- Project name: `MEDCONNECT-X`; region: `ap-northeast-1`.
-- Supabase reported the project as `ACTIVE_HEALTHY`, with PostgreSQL 17.11.
-- The project’s intended environment is not labeled. Treat it as an
-  unclassified development project until its owner confirms staging or
-  production.
-- The 15 application tables were empty at inspection and had row-level security
-  enabled.
-- No RLS policies or table grants for `anon`, `authenticated`, or
-  `service_role` were found on those application tables. This blocks direct
-  Data API access. The current application’s authorization is implemented in
-  the FastAPI service, so do not add Supabase Auth policies without designing
-  and reviewing that separate access path.
-- The application tables are owned by `postgres`. That role has
-  `BYPASSRLS`; the API’s actual database connection identity has not been
-  verified. Before real data is used, confirm the API does not connect with a
-  broadly privileged owner credential. Use distinct migration and server-only
-  runtime credentials with only the privileges required by the API.
-- Supabase’s migration registry was empty, while the application tables were
-  present. The repository uses Alembic migrations. Reconcile this history and
-  compare the live schema to Alembic head before applying migrations to this
-  project.
-- The `ensure_rls` event trigger is registered to run `public.rls_auto_enable()`
-  after table-creating DDL. Supabase’s security advisor reports that this
-  `SECURITY DEFINER` event-trigger function is executable by public roles.
-  Verify its REST/API exposure and intended grants with the database owner;
-  retain the trigger behavior that enables RLS unless a reviewed replacement
-  is installed.
-- Supabase’s security advisor reported 15 informational findings because RLS
-  is enabled without policies. This matches the current deny-by-default direct
-  Data API setup, but must be revisited if browser/mobile clients ever access
-  these tables directly.
-- The performance advisor identified missing indexes for the reviewer/closer
-  foreign keys on `care_connections`, `doctor_verifications`, and
-  `privacy_requests`. Alembic revision `0011_reviewer_foreign_key_indexes`
-  adds those indexes locally. The hosted database has not been migrated; verify
-  the current schema and apply the reviewed Alembic revision through the
-  designated deployment process.
-- The advisor also reported unused indexes. With all application tables empty,
-  there is no workload evidence to justify removing them.
+- Project: `MEDCONNECT-X`, region `ap-northeast-1`; Supabase reported
+  `ACTIVE_HEALTHY` with PostgreSQL 17.11.
+- The user confirmed that this project is staging and that they own it. The
+  database operator is still unidentified.
+- All 15 application tables were empty before and after the changes, and all
+  have row-level security enabled.
+- Supabase originally reported no migrations and `public.alembic_version` was
+  absent. The repository's Alembic head was `0012_privacy_fulfillment`. A direct
+  `alembic upgrade head` would have tried to recreate existing tables, so a
+  reviewed additive reconciliation was applied instead.
+- Supabase migration `reconcile_medconnect_staging_to_alembic_0012` added the
+  expected columns and indexes from revisions `0006`–`0012`, installed the
+  append-only audit-event triggers from `0003`, and created
+  `public.alembic_version` at `0012_privacy_fulfillment`. Its preconditions
+  required all expected tables to exist, all application tables to be empty,
+  and no existing Alembic baseline. Post-migration checks confirmed those
+  conditions and the expected schema objects.
+- Supabase migration `harden_audit_trigger_search_path`, corresponding to
+  Alembic revision `0013_audit_trigger_search_path`, pinned the audit trigger
+  function's `search_path` to `pg_catalog`. Staging now records that revision as
+  its Alembic head.
+- The `ensure_rls` event trigger remains enabled. Its `SECURITY DEFINER` helper
+  has `search_path=pg_catalog`; EXECUTE was revoked from `PUBLIC`, `anon`,
+  `authenticated`, and `service_role`. The event trigger continues to run.
+- Post-change verification confirmed the audit update/delete and truncate
+  triggers, no missing expected columns or indexes, RLS on all app tables and
+  the Alembic table, no app rows, and no API-role EXECUTE permission on the RLS
+  helper.
+- No RLS policies are configured. The inspected `anon`, `authenticated`, and
+  `service_role` table grants do not include `SELECT`, `INSERT`, `UPDATE`, or
+  `DELETE`; they include `REFERENCES`, `TRIGGER`, and `TRUNCATE`. Direct
+  Supabase Data API access is therefore not configured for application data.
+  Authorization is implemented in FastAPI; do not add Supabase Auth policies
+  without designing and reviewing that separate access path. Supabase's
+  security advisor reports 16 informational RLS-enabled-without-policy
+  findings, including the Alembic table.
+- The performance advisor reports unused indexes. Since the tables are empty,
+  this provides no workload evidence to justify removing them.
+- The SQL inspection connector ran as `postgres`, which does not identify the
+  database role used by a deployed API. Repository staging environment values
+  do not identify an actual deployed service.
 
-## Required owner actions
+## Remaining deployment actions
 
-1. Identify whether this project is staging or production and name its owner.
-2. Verify TLS, network restrictions, encryption, backup/restore settings,
-   retention, storage bucket permissions, and service credentials in the
-   Supabase dashboard.
-3. Identify the database role used by the deployed API and separate runtime
-   access from schema migration privileges. Never put a database owner or
-   service-role credential in a mobile or browser client.
-4. Reconcile the empty Supabase migration registry with the repository’s
-   Alembic history before applying revision `0011`.
-5. Review the event-trigger function warning and capture the result. Do not
-   disable automatic RLS enforcement without a tested replacement.
-6. Record reviewer, date, evidence links, findings, and resolution in the
-   access-controlled release record. Keep patient data disabled until approval.
+1. Name the database operator. Verify the deployed API identity uses restricted
+   runtime credentials separate from migration credentials.
+2. Verify TLS, network restrictions, encryption and key ownership, backups and
+   restore, retention, monitoring, and alert routing.
+3. Verify Supabase Storage bucket permissions, scanner deployment/health, and
+   external provider configuration. Keep real patient data disabled pending
+   this evidence.
+4. Record reviewer, date, evidence links, findings, and approval in the
+   access-controlled release record. The user's ownership confirmation does not
+   by itself verify deployment controls or approve handling real patient data.

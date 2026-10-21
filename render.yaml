@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: medconnect-api
+    runtime: docker
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: medconnect-db
+          property: connectionString
+
+databases:
+  - name: medconnect-db
+    plan: free
+    postgresMajorVersion: 16

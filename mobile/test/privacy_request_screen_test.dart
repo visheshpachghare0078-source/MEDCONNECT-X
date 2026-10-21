@@ -94,6 +94,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Submit request'));
     await tester.pumpAndSettle();
+    if (find.text('Submit deletion request').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Submit deletion request'));
+      await tester.pumpAndSettle();
+    }
 
     expect(api.lastBody, {'request_type': 'deletion'});
     expect(find.text('Deletion request'), findsNWidgets(2));
