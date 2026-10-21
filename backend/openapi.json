@@ -4704,6 +4704,46 @@
         },
         "summary": "Register User"
       }
+    },
+    "/api/v1/staging/approve-doctor/{email}": {
+      "post": {
+        "operationId": "staging_approve_doctor_api_v1_staging_approve_doctor__email__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "email",
+            "required": true,
+            "schema": {
+              "title": "Email",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Staging Approve Doctor",
+        "tags": [
+          "staging"
+        ]
+      }
     }
   }
 }

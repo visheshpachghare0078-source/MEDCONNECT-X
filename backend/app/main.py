@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.routes import (
+    staging_admin_router,
     auth_router,
     appointments_router,
     audit_router,
@@ -61,6 +62,7 @@ def create_app() -> PrivacyRequestLoggingMiddleware:
     application.include_router(medical_records_router, prefix="/api/v1")
     application.include_router(medical_documents_router, prefix="/api/v1")
     application.include_router(connections_router, prefix="/api/v1")
+    application.include_router(staging_admin_router, prefix="/api/v1")
     # Keep the request logger outside FastAPI's exception middleware so even
     # unexpected 500 responses receive the correlation header.
     return PrivacyRequestLoggingMiddleware(application)
