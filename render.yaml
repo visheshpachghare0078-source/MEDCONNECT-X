@@ -1,6 +1,8 @@
+# Render Blueprint for MEDCONNECT-X Staging API
+# Connects to the confirmed Supabase staging database.
 services:
   - type: web
-    name: medconnect-api
+    name: medconnect-x-staging-api
     runtime: docker
     dockerContext: ./backend
     dockerfilePath: ./backend/Dockerfile
@@ -8,17 +10,14 @@ services:
     healthCheckPath: /api/v1/health
     envVars:
       - key: ENVIRONMENT
-        value: production
+        value: staging
+      - key: DOCTOR_DISCOVERY_RANKING_ENABLED
+        value: "false"
       - key: CORS_ORIGINS
         value: "*"
       - key: JWT_SECRET
         generateValue: true
+      - key: MFA_ENCRYPTION_KEY
+        sync: false
       - key: DATABASE_URL
-        fromDatabase:
-          name: medconnect-db
-          property: connectionString
-
-databases:
-  - name: medconnect-db
-    plan: free
-    postgresMajorVersion: 16
+        sync: false

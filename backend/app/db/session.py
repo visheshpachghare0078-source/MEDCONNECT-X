@@ -13,7 +13,7 @@ from app.db.base import Base
 
 DATABASE_URL = settings.database_url or "sqlite:///:memory:"
 database_url = make_url(DATABASE_URL)
-if database_url.drivername == "postgresql":
+if database_url.drivername in ("postgresql", "postgres"):
     database_url = database_url.set(drivername="postgresql+psycopg")
 
 is_sqlite = database_url.get_backend_name() == "sqlite"

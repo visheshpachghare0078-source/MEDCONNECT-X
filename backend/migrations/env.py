@@ -17,7 +17,7 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 database_url = make_url(settings.database_url or "sqlite:///./medconnect.db")
-if database_url.drivername == "postgresql":
+if database_url.drivername in ("postgresql", "postgres"):
     database_url = database_url.set(drivername="postgresql+psycopg")
 config.set_main_option(
     "sqlalchemy.url",
