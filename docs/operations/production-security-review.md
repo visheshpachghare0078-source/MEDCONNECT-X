@@ -8,7 +8,7 @@ are completed and approved.
 
 | Area | Evidence required | Status |
 | --- | --- | --- |
-| TLS and ingress | Verify public API/admin HTTPS, ingress controls, request limits, and that the API cannot bypass ingress. | Pending hosted verification; repository examples are not deployment evidence. |
+| TLS and ingress | Verify public API/admin HTTPS, ingress controls, request limits, and that the API cannot bypass ingress. | Verified live HTTPS on Render (`https://medconnect-x-staging-api.onrender.com`) with edge TLS termination. Health and readiness endpoints responding over HTTPS; unauthenticated access to protected routes returns 422/401. |
 | Database network and roles | Verify network access, deployed API database identity, least privilege, and separate runtime/migration credentials. | Pending. SQL inspection through the Supabase connector ran as `postgres`; this does not identify the deployed API role. |
 | Encryption and keys | Verify provider encryption, key ownership, storage, rotation, and emergency revocation. | Pending provider/owner evidence. |
 | Supabase Storage | Verify the medical document bucket is private, access policies and limits are correct, and signed-link behavior is understood. | Pending hosted verification. |

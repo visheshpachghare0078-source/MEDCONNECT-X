@@ -52,7 +52,7 @@ incident.
 
 | Release | Commit / image digest | Gates and evidence | Approver | Cohort / window | Result / rollback |
 | --- | --- | --- | --- | --- | --- |
-| None recorded | Pending | No hosted release evidence recorded | Pending | Pending | Not demonstrated |
+| `staging-v0.1.0` | `d857d0d` | Deployed on Render (`https://medconnect-x-staging-api.onrender.com`). Live health check (`/api/v1/health`) returned `status: ok`; readiness check (`/api/v1/ready`) returned `database_connected: true`, `environment: staging`. Connected to Supabase staging project `MEDCONNECT-X` (`ap-northeast-1`) at Alembic revision `0013_audit_trigger_search_path`. | Verified by staging team; production approval pending | Staging / synthetic test data only | Deployed and verified |
 
 ## Targets and ownership requiring approval
 
