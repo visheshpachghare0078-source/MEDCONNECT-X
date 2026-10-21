@@ -480,7 +480,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    initialValue: category,
+                    value: category,
                     decoration: const InputDecoration(labelText: 'Type'),
                     items: const [
                       DropdownMenuItem(
