@@ -70,15 +70,14 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
   Future<void> _uploadDocument() async {
     if (_uploading) return;
     try {
-      final file = await FilePicker.pickFile(
+      final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
       );
-      if (file == null || !mounted) return;
-      final size = await file.length();
-      if (!mounted) return;
+      if (result == null || !mounted) return;
+      final file = result.files.single;
       const maximumBytes = 20 * 1024 * 1024;
-      if (size == null || size > maximumBytes) {
+      if (file.size > maximumBytes) {
         _showDocumentMessage(
           'Choose a file no larger than 20 MiB.',
           isError: true,
@@ -86,7 +85,7 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
         return;
       }
       setState(() => _uploading = true);
-      final bytes = await file.readAsBytes();
+      final bytes = await file.xFile.readAsBytes();
       if (!mounted) return;
       if (bytes.length > maximumBytes) {
         _showDocumentMessage(

@@ -447,6 +447,8 @@ class _PatientDashboardState extends State<PatientDashboard> {
           token: widget.token,
           appointmentId: appointment['id'] as String,
           peerName: appointment['doctor_name'] as String,
+          userId: widget.user['id'] as String?,
+          userName: widget.user['full_name'] as String?,
         ),
       ),
     );
