@@ -12,6 +12,12 @@ depends_on = None
 def upgrade() -> None:
     op.add_column("appointments", sa.Column("proposed_starts_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("appointments", sa.Column("proposed_ends_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column("appointments", sa.Column("reschedule_requested_by_user_id", sa.String(64), nullable=True))
+    with op.batch_alter_table("appointments") as batch:
+        batch.create_foreign_key(
+            "fk_appointments_reschedule_requester", "users",
+            ["reschedule_requested_by_user_id"], ["id"], ondelete="SET NULL",
+        )
     op.add_column("appointments", sa.Column("schedule_version", sa.Integer(), nullable=False, server_default="0"))
     with op.batch_alter_table("appointment_reminders") as batch:
         batch.add_column(sa.Column("schedule_version", sa.Integer(), nullable=False, server_default="0"))
@@ -61,6 +67,9 @@ def downgrade() -> None:
         batch.drop_column("attachment_document_id")
     op.drop_column("appointments", "proposed_ends_at")
     op.drop_column("appointments", "proposed_starts_at")
+    with op.batch_alter_table("appointments") as batch:
+        batch.drop_constraint("fk_appointments_reschedule_requester", type_="foreignkey")
+        batch.drop_column("reschedule_requested_by_user_id")
     op.drop_column("appointments", "schedule_version")
     with op.batch_alter_table("appointment_reminders") as batch:
         batch.drop_constraint("uq_appointment_reminder_recipient_lead", type_="unique")

@@ -126,6 +126,11 @@ def list_chat_documents(
     connection_id: str,
     user: User = Depends(require_roles("patient", "doctor")),
 ) -> list[ChatAttachmentOption]:
+    enforce_user_rate_limit(
+        user.id, scope="chat.attachments_list",
+        max_requests=settings.chat_send_user_rate_limit,
+        window_seconds=settings.chat_send_user_rate_window_seconds,
+    )
     try:
         return ChatService.list_attachable_documents(user, connection_id)
     except ResourceNotFoundError as exc:
@@ -137,6 +142,11 @@ def mark_messages_read(
     connection_id: str,
     user: User = Depends(require_roles("patient", "doctor")),
 ) -> ChatReadResponse:
+    enforce_user_rate_limit(
+        user.id, scope="chat.messages_read",
+        max_requests=settings.chat_send_user_rate_limit,
+        window_seconds=settings.chat_send_user_rate_window_seconds,
+    )
     try:
         return ChatReadResponse(updated_count=ChatService.mark_read(user, connection_id))
     except ResourceNotFoundError as exc:

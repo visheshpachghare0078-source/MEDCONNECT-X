@@ -499,12 +499,6 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             subtitle: 'Your professional status at a glance',
           ),
           const SizedBox(height: 16),
-          if (_nextConfirmedAppointment != null)
-            Card(color: const Color(0xffeaf5f2), child: ListTile(
-              leading: const Icon(Icons.notifications_active_outlined),
-              title: const Text('Your next visit'),
-              subtitle: Text('${formatAppointmentTime(_nextConfirmedAppointment!['starts_at'] as String)} · ${_nextConfirmedAppointment!['patient_name']}'),
-            )),
           StatusCard(
             icon: Icons.verified,
             title: 'Your doctor account is verified',
@@ -897,6 +891,12 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             subtitle: 'Review patient requests and manage scheduled visits',
           ),
           const SizedBox(height: 16),
+          if (_nextConfirmedAppointment != null)
+            Card(color: const Color(0xffeaf5f2), child: ListTile(
+              leading: const Icon(Icons.notifications_active_outlined),
+              title: const Text('Your next visit'),
+              subtitle: Text('${formatAppointmentTime(_nextConfirmedAppointment!['starts_at'] as String)} · ${_nextConfirmedAppointment!['patient_name']}'),
+            )),
           if (_appointments.isEmpty)
             const EmptyCard(
               icon: Icons.calendar_month_outlined,
@@ -931,8 +931,9 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                           right: 12,
                           bottom: 8,
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
+                        child: Wrap(
+                          alignment: WrapAlignment.end,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             if (appointment['status'] == 'pending') ...[
                               TextButton(
@@ -959,16 +960,18 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                                 ),
                               ),
                             ] else ...[
-                              if (appointment['proposed_starts_at'] != null) ...[
+                              if (appointment['proposed_starts_at'] != null && appointment['reschedule_requested_by_user_id'] != widget.user['id']) ...[
                                 Text('Proposed: ${formatAppointmentTime(appointment['proposed_starts_at'] as String)}'),
                                 TextButton(onPressed: () => _answerReschedule(appointment['id'] as String, 'declined'), child: const Text('Decline change')),
                                 FilledButton(onPressed: () => _answerReschedule(appointment['id'] as String, 'accepted'), child: const Text('Accept change')),
-                              ] else
+                              ] else if (appointment['proposed_starts_at'] == null)
                               TextButton.icon(
                                 onPressed: () => _rescheduleAppointment(appointment),
                                 icon: const Icon(Icons.edit_calendar_outlined),
                                 label: const Text('Request new time'),
                               ),
+                              if (appointment['proposed_starts_at'] != null && appointment['reschedule_requested_by_user_id'] == widget.user['id'])
+                                const Padding(padding: EdgeInsets.all(8), child: Text('Waiting for the other participant to respond.')),
                               FilledButton.icon(
                                 onPressed: () => _joinVideoCall(appointment),
                                 icon: const Icon(Icons.video_call_outlined),

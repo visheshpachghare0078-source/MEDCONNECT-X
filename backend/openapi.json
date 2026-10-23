@@ -150,6 +150,43 @@
         "title": "AppointmentDecision",
         "type": "object"
       },
+      "AppointmentRescheduleCreate": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "AppointmentRescheduleCreate",
+        "type": "object"
+      },
+      "AppointmentRescheduleDecision": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "accepted",
+              "declined"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "AppointmentRescheduleDecision",
+        "type": "object"
+      },
       "AppointmentResponse": {
         "properties": {
           "cancelled_at": {
@@ -198,6 +235,41 @@
             "title": "Patient Name",
             "type": "string"
           },
+          "proposed_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Ends At"
+          },
+          "proposed_starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Starts At"
+          },
+          "reschedule_requested_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reschedule Requested By User Id"
+          },
           "responded_at": {
             "anyOf": [
               {
@@ -209,6 +281,11 @@
               }
             ],
             "title": "Responded At"
+          },
+          "schedule_version": {
+            "default": 0,
+            "title": "Schedule Version",
+            "type": "integer"
           },
           "specialty": {
             "title": "Specialty",
@@ -425,26 +502,121 @@
         "title": "Body_upload_medical_document_api_v1_medical_records__medical_record_id__documents_post",
         "type": "object"
       },
-      "ChatMessageCreate": {
+      "ChatAttachmentOption": {
         "properties": {
-          "body": {
-            "maxLength": 4000,
-            "minLength": 1,
-            "title": "Body",
+          "content_type": {
+            "title": "Content Type",
             "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "medical_record_id": {
+            "title": "Medical Record Id",
+            "type": "string"
+          },
+          "record_title": {
+            "title": "Record Title",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
           }
         },
         "required": [
-          "body"
+          "document_id",
+          "medical_record_id",
+          "record_title",
+          "content_type",
+          "size_bytes",
+          "created_at"
         ],
+        "title": "ChatAttachmentOption",
+        "type": "object"
+      },
+      "ChatMessageCreate": {
+        "properties": {
+          "attachment_document_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachment Document Id"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          }
+        },
         "title": "ChatMessageCreate",
         "type": "object"
       },
       "ChatMessageResponse": {
         "properties": {
+          "attachment_content_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachment Content Type"
+          },
+          "attachment_document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachment Document Id"
+          },
+          "attachment_medical_record_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachment Medical Record Id"
+          },
           "body": {
-            "title": "Body",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
           },
           "connection_id": {
             "title": "Connection Id",
@@ -458,6 +630,18 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
           },
           "sender_id": {
             "title": "Sender Id",
@@ -477,6 +661,19 @@
           "created_at"
         ],
         "title": "ChatMessageResponse",
+        "type": "object"
+      },
+      "ChatReadResponse": {
+        "properties": {
+          "updated_count": {
+            "title": "Updated Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated_count"
+        ],
+        "title": "ChatReadResponse",
         "type": "object"
       },
       "ConnectionDecision": {
@@ -1784,6 +1981,95 @@
         "title": "UserCreate",
         "type": "object"
       },
+      "UserPreferencesResponse": {
+        "properties": {
+          "appointment_reminders_enabled": {
+            "default": true,
+            "title": "Appointment Reminders Enabled",
+            "type": "boolean"
+          },
+          "high_contrast": {
+            "default": false,
+            "title": "High Contrast",
+            "type": "boolean"
+          },
+          "large_text": {
+            "default": false,
+            "title": "Large Text",
+            "type": "boolean"
+          },
+          "locale": {
+            "default": "en",
+            "enum": [
+              "en",
+              "hi",
+              "mr"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
+          "message_notifications_enabled": {
+            "default": true,
+            "title": "Message Notifications Enabled",
+            "type": "boolean"
+          },
+          "push_notifications_enabled": {
+            "default": true,
+            "title": "Push Notifications Enabled",
+            "type": "boolean"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "UserPreferencesResponse",
+        "type": "object"
+      },
+      "UserPreferencesUpdate": {
+        "properties": {
+          "appointment_reminders_enabled": {
+            "default": true,
+            "title": "Appointment Reminders Enabled",
+            "type": "boolean"
+          },
+          "high_contrast": {
+            "default": false,
+            "title": "High Contrast",
+            "type": "boolean"
+          },
+          "large_text": {
+            "default": false,
+            "title": "Large Text",
+            "type": "boolean"
+          },
+          "locale": {
+            "default": "en",
+            "enum": [
+              "en",
+              "hi",
+              "mr"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
+          "message_notifications_enabled": {
+            "default": true,
+            "title": "Message Notifications Enabled",
+            "type": "boolean"
+          },
+          "push_notifications_enabled": {
+            "default": true,
+            "title": "Push Notifications Enabled",
+            "type": "boolean"
+          }
+        },
+        "title": "UserPreferencesUpdate",
+        "type": "object"
+      },
       "UserResponse": {
         "properties": {
           "email": {
@@ -2336,6 +2622,51 @@
         ]
       }
     },
+    "/api/v1/admin/operations-summary": {
+      "get": {
+        "description": "Return aggregate queue and delivery counts without user or clinical data.",
+        "operationId": "operations_summary_api_v1_admin_operations_summary_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Operations Summary Api V1 Admin Operations Summary Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Operations Summary",
+        "tags": [
+          "admin operations"
+        ]
+      }
+    },
     "/api/v1/admin/privacy-requests": {
       "get": {
         "description": "Let MFA-protected administrators view the minimal request queue.",
@@ -2858,6 +3189,126 @@
         ]
       }
     },
+    "/api/v1/appointments/{appointment_id}/reschedule": {
+      "patch": {
+        "operationId": "respond_to_reschedule_api_v1_appointments__appointment_id__reschedule_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "title": "Appointment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointmentRescheduleDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Respond To Reschedule",
+        "tags": [
+          "appointments"
+        ]
+      },
+      "post": {
+        "operationId": "request_reschedule_api_v1_appointments__appointment_id__reschedule_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "title": "Appointment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointmentRescheduleCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Reschedule",
+        "tags": [
+          "appointments"
+        ]
+      }
+    },
     "/api/v1/appointments/{appointment_id}/video-session": {
       "post": {
         "operationId": "create_video_session_api_v1_appointments__appointment_id__video_session_post",
@@ -3358,6 +3809,61 @@
         ]
       }
     },
+    "/api/v1/connections/{connection_id}/documents": {
+      "get": {
+        "operationId": "list_chat_documents_api_v1_connections__connection_id__documents_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatAttachmentOption"
+                  },
+                  "title": "Response List Chat Documents Api V1 Connections  Connection Id  Documents Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Chat Documents",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
     "/api/v1/connections/{connection_id}/medical-records": {
       "get": {
         "operationId": "list_connected_patient_records_api_v1_connections__connection_id__medical_records_get",
@@ -3635,6 +4141,57 @@
           }
         },
         "summary": "Send Message",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/connections/{connection_id}/messages/read": {
+      "post": {
+        "operationId": "mark_messages_read_api_v1_connections__connection_id__messages_read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatReadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Messages Read",
         "tags": [
           "chat"
         ]
@@ -4129,6 +4686,41 @@
                 }
               ],
               "title": "After Doctor Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "available_weekday",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 6,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Available Weekday"
+            }
+          },
+          {
+            "in": "query",
+            "name": "available_at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Available At"
             }
           },
           {
@@ -4957,6 +5549,92 @@
           }
         },
         "summary": "Request Password Reset"
+      }
+    },
+    "/api/v1/preferences": {
+      "get": {
+        "operationId": "get_preferences_api_v1_preferences_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPreferencesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Preferences"
+      },
+      "put": {
+        "operationId": "update_preferences_api_v1_preferences_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPreferencesUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPreferencesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Preferences"
       }
     },
     "/api/v1/prescriptions": {

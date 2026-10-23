@@ -69,13 +69,19 @@ Staging backend is deployed on Render and verified with Supabase PostgreSQL.
 ## Scope additions (2026-10-24)
 
 The following workflows were added after the 32-outcome snapshot above and are
-not included in its score. They are implemented in the working tree but still
-need Alembic revisions `0014`–`0016` deployed, a Render reminder cron job with
-Firebase credentials, and end-to-end checks with test accounts. Do not use them
-against the current staging API until its migrations and updated backend are
-deployed. Details are in `docs/features/expanded-care-workflows.md`.
+not included in its score. The code is implemented but has not been run through
+the requested final test pass or deployed. Apply Alembic revisions `0014`–`0017`,
+deploy the refreshed API/mobile/admin clients, configure the Render reminder
+cron job with Firebase credentials, then complete end-to-end checks using test
+accounts. Do not use these new endpoints against a server that has not applied
+the matching migrations. Details are in `docs/features/expanded-care-workflows.md`.
 
 - Weekly doctor availability and patient booking slots.
 - Patient appointment feedback and directory rating aggregates.
 - Doctor-authored visit summaries and doctor document attachments.
 - Queued appointment reminders dispatched by a scheduled worker.
+- Appointment rescheduling with mutual approval and recalculated reminders.
+- Patient and doctor display, accessibility, and notification preferences.
+- Doctor directory filters for weekly availability day and local time.
+- Chat read receipts and sharing approved private medical-record documents.
+- Admin operations summary for service and queue health.

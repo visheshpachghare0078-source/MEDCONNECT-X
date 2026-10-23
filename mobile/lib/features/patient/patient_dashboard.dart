@@ -61,6 +61,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
   String? _error;
   String? _busyId;
   int? _availableWeekday;
+  String? _availableAt;
 
   @override
   void initState() {
@@ -95,6 +96,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
       final doctorsFuture = careRepository.listDoctors(
         nameQuery: query,
         availableWeekday: _availableWeekday,
+        availableAt: _availableAt,
         limit: 25,
         cancelToken: doctorSearchCancelToken,
       );
@@ -308,6 +310,8 @@ class _PatientDashboardState extends State<PatientDashboard> {
     try {
       final page = await CareRepository(widget.api, widget.token).listDoctors(
         nameQuery: query,
+        availableWeekday: _availableWeekday,
+        availableAt: _availableAt,
         limit: 25,
         afterDoctorId: _doctors.last['doctor_id'] as String,
       );
@@ -828,6 +832,21 @@ class _PatientDashboardState extends State<PatientDashboard> {
             ],
             onChanged: (value) => setState(() => _availableWeekday = value),
           ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String?>(
+            value: _availableAt,
+            decoration: const InputDecoration(labelText: 'Open at this local time'),
+            items: const [
+              DropdownMenuItem<String?>(value: null, child: Text('Any time')),
+              DropdownMenuItem<String?>(value: '09:00', child: Text('09:00')),
+              DropdownMenuItem<String?>(value: '10:00', child: Text('10:00')),
+              DropdownMenuItem<String?>(value: '12:00', child: Text('12:00')),
+              DropdownMenuItem<String?>(value: '14:00', child: Text('14:00')),
+              DropdownMenuItem<String?>(value: '16:00', child: Text('16:00')),
+              DropdownMenuItem<String?>(value: '18:00', child: Text('18:00')),
+            ],
+            onChanged: (value) => setState(() => _availableAt = value),
+          ),
           Align(
             alignment: Alignment.centerRight,
             child: TextButton.icon(
@@ -976,12 +995,6 @@ class _PatientDashboardState extends State<PatientDashboard> {
           subtitle: 'Track the status of your care connections',
         ),
         const SizedBox(height: 16),
-        if (_nextConfirmedAppointment != null)
-          Card(color: const Color(0xffeaf5f2), child: ListTile(
-            leading: const Icon(Icons.notifications_active_outlined),
-            title: const Text('Your next visit'),
-            subtitle: Text('${formatAppointmentTime(_nextConfirmedAppointment!['starts_at'] as String)} · ${_nextConfirmedAppointment!['doctor_name']}'),
-          )),
         if (_requests.isEmpty)
           const EmptyCard(
             icon: Icons.outgoing_mail,
@@ -1102,6 +1115,12 @@ class _PatientDashboardState extends State<PatientDashboard> {
           subtitle: 'Requests and confirmed visits with your care team',
         ),
         const SizedBox(height: 16),
+        if (_nextConfirmedAppointment != null)
+          Card(color: const Color(0xffeaf5f2), child: ListTile(
+            leading: const Icon(Icons.notifications_active_outlined),
+            title: const Text('Your next visit'),
+            subtitle: Text('${formatAppointmentTime(_nextConfirmedAppointment!['starts_at'] as String)} · ${_nextConfirmedAppointment!['doctor_name']}'),
+          )),
         if (_appointments.isEmpty)
           const EmptyCard(
             icon: Icons.calendar_month_outlined,
@@ -1135,7 +1154,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
                         label: const Text('Join video call'),
                       ),
                     ),
-                  if (appointment['proposed_starts_at'] != null)
+                  if (appointment['proposed_starts_at'] != null && appointment['reschedule_requested_by_user_id'] != widget.user['id'])
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1146,6 +1165,8 @@ class _PatientDashboardState extends State<PatientDashboard> {
                         ]),
                       ]),
                     ),
+                  if (appointment['proposed_starts_at'] != null && appointment['reschedule_requested_by_user_id'] == widget.user['id'])
+                    const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('Waiting for the other participant to respond.')),
                   if (appointment['status'] == 'confirmed' && appointment['proposed_starts_at'] == null)
                     Align(alignment: Alignment.centerRight, child: TextButton.icon(
                       onPressed: () => _rescheduleAppointment(appointment),

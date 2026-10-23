@@ -3,10 +3,10 @@ import { api } from '../../services/api';
 
 type Summary = {
   database: string;
-  pending_doctor_verifications: number;
-  appointments: Record<string, number>;
-  due_reminders: number;
-  failed_notifications_24h: number;
+  pending_doctor_verifications: number | null;
+  appointments: Record<string, number> | null;
+  due_reminders: number | null;
+  failed_notifications_24h: number | null;
   generated_at: string;
 };
 
@@ -37,11 +37,11 @@ export function OperationsPanel({ token, reloadKey }: { token: string; reloadKey
     {loading ? <div className="empty-state" role="status">Loading service summary…</div> : summary && <>
       <div className="ops-grid">
         {card('Database', summary.database)}
-        {card('Pending doctor reviews', summary.pending_doctor_verifications)}
-        {card('Appointments needing response', summary.appointments.pending)}
-        {card('Confirmed appointments', summary.appointments.confirmed)}
-        {card('Due reminders', summary.due_reminders, 'Scheduled but not yet processed')}
-        {card('Failed notifications · 24h', summary.failed_notifications_24h)}
+        {card('Pending doctor reviews', summary.pending_doctor_verifications ?? '—')}
+        {card('Appointments needing response', summary.appointments?.pending ?? '—')}
+        {card('Confirmed appointments', summary.appointments?.confirmed ?? '—')}
+        {card('Due reminders', summary.due_reminders ?? '—', 'Scheduled but not yet processed')}
+        {card('Failed notifications · 24h', summary.failed_notifications_24h ?? '—')}
       </div>
       <p className="privacy-note">Aggregate operational counts only. No patient identifiers, message content, or clinical record details are shown. Updated {new Date(summary.generated_at).toLocaleString()}.</p>
     </>}

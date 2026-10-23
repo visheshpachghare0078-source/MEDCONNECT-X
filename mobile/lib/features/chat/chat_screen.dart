@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/medconnect_api.dart';
 import '../../widgets/shared_widgets.dart';
@@ -254,6 +255,25 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  Future<void> _openSharedDocument(Map<String, dynamic> message) async {
+    final recordId = message['attachment_medical_record_id'] as String?;
+    final documentId = message['attachment_document_id'] as String?;
+    if (recordId == null || documentId == null) return;
+    try {
+      final response = await widget.api.post(
+        'medical-records/$recordId/documents/$documentId/download-link',
+        token: widget.token,
+      ) as Map;
+      final uri = Uri.tryParse(response['url'] as String? ?? '');
+      if (uri == null || uri.scheme != 'https') throw const ApiException('Invalid secure download link.');
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to open the shared document.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -339,6 +359,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           hasAttachment: message['attachment_document_id'] != null,
                           attachmentType: message['attachment_content_type'] as String?,
                           isRead: isMine && message['read_at'] != null,
+                          onOpenAttachment: message['attachment_document_id'] == null ? null : () => _openSharedDocument(message),
                           sender: isMine
                               ? 'You'
                               : message['sender_name'] as String? ??
@@ -417,6 +438,7 @@ class _ChatMessageBubble extends StatelessWidget {
     required this.hasAttachment,
     required this.attachmentType,
     required this.isRead,
+    required this.onOpenAttachment,
     required this.sender,
     required this.time,
     required this.isMine,
@@ -427,6 +449,7 @@ class _ChatMessageBubble extends StatelessWidget {
   final bool hasAttachment;
   final String? attachmentType;
   final bool isRead;
+  final VoidCallback? onOpenAttachment;
   final String sender;
   final String time;
   final bool isMine;
@@ -476,11 +499,11 @@ class _ChatMessageBubble extends StatelessWidget {
             if (body.isNotEmpty) Text(body, style: TextStyle(color: textColor, height: 1.35)),
             if (hasAttachment) ...[
               if (body.isNotEmpty) const SizedBox(height: 6),
-              Row(mainAxisSize: MainAxisSize.min, children: [
+              InkWell(onTap: onOpenAttachment, borderRadius: BorderRadius.circular(8), child: Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.attach_file_rounded, size: 16, color: textColor),
                 const SizedBox(width: 4),
-                Text('Medical document${attachmentType == null ? '' : ' · $attachmentType'}', style: TextStyle(color: textColor, fontSize: 12)),
-              ]),
+                Text('Open medical document${attachmentType == null ? '' : ' · $attachmentType'}', style: TextStyle(color: textColor, fontSize: 12)),
+              ]))),
             ],
             const SizedBox(height: 4),
             Align(

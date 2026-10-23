@@ -165,6 +165,7 @@ class DoctorVerificationService:
         limit: int,
         after_doctor_id: str | None = None,
         available_weekday: int | None = None,
+        available_at: str | None = None,
     ) -> list[DoctorDirectoryItem]:
         cls.initialize()
         interpreted_specialty = (
@@ -194,11 +195,19 @@ class DoctorVerificationService:
                 statement = statement.filter(
                     DoctorVerification.specialty.ilike(f"%{specialty.strip()}%")
                 )
-            if available_weekday is not None:
+            if available_weekday is not None or available_at is not None:
                 statement = statement.join(
                     DoctorAvailability,
                     DoctorAvailability.doctor_id == User.id,
-                ).filter(DoctorAvailability.weekday == available_weekday).distinct()
+                )
+                if available_weekday is not None:
+                    statement = statement.filter(DoctorAvailability.weekday == available_weekday)
+                if available_at is not None:
+                    statement = statement.filter(
+                        DoctorAvailability.starts_at <= available_at,
+                        DoctorAvailability.ends_at > available_at,
+                    )
+                statement = statement.distinct()
             feedback = (
                 session.query(
                     AppointmentFeedback.doctor_id.label("doctor_id"),

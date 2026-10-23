@@ -78,4 +78,5 @@ class AppointmentResponse(BaseModel):
     cancelled_at: datetime | None = None
     proposed_starts_at: datetime | None = None
     proposed_ends_at: datetime | None = None
+    reschedule_requested_by_user_id: str | None = None
     schedule_version: int = 0

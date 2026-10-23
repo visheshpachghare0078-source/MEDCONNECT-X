@@ -15,6 +15,7 @@ class CareRepository {
     int limit = 25,
     String? afterDoctorId,
     int? availableWeekday,
+    String? availableAt,
     CancelToken? cancelToken,
   }) async => _readList(
     'doctors',
@@ -27,6 +28,7 @@ class CareRepository {
       ),
       ..._optionalParameter('after_doctor_id', afterDoctorId),
       ..._optionalParameter('available_weekday', availableWeekday),
+      ..._optionalParameter('available_at', availableAt),
     },
     cancelToken: cancelToken,
   );

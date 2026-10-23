@@ -193,6 +193,7 @@ class AppointmentService:
                 raise ConflictError("The proposed time overlaps another confirmed appointment.")
             appointment.proposed_starts_at = payload.starts_at
             appointment.proposed_ends_at = payload.ends_at
+            appointment.reschedule_requested_by_user_id = user.id
             AuditService.record(
                 session,
                 actor_user_id=user.id,
@@ -224,9 +225,12 @@ class AppointmentService:
                 raise ResourceNotFoundError("Appointment not found.")
             if appointment.status != "confirmed" or appointment.proposed_starts_at is None or appointment.proposed_ends_at is None:
                 raise ConflictError("There is no pending reschedule request.")
-            if appointment.proposed_starts_at <= datetime.now(timezone.utc):
+            if appointment.reschedule_requested_by_user_id == user.id:
+                raise ConflictError("The other appointment participant must respond to this request.")
+            if cls._utc(appointment.proposed_starts_at) <= datetime.now(timezone.utc):
                 appointment.proposed_starts_at = None
                 appointment.proposed_ends_at = None
+                appointment.reschedule_requested_by_user_id = None
                 session.commit()
                 raise ConflictError("The proposed appointment time has passed.")
             if decision == "accepted":
@@ -257,6 +261,7 @@ class AppointmentService:
                     )
             appointment.proposed_starts_at = None
             appointment.proposed_ends_at = None
+            appointment.reschedule_requested_by_user_id = None
             AuditService.record(
                 session,
                 actor_user_id=user.id,
@@ -335,6 +340,7 @@ class AppointmentService:
             cancelled_at=AppointmentService._utc_optional(appointment.cancelled_at),
             proposed_starts_at=AppointmentService._utc_optional(appointment.proposed_starts_at),
             proposed_ends_at=AppointmentService._utc_optional(appointment.proposed_ends_at),
+            reschedule_requested_by_user_id=appointment.reschedule_requested_by_user_id,
             schedule_version=appointment.schedule_version,
         )
 
@@ -359,6 +365,8 @@ class AppointmentService:
     def _require_available(
         session: Session, doctor_id: str, starts_at: datetime, ends_at: datetime
     ) -> None:
+        starts_at = AppointmentService._utc(starts_at)
+        ends_at = AppointmentService._utc(ends_at)
         availability = session.query(DoctorAvailability).filter_by(doctor_id=doctor_id).all()
         if not availability:
             return
