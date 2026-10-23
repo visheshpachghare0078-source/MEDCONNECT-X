@@ -56,6 +56,15 @@ def upgrade() -> None:
     )
     op.create_index("ix_notification_deliveries_status_created", "notification_deliveries", ["status", "created_at"])
 
+    # The API uses a trusted server-side PostgreSQL connection. Keep these
+    # internal tables unavailable to Supabase client roles; server-side access
+    # remains governed by the application authorization layer.
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute("ALTER TABLE public.user_preferences ENABLE ROW LEVEL SECURITY")
+        op.execute("ALTER TABLE public.notification_deliveries ENABLE ROW LEVEL SECURITY")
+        op.execute("REVOKE ALL ON TABLE public.user_preferences FROM anon, authenticated")
+        op.execute("REVOKE ALL ON TABLE public.notification_deliveries FROM anon, authenticated")
+
 
 def downgrade() -> None:
     op.drop_index("ix_notification_deliveries_status_created", table_name="notification_deliveries")

@@ -69,12 +69,14 @@ Staging backend is deployed on Render and verified with Supabase PostgreSQL.
 ## Scope additions (2026-10-24)
 
 The following workflows were added after the 32-outcome snapshot above and are
-not included in its score. The code is implemented but has not been run through
-the requested final test pass or deployed. Apply Alembic revisions `0014`–`0017`,
-deploy the refreshed API/mobile/admin clients, configure the Render reminder
-cron job with Firebase credentials, then complete end-to-end checks using test
-accounts. Do not use these new endpoints against a server that has not applied
-the matching migrations. Details are in `docs/features/expanded-care-workflows.md`.
+not included in its score. The code is implemented and the local backend suite,
+SQLite migration round trip, admin suite/build, Flutter analyzer/tests, and
+OpenAPI snapshot check passed on 2026-10-24. They have not been deployed or
+verified end to end in staging. Apply Alembic revisions `0014`–`0017`, deploy the
+refreshed API/mobile/admin clients, configure the Render reminder cron job with
+Firebase credentials, then complete staging checks using test accounts. Do not
+use these endpoints against a server that has not applied the matching
+migrations. Details are in `docs/features/expanded-care-workflows.md`.
 
 - Weekly doctor availability and patient booking slots.
 - Patient appointment feedback and directory rating aggregates.

@@ -352,6 +352,8 @@ class AppointmentService:
         starts_at: datetime,
         now: datetime,
     ) -> None:
+        starts_at = AppointmentService._utc(starts_at)
+        now = AppointmentService._utc(now)
         for lead_minutes in (1440, 60):
             scheduled_for = starts_at - timedelta(minutes=lead_minutes)
             if scheduled_for > now:

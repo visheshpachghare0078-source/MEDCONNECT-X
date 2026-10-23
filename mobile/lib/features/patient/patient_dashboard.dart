@@ -818,7 +818,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<int?>(
-            value: _availableWeekday,
+            initialValue: _availableWeekday,
             decoration: const InputDecoration(labelText: 'Availability'),
             items: const [
               DropdownMenuItem<int?>(value: null, child: Text('Any day')),
@@ -834,7 +834,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
           ),
           const SizedBox(height: 8),
           DropdownButtonFormField<String?>(
-            value: _availableAt,
+            initialValue: _availableAt,
             decoration: const InputDecoration(labelText: 'Open at this local time'),
             items: const [
               DropdownMenuItem<String?>(value: null, child: Text('Any time')),

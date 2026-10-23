@@ -64,7 +64,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
             const Text('Language', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              value: _values['locale'] as String? ?? 'en',
+              initialValue: _values['locale'] as String? ?? 'en',
               items: const [
                 DropdownMenuItem(value: 'en', child: Text('English')),
                 DropdownMenuItem(value: 'hi', child: Text('हिन्दी')),
