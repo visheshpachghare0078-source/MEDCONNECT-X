@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from datetime import timedelta
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal, init_db
 from app.models.appointment import Appointment
+from app.models.appointment_reminder import AppointmentReminder
+from app.models.doctor_availability import DoctorAvailability
 from app.models.care_connection import CareConnection
 from app.models.user import User
 from app.repositories.appointment_repository import AppointmentRepository
@@ -30,6 +34,23 @@ class AppointmentService:
                 raise ResourceNotFoundError("Care connection not found.")
             if connection.status != "accepted":
                 raise ConflictError("Appointments require an active care connection.")
+
+            availability = session.query(DoctorAvailability).filter_by(doctor_id=connection.doctor_id).all()
+            if availability:
+                fits_published_hours = False
+                for block in availability:
+                    local_start = payload.starts_at.astimezone(ZoneInfo(block.timezone))
+                    local_end = payload.ends_at.astimezone(ZoneInfo(block.timezone))
+                    if (
+                        local_start.weekday() == block.weekday
+                        and local_end.date() == local_start.date()
+                        and local_start.strftime("%H:%M") >= block.starts_at
+                        and local_end.strftime("%H:%M") <= block.ends_at
+                    ):
+                        fits_published_hours = True
+                        break
+                if not fits_published_hours:
+                    raise ConflictError("Requested time is outside the doctor's published availability.")
 
             appointment = Appointment(
                 id=str(uuid4()),
@@ -115,6 +136,20 @@ class AppointmentService:
 
             appointment.status = decision
             appointment.responded_at = datetime.now(timezone.utc)
+            if decision == "confirmed":
+                now = datetime.now(timezone.utc)
+                appointment_start = appointment.starts_at
+                if appointment_start.tzinfo is None:
+                    appointment_start = appointment_start.replace(tzinfo=timezone.utc)
+                for participant_id in (appointment.patient_id, appointment.doctor_id):
+                    for lead_minutes in (1440, 60):
+                        scheduled_for = appointment_start - timedelta(minutes=lead_minutes)
+                        if scheduled_for > now:
+                            session.add(AppointmentReminder(
+                                id=str(uuid4()), appointment_id=appointment.id,
+                                user_id=participant_id, minutes_before=lead_minutes,
+                                scheduled_for=scheduled_for,
+                            ))
             AuditService.record(
                 session,
                 actor_user_id=doctor.id,

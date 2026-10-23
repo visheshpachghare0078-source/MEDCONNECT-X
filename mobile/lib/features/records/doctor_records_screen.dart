@@ -30,6 +30,7 @@ class _DoctorMedicalRecordsScreenState
   bool _loadingMore = false;
   bool _hasMore = false;
   String? _error;
+  bool _savingSummary = false;
 
   @override
   void initState() {
@@ -94,6 +95,132 @@ class _DoctorMedicalRecordsScreenState
     }
   }
 
+  Future<void> _addVisitSummary() async {
+    try {
+      final result = await widget.api.get(
+        'appointments',
+        token: widget.token,
+        query: {'limit': 100},
+      );
+      final now = DateTime.now();
+      final visits = (result as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .where(
+            (visit) =>
+                visit['connection_id'] == widget.connectionId &&
+                visit['status'] == 'confirmed' &&
+                DateTime.parse(visit['ends_at'] as String).isBefore(now),
+          )
+          .toList();
+      if (!mounted) return;
+      if (visits.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No completed confirmed appointments are available for a summary.',
+            ),
+          ),
+        );
+        return;
+      }
+      Map<String, dynamic>? selected = visits.first;
+      final title = TextEditingController(text: 'Visit summary');
+      final notes = TextEditingController();
+      final payload = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (context) => StatefulBuilder(
+          builder: (context, refresh) => AlertDialog(
+            title: const Text('Share a visit summary'),
+            content: SizedBox(
+              width: 440,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<Map<String, dynamic>>(
+                      initialValue: selected,
+                      decoration: const InputDecoration(
+                        labelText: 'Completed appointment',
+                      ),
+                      items: visits
+                          .map(
+                            (visit) => DropdownMenuItem(
+                              value: visit,
+                              child: Text('${visit['starts_at']}'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) => refresh(() => selected = value),
+                    ),
+                    TextField(
+                      controller: title,
+                      maxLength: 160,
+                      decoration: const InputDecoration(labelText: 'Title'),
+                    ),
+                    TextField(
+                      controller: notes,
+                      minLines: 4,
+                      maxLines: 8,
+                      maxLength: 4000,
+                      decoration: const InputDecoration(
+                        labelText: 'Summary and follow-up instructions',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (notes.text.trim().isEmpty) {
+                    return;
+                  }
+                  Navigator.pop(context, {
+                    'appointment_id': selected!['id'],
+                    'title': title.text.trim(),
+                    'notes': notes.text.trim(),
+                  });
+                },
+                child: const Text('Share with patient'),
+              ),
+            ],
+          ),
+        ),
+      );
+      title.dispose();
+      notes.dispose();
+      if (payload == null) {
+        return;
+      }
+      setState(() => _savingSummary = true);
+      await widget.api.post(
+        'connections/${widget.connectionId}/visit-summaries',
+        token: widget.token,
+        body: payload,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Visit summary shared with the patient.'),
+          ),
+        );
+      }
+      await _load();
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _savingSummary = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text('${widget.patientName}’s records')),
@@ -103,17 +230,6 @@ class _DoctorMedicalRecordsScreenState
         Expanded(
           child: _loading
               ? const LoadingState(message: 'Loading patient records')
-              : _records.isEmpty
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: EmptyCard(
-                      icon: Icons.folder_open_outlined,
-                      title: 'No records shared',
-                      subtitle: 'This patient has not added any records yet.',
-                    ),
-                  ),
-                )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
                   children: [
@@ -121,12 +237,30 @@ class _DoctorMedicalRecordsScreenState
                       title: 'Patient health records',
                       subtitle: 'Shared while this care connection is active',
                     ),
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      onPressed: _savingSummary ? null : _addVisitSummary,
+                      icon: _savingSummary
+                          ? const SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.note_add_outlined),
+                      label: const Text('Share a visit summary'),
+                    ),
                     const SizedBox(height: 16),
+                    if (_records.isEmpty)
+                      const EmptyCard(
+                        icon: Icons.folder_open_outlined,
+                        title: 'No records shared',
+                        subtitle: 'Share a visit summary or add a document after a visit.',
+                      ),
                     ..._records.map(
                       (record) => MedicalRecordCard(
                         record: record,
                         api: widget.api,
                         token: widget.token,
+                        allowUpload: true,
                       ),
                     ),
                     if (_hasMore)

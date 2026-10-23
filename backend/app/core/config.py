@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     medical_document_link_user_rate_limit: int = Field(default=60, ge=1, le=1000)
     medical_document_link_user_rate_window_seconds: int = Field(default=3600, ge=1, le=86400)
     firebase_credentials_path: str | None = None
+    firebase_project_id: str | None = None
+    firebase_client_email: str | None = None
+    firebase_private_key: str | None = None
     daily_api_key: str | None = None
     jwt_secret: str | None = None
     trusted_proxy_ips: str = ""
@@ -48,6 +51,7 @@ class Settings(BaseSettings):
     chat_send_user_rate_limit: int = Field(default=30, ge=1, le=1000)
     chat_send_user_rate_window_seconds: int = Field(default=60, ge=1, le=86400)
     device_token_user_rate_limit: int = Field(default=10, ge=1, le=1000)
+    appointment_feedback_user_rate_limit: int = Field(default=10, ge=1, le=1000)
     device_token_user_rate_window_seconds: int = Field(default=3600, ge=1, le=86400)
     admin_audit_user_rate_limit: int = Field(default=60, ge=1, le=1000)
     admin_audit_user_rate_window_seconds: int = Field(default=300, ge=1, le=86400)

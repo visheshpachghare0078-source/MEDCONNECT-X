@@ -17,7 +17,7 @@ Connected doctors can record medication instructions for a patient, and patients
 can review prescriptions from current and past care connections. The app does not
 send prescriptions to pharmacies or provide medication guidance.
 Confirmed appointments include a video-call action for the patient and doctor.
-Calls use private Daily rooms and short-lived join tokens issued by the backend.
+Calls use Daily's Flutter SDK and private appointment-scoped rooms with short-lived join tokens issued by the backend. The Daily API key stays on the backend. Android 7 (API 24) or later is required for video calls.
 Access tokens are kept in memory for the current session; sign in again after
 closing the app. Push notifications cover connection, appointment, chat, and
 prescription events. Foreground alerts appear in-app; tapping a notification

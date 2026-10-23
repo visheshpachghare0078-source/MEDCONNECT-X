@@ -6,6 +6,7 @@ from .audit import router as audit_router
 from .chat import router as chat_router
 from .connections import router as connections_router
 from .doctors import router as doctors_router
+from .doctor_features import router as doctor_features_router
 from .notifications import router as notifications_router
 from .medical_records import router as medical_records_router
 from .medical_documents import router as medical_documents_router
@@ -21,6 +22,7 @@ __all__ = [
     "chat_router",
     "connections_router",
     "doctors_router",
+    "doctor_features_router",
     "notifications_router",
     "medical_records_router",
     "medical_documents_router",

@@ -31,7 +31,7 @@ router = APIRouter()
 def upload_medical_document(
     medical_record_id: str,
     file: UploadFile = File(...),
-    patient: User = Depends(require_roles("patient")),
+    patient: User = Depends(require_roles("patient", "doctor")),
 ) -> MedicalRecordDocumentResponse:
     enforce_user_rate_limit(
         patient.id,

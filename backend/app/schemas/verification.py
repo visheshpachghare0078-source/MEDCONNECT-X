@@ -50,3 +50,5 @@ class DoctorDirectoryItem(BaseModel):
     name: str
     specialty: str
     bio: str | None = None
+    average_rating: float | None = None
+    review_count: int = 0

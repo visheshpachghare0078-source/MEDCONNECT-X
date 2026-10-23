@@ -21,6 +21,12 @@ class MedicalRecordCreate(BaseModel):
     recorded_on: date
     notes: str | None = Field(default=None, max_length=4000)
 
+
+class VisitSummaryCreate(BaseModel):
+    appointment_id: str = Field(min_length=1, max_length=64)
+    title: str = Field(min_length=1, max_length=160)
+    notes: str = Field(min_length=1, max_length=4000)
+
     @field_validator("title")
     @classmethod
     def strip_and_require_title(cls, value: str) -> str:
@@ -46,3 +52,4 @@ class MedicalRecordResponse(BaseModel):
     recorded_on: date
     notes: str | None
     created_at: datetime
+    created_by_user_id: str | None = None

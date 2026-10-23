@@ -6,11 +6,30 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.core.deps import require_roles
 from app.models.user import User
-from app.schemas.medical_records import MedicalRecordCreate, MedicalRecordResponse
-from app.services.errors import ResourceNotFoundError
+from app.schemas.medical_records import MedicalRecordCreate, MedicalRecordResponse, VisitSummaryCreate
+from app.services.errors import ConflictError, ResourceNotFoundError
 from app.services.medical_record_service import MedicalRecordService
 
 router = APIRouter()
+
+
+@router.post(
+    "/connections/{connection_id}/visit-summaries",
+    response_model=MedicalRecordResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["medical records"],
+)
+def create_visit_summary(
+    connection_id: str,
+    payload: VisitSummaryCreate,
+    doctor: User = Depends(require_roles("doctor")),
+) -> MedicalRecordResponse:
+    try:
+        return MedicalRecordService.create_visit_summary(doctor, connection_id, payload)
+    except ResourceNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get(

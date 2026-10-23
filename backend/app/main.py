@@ -11,6 +11,7 @@ from app.api.v1.routes import (
     chat_router,
     connections_router,
     doctors_router,
+    doctor_features_router,
     medical_records_router,
     medical_documents_router,
     notifications_router,
@@ -55,6 +56,7 @@ def create_app() -> PrivacyRequestLoggingMiddleware:
     application.include_router(privacy_requests_router, prefix="/api/v1")
     application.include_router(prescriptions_router, prefix="/api/v1")
     application.include_router(doctors_router, prefix="/api/v1")
+    application.include_router(doctor_features_router, prefix="/api/v1")
     application.include_router(notifications_router, prefix="/api/v1")
     application.include_router(appointments_router, prefix="/api/v1")
     application.include_router(audit_router, prefix="/api/v1")

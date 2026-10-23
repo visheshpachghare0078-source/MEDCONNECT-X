@@ -1,0 +1,5 @@
+<resources>
+    <string name="default_notification_channel_id">medconnect_updates</string>
+    <string name="default_notification_channel_name">MEDCONNECT X updates</string>
+    <string name="default_notification_channel_description">Appointment and care connection updates</string>
+</resources>

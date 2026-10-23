@@ -109,6 +109,7 @@ class _MedConnectAppState extends State<MedConnectApp> {
     if (event == 'chat_message') return 2;
     if (event.startsWith('appointment_')) return 3;
     if (event == 'prescription_created' && role == 'patient') return 4;
+    if (event == 'visit_summary_created' && role == 'patient') return 4;
     return null;
   }
 

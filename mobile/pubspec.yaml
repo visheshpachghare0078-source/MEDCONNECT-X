@@ -43,8 +43,8 @@ dependencies:
   firebase_messaging: ^17.0.0
   file_picker: 10.3.8
   url_launcher: ^6.3.3
-  # 4.24.6 requires compileSdk 37/AGP 9; 4.24.5 supports the current API 36 toolchain.
-  zego_uikit_prebuilt_call: 4.24.5
+  daily_flutter: ^0.41.0
+  permission_handler: 12.0.3
 
 dev_dependencies:
   flutter_test:

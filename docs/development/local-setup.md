@@ -73,8 +73,10 @@ instead. Use HTTPS for deployed environments.
 Firebase Core is initialized at app startup. On sign-in, the app requests
 notification permission and registers its FCM token with the authenticated API;
 the backend associates tokens with users and sends generic alerts for connection,
-appointment, chat, and prescription events. Firebase Admin initializes only when
-the mounted service-account file is configured. Foreground messages show an
+appointment, chat, and prescription events. Configure backend Firebase Admin
+credentials using either `FIREBASE_CREDENTIALS_PATH` for a service-account JSON
+file or all three `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and
+`FIREBASE_PRIVATE_KEY` environment variables. Foreground messages show an
 in-app notice. Tapping a background or launch notification opens the matching
 dashboard section. The FCM data payload carries an event code; visible alert text
 does not contain message or medication details.

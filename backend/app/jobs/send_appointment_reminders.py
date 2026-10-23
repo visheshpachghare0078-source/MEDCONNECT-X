@@ -1,0 +1,54 @@
+"""Send due appointment push reminders; run this command once per minute."""
+
+from datetime import datetime, timezone
+
+from sqlalchemy import select
+import firebase_admin
+
+from app.db.session import SessionLocal, init_db
+from app.models.appointment import Appointment
+from app.models.appointment_reminder import AppointmentReminder
+from app.services.firebase_service import initialize_firebase_admin
+from app.services.notification_service import NotificationService
+
+
+def send_due_reminders(*, limit: int = 250) -> int:
+    init_db()
+    initialize_firebase_admin()
+    try:
+        firebase_admin.get_app()
+    except ValueError as exc:
+        raise RuntimeError("Firebase Admin credentials must be configured before running the reminder job.") from exc
+    now = datetime.now(timezone.utc)
+    deliveries: list[tuple[str, str]] = []
+    with SessionLocal() as session:
+        due = session.scalars(
+            select(AppointmentReminder)
+            .join(Appointment, Appointment.id == AppointmentReminder.appointment_id)
+            .where(
+                AppointmentReminder.sent_at.is_(None),
+                AppointmentReminder.scheduled_for <= now,
+                Appointment.status == "confirmed",
+            )
+            .order_by(AppointmentReminder.scheduled_for, AppointmentReminder.id)
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        ).all()
+        for reminder in due:
+            lead = "about 24 hours" if reminder.minutes_before == 1440 else "about 1 hour"
+            deliveries.append((reminder.user_id, lead))
+            reminder.sent_at = now
+        session.commit()
+
+    for user_id, lead in deliveries:
+        NotificationService.send_to_user(
+            user_id,
+            title="Appointment reminder",
+            body=f"You have a confirmed appointment in {lead}.",
+            event="appointment_reminder",
+        )
+    return len(deliveries)
+
+
+if __name__ == "__main__":
+    print(f"Sent {send_due_reminders()} appointment reminder notifications.")

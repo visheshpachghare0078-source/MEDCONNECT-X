@@ -5,12 +5,14 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import uuid4
 
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
 from app.db.session import SessionLocal, init_db
 from app.ml.doctor_discovery_ranker import DoctorDiscoveryRanker
 from app.models.doctor_verification import DoctorVerification
+from app.models.appointment_feedback import AppointmentFeedback
 from app.models.profile import Profile
 from app.models.user import User
 from app.repositories.doctor_verification_repository import DoctorVerificationRepository
@@ -182,15 +184,29 @@ class DoctorVerificationService:
                 statement = statement.filter(
                     DoctorVerification.specialty.ilike(f"%{specialty.strip()}%")
                 )
-            rows = statement.order_by(User.full_name.asc()).add_columns(Profile.bio).all()
+            feedback = (
+                session.query(
+                    AppointmentFeedback.doctor_id.label("doctor_id"),
+                    func.avg(AppointmentFeedback.rating).label("average_rating"),
+                    func.count(AppointmentFeedback.id).label("review_count"),
+                )
+                .group_by(AppointmentFeedback.doctor_id)
+                .subquery()
+            )
+            statement = statement.outerjoin(feedback, feedback.c.doctor_id == User.id)
+            rows = statement.order_by(User.full_name.asc()).add_columns(
+                Profile.bio, feedback.c.average_rating, feedback.c.review_count
+            ).all()
             doctors = [
                 DoctorDirectoryItem(
                     doctor_id=doctor.id,
                     name=doctor.full_name or "Doctor",
                     specialty=verification.specialty,
                     bio=bio,
+                    average_rating=float(average_rating) if average_rating is not None else None,
+                    review_count=review_count or 0,
                 )
-                for doctor, verification, bio in rows
+                for doctor, verification, bio, average_rating, review_count in rows
             ]
             if settings.doctor_discovery_ranking_enabled:
                 return DoctorDiscoveryRanker.rank(

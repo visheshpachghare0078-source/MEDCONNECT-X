@@ -246,6 +246,26 @@
         "title": "AppointmentResponse",
         "type": "object"
       },
+      "AppointmentSlot": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "AppointmentSlot",
+        "type": "object"
+      },
       "AuditEventResponse": {
         "properties": {
           "action": {
@@ -297,6 +317,98 @@
           "occurred_at"
         ],
         "title": "AuditEventResponse",
+        "type": "object"
+      },
+      "AvailabilityBlock": {
+        "properties": {
+          "ends_at": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "starts_at": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "timezone": {
+            "default": "UTC",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          },
+          "weekday": {
+            "description": "Monday=0 through Sunday=6",
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekday",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "AvailabilityBlock",
+        "type": "object"
+      },
+      "AvailabilityResponse": {
+        "properties": {
+          "ends_at": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "starts_at": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "timezone": {
+            "default": "UTC",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          },
+          "weekday": {
+            "description": "Monday=0 through Sunday=6",
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekday",
+          "starts_at",
+          "ends_at",
+          "id"
+        ],
+        "title": "AvailabilityResponse",
+        "type": "object"
+      },
+      "AvailabilityUpdate": {
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityBlock"
+            },
+            "maxItems": 70,
+            "title": "Blocks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "blocks"
+        ],
+        "title": "AvailabilityUpdate",
         "type": "object"
       },
       "Body_upload_medical_document_api_v1_medical_records__medical_record_id__documents_post": {
@@ -605,6 +717,17 @@
       },
       "DoctorDirectoryItem": {
         "properties": {
+          "average_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Rating"
+          },
           "bio": {
             "anyOf": [
               {
@@ -624,6 +747,11 @@
             "title": "Name",
             "type": "string"
           },
+          "review_count": {
+            "default": 0,
+            "title": "Review Count",
+            "type": "integer"
+          },
           "specialty": {
             "title": "Specialty",
             "type": "string"
@@ -635,6 +763,124 @@
           "specialty"
         ],
         "title": "DoctorDirectoryItem",
+        "type": "object"
+      },
+      "DoctorFeedbackCreate": {
+        "properties": {
+          "appointment_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Appointment Id",
+            "type": "string"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "rating": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Rating",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "appointment_id",
+          "rating"
+        ],
+        "title": "DoctorFeedbackCreate",
+        "type": "object"
+      },
+      "DoctorFeedbackResponse": {
+        "properties": {
+          "appointment_id": {
+            "title": "Appointment Id",
+            "type": "string"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "doctor_id": {
+            "title": "Doctor Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "appointment_id",
+          "doctor_id",
+          "rating",
+          "comment",
+          "created_at"
+        ],
+        "title": "DoctorFeedbackResponse",
+        "type": "object"
+      },
+      "DoctorFeedbackSummary": {
+        "properties": {
+          "average_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Rating"
+          },
+          "doctor_id": {
+            "title": "Doctor Id",
+            "type": "string"
+          },
+          "review_count": {
+            "title": "Review Count",
+            "type": "integer"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/DoctorFeedbackResponse"
+            },
+            "title": "Reviews",
+            "type": "array"
+          }
+        },
+        "required": [
+          "doctor_id",
+          "average_rating",
+          "review_count",
+          "reviews"
+        ],
+        "title": "DoctorFeedbackSummary",
         "type": "object"
       },
       "DoctorVerificationQueueItem": {
@@ -950,6 +1196,17 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "created_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By User Id"
           },
           "id": {
             "title": "Id",
@@ -1685,6 +1942,35 @@
         ],
         "title": "VideoCallSessionResponse",
         "type": "object"
+      },
+      "VisitSummaryCreate": {
+        "properties": {
+          "appointment_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Appointment Id",
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Notes",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "appointment_id",
+          "title",
+          "notes"
+        ],
+        "title": "VisitSummaryCreate",
+        "type": "object"
       }
     }
   },
@@ -2247,6 +2533,58 @@
         "summary": "Fulfil Privacy Request",
         "tags": [
           "privacy"
+        ]
+      }
+    },
+    "/api/v1/appointment-feedback": {
+      "post": {
+        "operationId": "submit_appointment_feedback_api_v1_appointment_feedback_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoctorFeedbackCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoctorFeedbackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Appointment Feedback",
+        "tags": [
+          "feedback"
         ]
       }
     },
@@ -3465,6 +3803,67 @@
         ]
       }
     },
+    "/api/v1/connections/{connection_id}/visit-summaries": {
+      "post": {
+        "operationId": "create_visit_summary_api_v1_connections__connection_id__visit_summaries_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitSummaryCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicalRecordResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Visit Summary",
+        "tags": [
+          "medical records"
+        ]
+      }
+    },
     "/api/v1/doctor-verifications": {
       "post": {
         "description": "Submit license details for administrator review.",
@@ -3558,6 +3957,106 @@
         "summary": "Get My Doctor Verification",
         "tags": [
           "doctor verification"
+        ]
+      }
+    },
+    "/api/v1/doctor/availability": {
+      "get": {
+        "operationId": "get_my_availability_api_v1_doctor_availability_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AvailabilityResponse"
+                  },
+                  "title": "Response Get My Availability Api V1 Doctor Availability Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get My Availability",
+        "tags": [
+          "availability"
+        ]
+      },
+      "put": {
+        "operationId": "update_my_availability_api_v1_doctor_availability_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AvailabilityResponse"
+                  },
+                  "title": "Response Update My Availability Api V1 Doctor Availability Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update My Availability",
+        "tags": [
+          "availability"
         ]
       }
     },
@@ -3671,6 +4170,156 @@
         "summary": "List Verified Doctors",
         "tags": [
           "doctors"
+        ]
+      }
+    },
+    "/api/v1/doctors/{doctor_id}/availability": {
+      "get": {
+        "operationId": "list_doctor_slots_api_v1_doctors__doctor_id__availability_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doctor_id",
+            "required": true,
+            "schema": {
+              "title": "Doctor Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "duration_minutes",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 120,
+              "minimum": 15,
+              "title": "Duration Minutes",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AppointmentSlot"
+                  },
+                  "title": "Response List Doctor Slots Api V1 Doctors  Doctor Id  Availability Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Doctor Slots",
+        "tags": [
+          "availability"
+        ]
+      }
+    },
+    "/api/v1/doctors/{doctor_id}/feedback": {
+      "get": {
+        "operationId": "get_doctor_feedback_api_v1_doctors__doctor_id__feedback_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doctor_id",
+            "required": true,
+            "schema": {
+              "title": "Doctor Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoctorFeedbackSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Doctor Feedback",
+        "tags": [
+          "feedback"
         ]
       }
     },

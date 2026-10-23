@@ -1,5 +1,7 @@
+import 'dart:async';
+
+import 'package:daily_flutter/daily_flutter.dart';
 import 'package:flutter/material.dart';
-import 'package:zego_uikit_prebuilt_call/zego_uikit_prebuilt_call.dart';
 
 import '../services/medconnect_api.dart';
 
@@ -9,8 +11,6 @@ class VideoCallScreen extends StatefulWidget {
     required this.token,
     required this.appointmentId,
     required this.peerName,
-    this.userId,
-    this.userName,
     super.key,
   });
 
@@ -18,144 +18,375 @@ class VideoCallScreen extends StatefulWidget {
   final String token;
   final String appointmentId;
   final String peerName;
-  final String? userId;
-  final String? userName;
-
-  static const int appID = 2014896243;
-  static const String appSign =
-      'ff75d9c49967c0a634b277d4769b02bf824b5fa11d24dbca09aa47acd16dd719';
 
   @override
   State<VideoCallScreen> createState() => _VideoCallScreenState();
 }
 
 class _VideoCallScreenState extends State<VideoCallScreen> {
+  CallClient? _client;
+  StreamSubscription<Event>? _events;
+  final _localVideo = VideoViewController();
+  final _remoteVideo = VideoViewController();
   bool _loading = true;
+  bool _cameraEnabled = true;
+  bool _microphoneEnabled = true;
+  bool _joined = false;
   String? _error;
-  String? _callId;
-  String? _resolvedUserId;
-  String? _resolvedUserName;
+
+  Participant? get _remoteParticipant =>
+      _client?.participants.remote.values.firstOrNull;
 
   @override
   void initState() {
     super.initState();
-    _initCall();
+    unawaited(_startCall());
   }
 
-  Future<void> _initCall() async {
+  Future<void> _startCall() async {
     try {
-      // Backend validates that the appointment is confirmed and current time is within join window
-      await widget.api.post(
+      // This API checks appointment participation, status, and the permitted join window.
+      final response = await widget.api.post(
         'appointments/${widget.appointmentId}/video-session',
         token: widget.token,
       );
-
-      // Clean the appointment ID to form a valid alphanumeric callID
-      final cleanCallId = widget.appointmentId.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '');
-
-      // Derive or fallback user identification
-      final userId = widget.userId?.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '') ??
-          'user_${DateTime.now().millisecondsSinceEpoch % 100000}';
-      final userName = widget.userName ?? 'User';
-
-      if (mounted) {
-        setState(() {
-          _callId = cleanCallId;
-          _resolvedUserId = userId;
-          _resolvedUserName = userName;
-          _loading = false;
-        });
+      if (response is! Map<String, dynamic> ||
+          response['url'] is! String ||
+          response['token'] is! String) {
+        throw const FormatException(
+          'The video service returned an invalid session.',
+        );
       }
+
+      final client = await CallClient.create();
+      _client = client;
+      _events = client.events.listen((_) {
+        if (mounted) setState(() {});
+        unawaited(_refreshVideoTracks());
+      });
+      await client.setInputsEnabled(camera: true, microphone: true);
+      await client.join(
+        url: Uri.parse(response['url'] as String),
+        token: response['token'] as String,
+      );
+      await _refreshVideoTracks();
+      if (!mounted) return;
+      setState(() {
+        _joined = true;
+        _loading = false;
+      });
     } on ApiException catch (error) {
-      if (mounted) {
-        setState(() {
-          _error = error.message;
-          _loading = false;
-        });
-      }
+      _showError(error.message);
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _error = 'Could not start the video call. Check your connection and try again.';
-          _loading = false;
-        });
-      }
+      _showError(
+        'Could not start the video call. Check your connection and try again.',
+      );
+    }
+  }
+
+  Future<void> _refreshVideoTracks() async {
+    final client = _client;
+    if (client == null) return;
+    final localTrack = client.participants.local.media?.camera.track;
+    final remoteTrack = _remoteParticipant?.media?.camera.track;
+    try {
+      await _localVideo.setTrack(localTrack);
+      await _remoteVideo.setTrack(remoteTrack);
+    } catch (_) {
+      // Tracks can disappear while a participant is joining or changing camera state.
+    }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    setState(() {
+      _error = message;
+      _loading = false;
+    });
+  }
+
+  Future<void> _toggleCamera() async {
+    final next = !_cameraEnabled;
+    await _client?.setInputsEnabled(camera: next);
+    if (mounted) setState(() => _cameraEnabled = next);
+  }
+
+  Future<void> _toggleMicrophone() async {
+    final next = !_microphoneEnabled;
+    await _client?.setInputsEnabled(microphone: next);
+    if (mounted) setState(() => _microphoneEnabled = next);
+  }
+
+  Future<void> _endCall() async {
+    final client = _client;
+    _client = null;
+    await _events?.cancel();
+    _events = null;
+    if (client != null) {
+      await _releaseClient(client);
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _releaseClient(CallClient client) async {
+    try {
+      await client.leave();
+    } catch (_) {
+      // Cleanup should still run when the provider has already disconnected.
+    }
+    try {
+      await client.dispose();
+    } catch (_) {
+      // The route is closing; there is no useful recovery action for a native teardown error.
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (_loading) {
-      return Scaffold(
-        backgroundColor: const Color(0xff10212b),
-        appBar: AppBar(
-          backgroundColor: const Color(0xff10212b),
-          foregroundColor: Colors.white,
-          title: Text(widget.peerName),
-        ),
-        body: const Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(color: Colors.white),
-              SizedBox(height: 16),
-              Text(
-                'Connecting to visit room…',
-                style: TextStyle(color: Colors.white70),
-              ),
-            ],
-          ),
-        ),
-      );
+  void dispose() {
+    unawaited(_events?.cancel());
+    final client = _client;
+    if (client != null) {
+      unawaited(_releaseClient(client));
     }
+    _localVideo.dispose();
+    _remoteVideo.dispose();
+    super.dispose();
+  }
 
-    if (_error != null) {
-      return Scaffold(
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xff10212b),
+      appBar: AppBar(
         backgroundColor: const Color(0xff10212b),
-        appBar: AppBar(
-          backgroundColor: const Color(0xff10212b),
-          foregroundColor: Colors.white,
-          title: Text(widget.peerName),
-        ),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+        foregroundColor: Colors.white,
+        title: Text(widget.peerName),
+        actions: [
+          if (_joined)
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: Center(
+                child: Text(
+                  _remoteParticipant == null
+                      ? 'Waiting for participant'
+                      : 'Connected',
+                ),
+              ),
+            ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator(color: Colors.white))
+          : _error != null
+          ? _ErrorView(
+              message: _error!,
+              onBack: () => Navigator.of(context).pop(),
+            )
+          : Column(
               children: [
-                const Icon(
-                  Icons.videocam_off_outlined,
-                  size: 64,
-                  color: Colors.white54,
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: _VideoTile(
+                            controller: _remoteVideo,
+                            label: widget.peerName,
+                            emptyMessage:
+                                'Waiting for ${widget.peerName} to join…',
+                            hasTrack:
+                                _remoteParticipant?.media?.camera.track != null,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Expanded(
+                          flex: 2,
+                          child: _VideoTile(
+                            controller: _localVideo,
+                            label: 'You',
+                            emptyMessage: 'Camera is off',
+                            hasTrack:
+                                _client
+                                    ?.participants
+                                    .local
+                                    .media
+                                    ?.camera
+                                    .track !=
+                                null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  _error!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white, fontSize: 16),
-                ),
-                const SizedBox(height: 24),
-                FilledButton.tonal(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Go back'),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _CallControl(
+                          icon: _microphoneEnabled ? Icons.mic : Icons.mic_off,
+                          label: _microphoneEnabled ? 'Mute' : 'Unmute',
+                          onPressed: _toggleMicrophone,
+                        ),
+                        const SizedBox(width: 20),
+                        _CallControl(
+                          icon: _cameraEnabled
+                              ? Icons.videocam
+                              : Icons.videocam_off,
+                          label: _cameraEnabled ? 'Camera off' : 'Camera on',
+                          onPressed: _toggleCamera,
+                        ),
+                        const SizedBox(width: 20),
+                        _CallControl(
+                          icon: Icons.call_end,
+                          label: 'End call',
+                          color: Colors.red,
+                          onPressed: _endCall,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
-          ),
-        ),
-      );
-    }
+    );
+  }
+}
 
-    return SafeArea(
-      child: ZegoUIKitPrebuiltCall(
-        appID: VideoCallScreen.appID,
-        appSign: VideoCallScreen.appSign,
-        userID: _resolvedUserId!,
-        userName: _resolvedUserName!,
-        callID: _callId!,
-        config: ZegoUIKitPrebuiltCallConfig.oneOnOneVideoCall()
-          ..topMenuBar.title = widget.peerName
-          ..onHangUp = () => Navigator.of(context).pop(),
+class _VideoTile extends StatelessWidget {
+  const _VideoTile({
+    required this.controller,
+    required this.label,
+    required this.emptyMessage,
+    required this.hasTrack,
+  });
+
+  final VideoViewController controller;
+  final String label;
+  final String emptyMessage;
+  final bool hasTrack;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Container(color: const Color(0xff243a45)),
+          if (hasTrack)
+            VideoView(controller: controller, fit: VideoViewFit.cover),
+          if (!hasTrack)
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.person_outline,
+                    color: Colors.white54,
+                    size: 48,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    emptyMessage,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                ],
+              ),
+            ),
+          Positioned(
+            left: 12,
+            bottom: 12,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.black54,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                child: Text(label, style: const TextStyle(color: Colors.white)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CallControl extends StatelessWidget {
+  const _CallControl({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final Future<void> Function() onPressed;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton.filled(
+          onPressed: () => unawaited(onPressed()),
+          style: IconButton.styleFrom(
+            backgroundColor: color ?? Colors.white24,
+            foregroundColor: Colors.white,
+          ),
+          icon: Icon(icon),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white70, fontSize: 12),
+        ),
+      ],
+    );
+  }
+}
+
+class _ErrorView extends StatelessWidget {
+  const _ErrorView({required this.message, required this.onBack});
+
+  final String message;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.videocam_off_outlined,
+              size: 64,
+              color: Colors.white54,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 16),
+            ),
+            const SizedBox(height: 24),
+            FilledButton.tonal(onPressed: onBack, child: const Text('Go back')),
+          ],
+        ),
       ),
     );
   }

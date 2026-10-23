@@ -384,18 +384,72 @@ class _PatientDashboardState extends State<PatientDashboard> {
       lastDate: now.add(const Duration(days: 365)),
     );
     if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(initial),
-    );
-    if (time == null || !mounted) return;
-    final start = DateTime(
-      date.year,
-      date.month,
-      date.day,
-      time.hour,
-      time.minute,
-    );
+    DateTime? start;
+    var availabilityAvailable = false;
+    try {
+      final day = date.toIso8601String().substring(0, 10);
+      final slots = await widget.api.get(
+        'doctors/${Uri.encodeComponent(connection['doctor_id'] as String)}/availability',
+        token: widget.token,
+        query: {'from_date': day, 'to_date': day, 'duration_minutes': 60},
+      ) as List;
+      availabilityAvailable = true;
+      if (!mounted) return;
+      if (slots.isNotEmpty) {
+        start = await showDialog<DateTime>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Available appointment times'),
+            content: SizedBox(
+              width: 360,
+              child: ListView(
+                shrinkWrap: true,
+                children: slots.map((raw) {
+                  final slot = Map<String, dynamic>.from(raw as Map);
+                  final value = DateTime.parse(slot['starts_at'] as String)
+                      .toLocal();
+                  return ListTile(
+                    leading: const Icon(Icons.schedule_outlined),
+                    title: Text(TimeOfDay.fromDateTime(value).format(context)),
+                    onTap: () => Navigator.pop(context, value),
+                  );
+                }).toList(),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        );
+      } else {
+        _showMessage(
+          'This doctor has no open 60-minute slots on that date.',
+          isError: true,
+        );
+        return;
+      }
+    } on ApiException catch (error) {
+      // Keep older staging deployments usable until the availability migration is deployed.
+      if (error.statusCode != 404) {
+        if (mounted) _showMessage(error.message, isError: true);
+        return;
+      }
+    } catch (_) {
+      // The legacy time picker remains available if the optional slots endpoint is unavailable.
+    }
+    if (!mounted) return;
+    if (start == null) {
+      if (availabilityAvailable) return;
+      final time = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay.fromDateTime(initial),
+      );
+      if (time == null || !mounted) return;
+      start = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    }
     if (!start.isAfter(DateTime.now())) {
       _showMessage('Choose a future appointment time.', isError: true);
       return;
@@ -423,6 +477,73 @@ class _PatientDashboardState extends State<PatientDashboard> {
     }
   }
 
+  Future<void> _leaveAppointmentFeedback(String appointmentId) async {
+    var rating = 5;
+    final comment = TextEditingController();
+    final payload = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: const Text('Share appointment feedback'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<int>(
+                initialValue: rating,
+                decoration: const InputDecoration(labelText: 'Rating'),
+                items: List.generate(
+                  5,
+                  (i) => DropdownMenuItem(
+                    value: i + 1,
+                    child: Text('${i + 1} ${i == 0 ? 'star' : 'stars'}'),
+                  ),
+                ),
+                onChanged: (value) => refresh(() => rating = value ?? 5),
+              ),
+              TextField(
+                controller: comment,
+                maxLength: 1000,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Comment (optional)',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, {
+                'appointment_id': appointmentId,
+                'rating': rating,
+                'comment': comment.text.trim().isEmpty
+                    ? null
+                    : comment.text.trim(),
+              }),
+              child: const Text('Submit'),
+            ),
+          ],
+        ),
+      ),
+    );
+    comment.dispose();
+    if (payload == null) return;
+    try {
+      await widget.api.post(
+        'appointment-feedback',
+        token: widget.token,
+        body: payload,
+      );
+      if (mounted) _showMessage('Thank you for your feedback.');
+      await _load();
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    }
+  }
+
   Future<void> _cancelAppointment(String appointmentId) async {
     setState(() => _busyId = appointmentId);
     try {
@@ -447,8 +568,6 @@ class _PatientDashboardState extends State<PatientDashboard> {
           token: widget.token,
           appointmentId: appointment['id'] as String,
           peerName: appointment['doctor_name'] as String,
-          userId: widget.user['id'] as String?,
-          userName: widget.user['full_name'] as String?,
         ),
       ),
     );
@@ -482,7 +601,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    value: category,
+                    initialValue: category,
                     decoration: const InputDecoration(labelText: 'Type'),
                     items: const [
                       DropdownMenuItem(
@@ -745,6 +864,17 @@ class _PatientDashboardState extends State<PatientDashboard> {
                             ],
                             const SizedBox(height: 6),
                             const VerifiedLabel(),
+                            if ((doctor['review_count'] as int? ?? 0) > 0) ...[
+                              const SizedBox(height: 5),
+                              Text(
+                                '★ ${(doctor['average_rating'] as num).toStringAsFixed(1)} · ${doctor['review_count']} reviews',
+                                style: TextStyle(
+                                  color: Colors.blueGrey.shade700,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -933,6 +1063,19 @@ class _PatientDashboardState extends State<PatientDashboard> {
                         onPressed: () => _joinVideoCall(appointment),
                         icon: const Icon(Icons.video_call_outlined),
                         label: const Text('Join video call'),
+                      ),
+                    ),
+                  if (appointment['status'] == 'confirmed' &&
+                      DateTime.parse(appointment['ends_at'] as String)
+                          .isBefore(DateTime.now()))
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => _leaveAppointmentFeedback(
+                          appointment['id'] as String,
+                        ),
+                        icon: const Icon(Icons.star_outline),
+                        label: const Text('Leave feedback'),
                       ),
                     ),
                   if (appointment['status'] == 'pending' ||

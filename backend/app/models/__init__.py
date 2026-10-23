@@ -1,11 +1,14 @@
 """Persistence models for the MEDCONNECT X backend."""
 
 from .appointment import Appointment
+from .appointment_feedback import AppointmentFeedback
+from .appointment_reminder import AppointmentReminder
 from .audit_event import AuditEvent
 from .care_connection import CareConnection
 from .chat_message import ChatMessage
 from .device_token import DeviceToken
 from .doctor_verification import DoctorVerification
+from .doctor_availability import DoctorAvailability
 from .medical_record import MedicalRecord
 from .medical_record_document import MedicalRecordDocument
 from .password_reset_token import PasswordResetToken
@@ -18,11 +21,14 @@ from .user import User
 
 __all__ = [
     "Appointment",
+    "AppointmentFeedback",
+    "AppointmentReminder",
     "AuditEvent",
     "CareConnection",
     "ChatMessage",
     "DeviceToken",
     "DoctorVerification",
+    "DoctorAvailability",
     "MedicalRecord",
     "MedicalRecordDocument",
     "PasswordResetToken",

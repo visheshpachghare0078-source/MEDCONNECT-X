@@ -10,7 +10,7 @@ Copy the appropriate template to an access-controlled location outside the
 repository, replace every placeholder through that environment's secret manager,
 and mount or inject values into the API runtime. Do not commit populated files.
 The placeholders deliberately do not select a database host, proxy range,
-retention period, SMTP account, Daily account, or storage/scanner project for the
+retention period, SMTP account, Daily project, or storage/scanner project for the
 service owner.
 
 Before starting with `ENVIRONMENT=staging` or `production`, configure a private

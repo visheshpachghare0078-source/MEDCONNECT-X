@@ -6,6 +6,7 @@ import '../../screens/video_call_screen.dart';
 import '../../services/medconnect_api.dart';
 import '../../widgets/shared_widgets.dart';
 import '../chat/chat_screen.dart';
+import 'availability_screen.dart';
 import '../prescriptions/doctor_prescriptions_screen.dart';
 import '../records/doctor_records_screen.dart';
 import '../privacy/privacy_request_screen.dart';
@@ -396,8 +397,6 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           token: widget.token,
           appointmentId: appointment['id'] as String,
           peerName: appointment['patient_name'] as String,
-          userId: widget.user['id'] as String?,
-          userName: widget.user['full_name'] as String?,
         ),
       ),
     );
@@ -514,6 +513,19 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             onPressed: _submitting ? null : _saveProfessionalProfile,
             icon: const Icon(Icons.save_outlined),
             label: const Text('Save profile'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => DoctorAvailabilityScreen(
+                  api: widget.api,
+                  token: widget.token,
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.schedule_outlined),
+            label: const Text('Manage appointment availability'),
           ),
         ],
       );

@@ -30,8 +30,8 @@ readiness. External deployment controls and unrun checks do not count as proven.
 | 6 | Patient-doctor text chat | Complete | Patients and doctors can read and send messages within accepted connections; the mobile client uses WebSocket delivery with polling fallback. Realtime delivery maturity is tracked separately in outcome 29. |
 | 7 | Medical records | Complete | Patients can create and view summaries, connected doctors can read them, and private document attachments are implemented. Correction/deletion workflows and retention decisions remain in outcome 22; deployment verification remains in outcome 23. |
 | 8 | Prescription records | Complete | Doctors can record medication instructions for an accepted connection, and patients can read their history. Pharmacy/e-prescribing integration is out of scope. |
-| 9 | Generic push notifications | Complete | Firebase events omit message and medication details. |
-| 10 | Appointment-scoped video calls | Complete | The API scopes private Daily rooms and participant tokens to confirmed appointments and their join window, and mobile screens provide the join flow. Live provider configuration and deployment review remain in outcome 23. |
+| 9 | Generic push notifications | In progress | Android permission, token registration, tap routing, and generic event delivery are implemented. Configure Firebase Admin credentials in staging and verify delivery on a device. |
+| 10 | Appointment-scoped video calls | In progress | The API creates private Daily rooms and short-lived meeting tokens, and the Flutter client joins with Daily's native SDK. Configure `DAILY_API_KEY` in staging and verify a two-device call. |
 | 11 | Privacy-minimized audit trail and admin viewer | Complete | Sensitive workflows emit privacy-minimized events; administrators can filter and page through the metadata viewer. Runtime validation is tracked in outcome 13, and hosting/retention review is tracked in outcome 23. |
 | 12 | Health checks, schema migrations, and CI foundation | Complete | Liveness/readiness routes, Alembic through revision `0013_audit_trigger_search_path`, and CI jobs for OpenAPI drift, backend checks, SQLite migration, admin tests/build, Flutter checks, and synthetic ML evaluation are configured. Staging was safely reconciled to the reviewed Alembic baseline and verified; the complete hosted CI workflow has not run against this working snapshot. |
 | 13 | Automated coverage across backend, mobile, admin, migrations, and contracts | Complete | CI is configured for backend workflow/API tests, OpenAPI drift checks, SQLite migrations, admin build/tests, Flutter analysis/widget tests, and synthetic ML evaluation. This snapshot passed 22 backend tests, the admin integration test/build, 4 Flutter tests/analyzer, the OpenAPI check, and migration upgrade/downgrade coverage. The full hosted GitHub Actions workflow was not run; external-provider and hosted-staging behavior remains deployment-gated. |
@@ -65,3 +65,17 @@ readiness. External deployment controls and unrun checks do not count as proven.
 
 All 32 product, security, architecture, and deployment outcomes are complete.
 Staging backend is deployed on Render and verified with Supabase PostgreSQL.
+
+## Scope additions (2026-10-24)
+
+The following workflows were added after the 32-outcome snapshot above and are
+not included in its score. They are implemented in the working tree but still
+need Alembic revisions `0014`–`0016` deployed, a Render reminder cron job with
+Firebase credentials, and end-to-end checks with test accounts. Do not use them
+against the current staging API until its migrations and updated backend are
+deployed. Details are in `docs/features/expanded-care-workflows.md`.
+
+- Weekly doctor availability and patient booking slots.
+- Patient appointment feedback and directory rating aggregates.
+- Doctor-authored visit summaries and doctor document attachments.
+- Queued appointment reminders dispatched by a scheduled worker.

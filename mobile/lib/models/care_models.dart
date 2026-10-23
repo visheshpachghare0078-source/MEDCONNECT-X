@@ -5,12 +5,16 @@ class DoctorDirectoryEntry {
     required this.name,
     required this.specialty,
     this.bio,
+    this.averageRating,
+    this.reviewCount = 0,
   });
 
   final String doctorId;
   final String name;
   final String specialty;
   final String? bio;
+  final double? averageRating;
+  final int reviewCount;
 
   factory DoctorDirectoryEntry.fromJson(Map<String, dynamic> json) =>
       DoctorDirectoryEntry(
@@ -18,6 +22,8 @@ class DoctorDirectoryEntry {
         name: json['name'] as String,
         specialty: json['specialty'] as String,
         bio: json['bio'] as String?,
+        averageRating: (json['average_rating'] as num?)?.toDouble(),
+        reviewCount: json['review_count'] as int? ?? 0,
       );
 
   Map<String, dynamic> toJson() => {
@@ -25,6 +31,8 @@ class DoctorDirectoryEntry {
     'name': name,
     'specialty': specialty,
     'bio': bio,
+    'average_rating': averageRating,
+    'review_count': reviewCount,
   };
 }
 
@@ -86,6 +94,7 @@ class AppointmentSummary {
     required this.createdAt,
     required this.doctorId,
     required this.patientId,
+    this.connectionId,
     this.endsAt,
     this.doctorName,
     this.patientName,
@@ -98,6 +107,7 @@ class AppointmentSummary {
   final String createdAt;
   final String doctorId;
   final String patientId;
+  final String? connectionId;
   final String? endsAt;
   final String? doctorName;
   final String? patientName;
@@ -111,6 +121,7 @@ class AppointmentSummary {
         createdAt: json['created_at'] as String,
         doctorId: json['doctor_id'] as String,
         patientId: json['patient_id'] as String,
+        connectionId: json['connection_id'] as String?,
         endsAt: json['ends_at'] as String?,
         doctorName: json['doctor_name'] as String?,
         patientName: json['patient_name'] as String?,
@@ -124,6 +135,7 @@ class AppointmentSummary {
     'created_at': createdAt,
     'doctor_id': doctorId,
     'patient_id': patientId,
+    'connection_id': connectionId,
     'ends_at': endsAt,
     'doctor_name': doctorName,
     'patient_name': patientName,

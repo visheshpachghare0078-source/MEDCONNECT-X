@@ -53,8 +53,9 @@ class MedicalDocumentService:
         init_db()
         with SessionLocal() as session:
             record = session.get(MedicalRecord, medical_record_id)
-            if record is None or record.patient_id != patient.id:
+            if record is None:
                 raise ResourceNotFoundError("Medical record not found.")
+            cls._authorized_record(session, patient, medical_record_id)
 
             normalized_type = (content_type or "").lower().strip()
             if normalized_type not in _SUPPORTED_DOCUMENTS:
@@ -108,8 +109,9 @@ class MedicalDocumentService:
         try:
             with SessionLocal() as session:
                 persisted_record = session.get(MedicalRecord, record_id)
-                if persisted_record is None or persisted_record.patient_id != patient.id:
+                if persisted_record is None:
                     raise ResourceNotFoundError("Medical record not found.")
+                cls._authorized_record(session, patient, medical_record_id)
                 session.add(document)
                 AuditService.record(
                     session,
