@@ -4066,7 +4066,7 @@
         "operationId": "list_verified_doctors_api_v1_doctors_get",
         "parameters": [
           {
-            "description": "Optional doctor-name search; results are ranked by name similarity.",
+            "description": "Search verified doctors by name or an explicit specialty phrase such as 'heart doctor'. Specialty phrases map to verified directory labels; symptoms are not interpreted.",
             "in": "query",
             "name": "query",
             "required": false,
@@ -4080,7 +4080,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Optional doctor-name search; results are ranked by name similarity.",
+              "description": "Search verified doctors by name or an explicit specialty phrase such as 'heart doctor'. Specialty phrases map to verified directory labels; symptoms are not interpreted.",
               "title": "Query"
             }
           },
