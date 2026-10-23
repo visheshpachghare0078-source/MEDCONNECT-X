@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.config import settings
 from app.db.session import SessionLocal, init_db
 from app.ml.doctor_discovery_ranker import DoctorDiscoveryRanker
+from app.ml.doctor_query_understanding import specialty_from_natural_language
 from app.models.doctor_verification import DoctorVerification
 from app.models.appointment_feedback import AppointmentFeedback
 from app.models.profile import Profile
@@ -164,6 +165,13 @@ class DoctorVerificationService:
         after_doctor_id: str | None = None,
     ) -> list[DoctorDirectoryItem]:
         cls.initialize()
+        interpreted_specialty = (
+            specialty_from_natural_language(query) if not specialty else None
+        )
+        if interpreted_specialty:
+            specialty = interpreted_specialty
+            query = None
+
         with SessionLocal() as session:
             statement = (
                 session.query(User, DoctorVerification)

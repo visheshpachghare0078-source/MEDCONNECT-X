@@ -784,7 +784,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _load(),
             decoration: InputDecoration(
-              hintText: 'Search doctors by name',
+              hintText: 'Search by name or specialty (e.g. heart doctor)',
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: IconButton(
                 tooltip: 'Search',

@@ -26,7 +26,11 @@ def list_verified_doctors(
     query: str | None = Query(
         default=None,
         max_length=100,
-        description="Optional doctor-name search; results are ranked by name similarity.",
+        description=(
+            "Search verified doctors by name or an explicit specialty phrase "
+            "such as 'heart doctor'. Specialty phrases map to verified directory labels; "
+            "symptoms are not interpreted."
+        ),
     ),
     specialty: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=25, ge=1, le=100),

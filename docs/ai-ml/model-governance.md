@@ -22,10 +22,14 @@ as evidence of real-world performance. Keep raw text and identifiers out of mode
 logs. Any future model that processes health information needs an explicitly
 approved use case and dataset before product integration.
 
-The first runtime ML feature is an experimental lexical ranker for explicit
-doctor-name searches. It uses only verified provider display names, does not
-consume patient health records or interpret symptoms, and leaves provider choice
-to the user. A small fictional, hand-labeled retrieval benchmark now checks
+The doctor discovery workflow now includes conservative, rule-based natural
+language specialty matching alongside an experimental lexical ranker for
+explicit doctor-name searches. The matcher recognizes a documented set of
+explicit specialty aliases (for example, “heart doctor” maps to cardiology) and
+filters only against verified provider specialty labels. It does not infer a
+specialty from symptoms, consume patient health records, or choose a provider;
+patients still choose from the verified directory. A small fictional,
+hand-labeled retrieval benchmark now checks
 implementation behavior; it is not representative real-world validation and
 must not be described as clinical, personalized, or fairness evidence. See the
 model card and dataset cards under `ml/`. The grouped dataset split utility
