@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AuditLogPanel } from './features/audit/AuditLogPanel';
+import { OperationsPanel } from './features/operations/OperationsPanel';
 import { api } from './services/api';
 import './styles.css';
 
@@ -20,7 +21,7 @@ type Verification = {
   reviewer_note: string | null;
 };
 type QueueFilter = 'pending' | 'approved' | 'rejected';
-type DashboardPage = 'verification' | 'audit' | 'privacy';
+type DashboardPage = 'verification' | 'audit' | 'privacy' | 'operations';
 type PrivacyRequest = {
   id: string;
   user_id: string;
@@ -187,6 +188,7 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
   const [privacyError, setPrivacyError] = useState('');
   const [privacyNotice, setPrivacyNotice] = useState('');
   const [privacyReloadKey, setPrivacyReloadKey] = useState(0);
+  const [operationsReloadKey, setOperationsReloadKey] = useState(0);
 
   async function signOut() {
     try {
@@ -294,17 +296,18 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
           <button type="button" aria-current={page === 'verification' ? 'page' : undefined} className={`section-tab ${page === 'verification' ? 'section-tab-active' : ''}`} onClick={() => setPage('verification')}>Doctor verification</button>
           <button type="button" aria-current={page === 'audit' ? 'page' : undefined} className={`section-tab ${page === 'audit' ? 'section-tab-active' : ''}`} onClick={() => setPage('audit')}>Audit log</button>
           <button type="button" aria-current={page === 'privacy' ? 'page' : undefined} className={`section-tab ${page === 'privacy' ? 'section-tab-active' : ''}`} onClick={() => setPage('privacy')}>Privacy requests</button>
+          <button type="button" aria-current={page === 'operations' ? 'page' : undefined} className={`section-tab ${page === 'operations' ? 'section-tab-active' : ''}`} onClick={() => setPage('operations')}>Operations</button>
         </nav>
         <section className="page-heading">
           <div>
-            <p className="eyebrow">{page === 'verification' ? 'PRACTICE NETWORK' : page === 'audit' ? 'SECURITY & OPERATIONS' : 'USER SUPPORT'}</p>
-            <h1>{page === 'verification' ? 'Doctor verification' : page === 'audit' ? 'Audit log' : 'Privacy requests'}</h1>
-            <p className="muted">{page === 'verification' ? 'Review license information before a doctor appears in patient discovery.' : page === 'audit' ? 'Review administrative actions and associated resource metadata.' : 'Review access, correction, and deletion requests using the approved fulfillment procedure.'}</p>
+            <p className="eyebrow">{page === 'verification' ? 'PRACTICE NETWORK' : page === 'audit' || page === 'operations' ? 'SECURITY & OPERATIONS' : 'USER SUPPORT'}</p>
+            <h1>{page === 'verification' ? 'Doctor verification' : page === 'audit' ? 'Audit log' : page === 'operations' ? 'Operations' : 'Privacy requests'}</h1>
+            <p className="muted">{page === 'verification' ? 'Review license information before a doctor appears in patient discovery.' : page === 'audit' ? 'Review administrative actions and associated resource metadata.' : page === 'operations' ? 'Monitor service health and aggregate operational queues.' : 'Review access, correction, and deletion requests using the approved fulfillment procedure.'}</p>
           </div>
-          {page !== 'privacy' && <button className="button button-secondary" onClick={() => page === 'verification' ? setReloadKey((value) => value + 1) : setAuditReloadKey((value) => value + 1)} disabled={page === 'verification' && loading}>Refresh {page === 'verification' ? 'queue' : 'log'}</button>}
+          {page !== 'privacy' && <button className="button button-secondary" onClick={() => page === 'verification' ? setReloadKey((value) => value + 1) : page === 'audit' ? setAuditReloadKey((value) => value + 1) : setOperationsReloadKey((value) => value + 1)}>Refresh {page === 'verification' ? 'queue' : page === 'audit' ? 'log' : 'summary'}</button>}
         </section>
 
-        {page === 'audit' ? <AuditLogPanel token={session.accessToken} reloadKey={auditReloadKey} /> : page === 'privacy' ? (
+        {page === 'operations' ? <OperationsPanel token={session.accessToken} reloadKey={operationsReloadKey} /> : page === 'audit' ? <AuditLogPanel token={session.accessToken} reloadKey={auditReloadKey} /> : page === 'privacy' ? (
           <section className="queue-panel" aria-label="User privacy requests" aria-busy={privacyLoading}>
             <div className="queue-toolbar">
               <h2>Data access and account requests</h2>

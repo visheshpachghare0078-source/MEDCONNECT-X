@@ -6,10 +6,12 @@ import '../../screens/video_call_screen.dart';
 import '../../services/medconnect_api.dart';
 import '../../widgets/shared_widgets.dart';
 import '../chat/chat_screen.dart';
+import '../appointments/reschedule_time_picker.dart';
 import 'availability_screen.dart';
 import '../prescriptions/doctor_prescriptions_screen.dart';
 import '../records/doctor_records_screen.dart';
 import '../privacy/privacy_request_screen.dart';
+import '../settings/preferences_screen.dart';
 
 class DoctorDashboard extends StatefulWidget {
   const DoctorDashboard({
@@ -18,6 +20,7 @@ class DoctorDashboard extends StatefulWidget {
     required this.user,
     this.initialTab = 0,
     required this.onSignOut,
+    required this.onPreferencesChanged,
     super.key,
   });
 
@@ -26,6 +29,7 @@ class DoctorDashboard extends StatefulWidget {
   final Map<String, dynamic> user;
   final int initialTab;
   final VoidCallback onSignOut;
+  final ValueChanged<Map<String, dynamic>> onPreferencesChanged;
 
   @override
   State<DoctorDashboard> createState() => _DoctorDashboardState();
@@ -389,6 +393,28 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     }
   }
 
+  Future<void> _rescheduleAppointment(Map<String, dynamic> appointment) async {
+    final current = DateTime.parse(appointment['starts_at'] as String).toLocal();
+    final end = DateTime.parse(appointment['ends_at'] as String).toLocal();
+    final slot = await chooseRescheduleTime(context, current, end.difference(current));
+    if (slot == null) return;
+    try {
+      await widget.api.post('appointments/${appointment['id']}/reschedule', token: widget.token, body: {
+        'starts_at': slot.start.toUtc().toIso8601String(), 'ends_at': slot.end.toUtc().toIso8601String(),
+      });
+      _showMessage('Reschedule request sent.');
+      await _load();
+    } on ApiException catch (error) { _showMessage(error.message, isError: true); }
+  }
+
+  Future<void> _answerReschedule(String id, String decision) async {
+    try {
+      await widget.api.patch('appointments/$id/reschedule', token: widget.token, body: {'decision': decision});
+      _showMessage(decision == 'accepted' ? 'New appointment time confirmed.' : 'Reschedule request declined.');
+      await _load();
+    } on ApiException catch (error) { _showMessage(error.message, isError: true); }
+  }
+
   Future<void> _joinVideoCall(Map<String, dynamic> appointment) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -421,6 +447,12 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           user: widget.user,
           onRefresh: _loading ? null : _load,
           onSignOut: widget.onSignOut,
+          onSettings: () async {
+            final updated = await Navigator.of(context).push<Map<String, dynamic>>(
+              MaterialPageRoute(builder: (_) => PreferencesScreen(api: widget.api, token: widget.token)),
+            );
+            if (updated != null) widget.onPreferencesChanged(updated);
+          },
         ),
         bottomNavigationBar: const DashboardTabs(
           tabs: [
@@ -467,6 +499,12 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             subtitle: 'Your professional status at a glance',
           ),
           const SizedBox(height: 16),
+          if (_nextConfirmedAppointment != null)
+            Card(color: const Color(0xffeaf5f2), child: ListTile(
+              leading: const Icon(Icons.notifications_active_outlined),
+              title: const Text('Your next visit'),
+              subtitle: Text('${formatAppointmentTime(_nextConfirmedAppointment!['starts_at'] as String)} · ${_nextConfirmedAppointment!['patient_name']}'),
+            )),
           StatusCard(
             icon: Icons.verified,
             title: 'Your doctor account is verified',
@@ -648,6 +686,12 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         ),
       ],
     );
+  }
+
+  Map<String, dynamic>? get _nextConfirmedAppointment {
+    final upcoming = _appointments.where((item) => item['status'] == 'confirmed' && DateTime.tryParse(item['starts_at'] as String)?.isAfter(DateTime.now()) == true).toList()
+      ..sort((a, b) => DateTime.parse(a['starts_at'] as String).compareTo(DateTime.parse(b['starts_at'] as String)));
+    return upcoming.isEmpty ? null : upcoming.first;
   }
 
   Widget _buildRequests() {
@@ -915,6 +959,16 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                                 ),
                               ),
                             ] else ...[
+                              if (appointment['proposed_starts_at'] != null) ...[
+                                Text('Proposed: ${formatAppointmentTime(appointment['proposed_starts_at'] as String)}'),
+                                TextButton(onPressed: () => _answerReschedule(appointment['id'] as String, 'declined'), child: const Text('Decline change')),
+                                FilledButton(onPressed: () => _answerReschedule(appointment['id'] as String, 'accepted'), child: const Text('Accept change')),
+                              ] else
+                              TextButton.icon(
+                                onPressed: () => _rescheduleAppointment(appointment),
+                                icon: const Icon(Icons.edit_calendar_outlined),
+                                label: const Text('Request new time'),
+                              ),
                               FilledButton.icon(
                                 onPressed: () => _joinVideoCall(appointment),
                                 icon: const Icon(Icons.video_call_outlined),

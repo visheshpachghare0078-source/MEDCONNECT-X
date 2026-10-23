@@ -14,6 +14,7 @@ from .profile import router as profile_router
 from .privacy_requests import router as privacy_requests_router
 from .prescriptions import router as prescriptions_router
 from .system import router as system_router
+from .operations import router as operations_router
 
 __all__ = [
     "auth_router",
@@ -30,6 +31,7 @@ __all__ = [
     "privacy_requests_router",
     "prescriptions_router",
     "system_router",
+    "operations_router",
 ]
 
 from .staging_admin import router as staging_admin_router

@@ -26,6 +26,10 @@ class ChatMessage(Base):
         String(64), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     body: Mapped[str] = mapped_column(Text, nullable=False)
+    attachment_document_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("medical_record_documents.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

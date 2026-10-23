@@ -10,10 +10,12 @@ from sqlalchemy.orm import Session
 from app.db.session import SessionLocal, init_db
 from app.models.care_connection import CareConnection
 from app.models.chat_message import ChatMessage
+from app.models.medical_record import MedicalRecord
+from app.models.medical_record_document import MedicalRecordDocument
 from app.models.revoked_access_token import RevokedAccessToken
 from app.models.user import User
 from app.repositories.chat_message_repository import ChatMessageRepository
-from app.schemas.chat import ChatMessageResponse
+from app.schemas.chat import ChatAttachmentOption, ChatMessageResponse
 from app.services.audit_service import AuditService
 from app.services.errors import ResourceNotFoundError
 from app.services.notification_service import NotificationService
@@ -68,16 +70,31 @@ class ChatService:
         cls,
         user: User,
         connection_id: str,
-        body: str,
+        body: str | None,
+        attachment_document_id: str | None = None,
     ) -> ChatMessageResponse:
         init_db()
         with SessionLocal() as session:
             connection = cls._require_active_participant(session, user.id, connection_id)
+            document = None
+            if attachment_document_id:
+                document = (
+                    session.query(MedicalRecordDocument)
+                    .join(MedicalRecord, MedicalRecord.id == MedicalRecordDocument.medical_record_id)
+                    .filter(
+                        MedicalRecordDocument.id == attachment_document_id,
+                        MedicalRecord.patient_id == connection.patient_id,
+                        (MedicalRecordDocument.expires_at.is_(None) | (MedicalRecordDocument.expires_at > datetime.now(timezone.utc))),
+                    ).one_or_none()
+                )
+                if document is None:
+                    raise ResourceNotFoundError("Available medical document not found.")
             message = ChatMessage(
                 id=str(uuid4()),
                 connection_id=connection_id,
                 sender_id=user.id,
-                body=body,
+                body=body or "",
+                attachment_document_id=attachment_document_id,
             )
             AuditService.record(
                 session,
@@ -101,6 +118,43 @@ class ChatService:
             event="chat_message",
         )
         return response
+
+    @classmethod
+    def list_attachable_documents(cls, user: User, connection_id: str) -> list[ChatAttachmentOption]:
+        init_db()
+        with SessionLocal() as session:
+            connection = cls._require_active_participant(session, user.id, connection_id)
+            rows = (
+                session.query(MedicalRecordDocument, MedicalRecord)
+                .join(MedicalRecord, MedicalRecord.id == MedicalRecordDocument.medical_record_id)
+                .filter(
+                    MedicalRecord.patient_id == connection.patient_id,
+                    (MedicalRecordDocument.expires_at.is_(None) | (MedicalRecordDocument.expires_at > datetime.now(timezone.utc))),
+                )
+                .order_by(MedicalRecordDocument.created_at.desc())
+                .limit(100).all()
+            )
+            return [ChatAttachmentOption(
+                document_id=doc.id, medical_record_id=record.id, record_title=record.title,
+                content_type=doc.content_type, size_bytes=doc.size_bytes,
+                created_at=cls._utc(doc.created_at),
+            ) for doc, record in rows]
+
+    @classmethod
+    def mark_read(cls, user: User, connection_id: str) -> int:
+        init_db()
+        with SessionLocal() as session:
+            cls._require_active_participant(session, user.id, connection_id)
+            now = datetime.now(timezone.utc)
+            count = session.query(ChatMessage).filter(
+                ChatMessage.connection_id == connection_id,
+                ChatMessage.sender_id != user.id,
+                ChatMessage.read_at.is_(None),
+            ).update({ChatMessage.read_at: now}, synchronize_session=False)
+            if count:
+                AuditService.record(session, actor_user_id=user.id, action="chat.messages_read", resource_type="care_connection", resource_id=connection_id)
+            session.commit()
+            return count
 
     @staticmethod
     def _require_active_participant(
@@ -131,6 +185,14 @@ class ChatService:
             connection_id=message.connection_id,
             sender_id=message.sender_id,
             sender_name=sender.full_name or ("Doctor" if sender.role == "doctor" else "Patient"),
-            body=message.body,
+            body=message.body or None,
             created_at=created_at.astimezone(timezone.utc),
+            read_at=cls._utc(message.read_at) if message.read_at else None,
+            attachment_document_id=message.attachment_document_id,
+            attachment_medical_record_id=(session.get(MedicalRecordDocument, message.attachment_document_id).medical_record_id if message.attachment_document_id and session.get(MedicalRecordDocument, message.attachment_document_id) else None),
+            attachment_content_type=(session.get(MedicalRecordDocument, message.attachment_document_id).content_type if message.attachment_document_id and session.get(MedicalRecordDocument, message.attachment_document_id) else None),
         )
+
+    @staticmethod
+    def _utc(value: datetime) -> datetime:
+        return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)

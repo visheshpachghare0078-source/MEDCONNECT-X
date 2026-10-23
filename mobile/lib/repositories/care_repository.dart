@@ -14,6 +14,7 @@ class CareRepository {
     String? nameQuery,
     int limit = 25,
     String? afterDoctorId,
+    int? availableWeekday,
     CancelToken? cancelToken,
   }) async => _readList(
     'doctors',
@@ -25,6 +26,7 @@ class CareRepository {
         nameQuery?.trim().isNotEmpty == true ? nameQuery!.trim() : null,
       ),
       ..._optionalParameter('after_doctor_id', afterDoctorId),
+      ..._optionalParameter('available_weekday', availableWeekday),
     },
     cancelToken: cancelToken,
   );

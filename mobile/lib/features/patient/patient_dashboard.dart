@@ -9,7 +9,9 @@ import '../../widgets/medical_record_card.dart';
 import '../../widgets/prescription_card.dart';
 import '../../widgets/shared_widgets.dart';
 import '../chat/chat_screen.dart';
+import '../appointments/reschedule_time_picker.dart';
 import '../privacy/privacy_request_screen.dart';
+import '../settings/preferences_screen.dart';
 
 class PatientDashboard extends StatefulWidget {
   const PatientDashboard({
@@ -18,6 +20,7 @@ class PatientDashboard extends StatefulWidget {
     required this.user,
     this.initialTab = 0,
     required this.onSignOut,
+    required this.onPreferencesChanged,
     super.key,
   });
 
@@ -26,6 +29,7 @@ class PatientDashboard extends StatefulWidget {
   final Map<String, dynamic> user;
   final int initialTab;
   final VoidCallback onSignOut;
+  final ValueChanged<Map<String, dynamic>> onPreferencesChanged;
 
   @override
   State<PatientDashboard> createState() => _PatientDashboardState();
@@ -56,6 +60,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
   bool _loading = true;
   String? _error;
   String? _busyId;
+  int? _availableWeekday;
 
   @override
   void initState() {
@@ -89,6 +94,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
       final careRepository = CareRepository(widget.api, widget.token);
       final doctorsFuture = careRepository.listDoctors(
         nameQuery: query,
+        availableWeekday: _availableWeekday,
         limit: 25,
         cancelToken: doctorSearchCancelToken,
       );
@@ -560,6 +566,28 @@ class _PatientDashboardState extends State<PatientDashboard> {
     }
   }
 
+  Future<void> _rescheduleAppointment(Map<String, dynamic> appointment) async {
+    final current = DateTime.parse(appointment['starts_at'] as String).toLocal();
+    final end = DateTime.parse(appointment['ends_at'] as String).toLocal();
+    final slot = await chooseRescheduleTime(context, current, end.difference(current));
+    if (slot == null) return;
+    try {
+      await widget.api.post('appointments/${appointment['id']}/reschedule', token: widget.token, body: {
+        'starts_at': slot.start.toUtc().toIso8601String(), 'ends_at': slot.end.toUtc().toIso8601String(),
+      });
+      _showMessage('Reschedule request sent.');
+      await _load();
+    } on ApiException catch (error) { _showMessage(error.message, isError: true); }
+  }
+
+  Future<void> _answerReschedule(String id, String decision) async {
+    try {
+      await widget.api.patch('appointments/$id/reschedule', token: widget.token, body: {'decision': decision});
+      _showMessage(decision == 'accepted' ? 'New appointment time confirmed.' : 'Reschedule request declined.');
+      await _load();
+    } on ApiException catch (error) { _showMessage(error.message, isError: true); }
+  }
+
   Future<void> _joinVideoCall(Map<String, dynamic> appointment) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -727,6 +755,12 @@ class _PatientDashboardState extends State<PatientDashboard> {
           user: widget.user,
           onRefresh: _loading ? null : _load,
           onSignOut: widget.onSignOut,
+          onSettings: () async {
+            final updated = await Navigator.of(context).push<Map<String, dynamic>>(
+              MaterialPageRoute(builder: (_) => PreferencesScreen(api: widget.api, token: widget.token)),
+            );
+            if (updated != null) widget.onPreferencesChanged(updated);
+          },
         ),
         bottomNavigationBar: const DashboardTabs(
           tabs: [
@@ -777,6 +811,30 @@ class _PatientDashboardState extends State<PatientDashboard> {
             title: 'Find care that fits you',
             subtitle:
                 'Connect with verified doctors and keep your care team close.',
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int?>(
+            value: _availableWeekday,
+            decoration: const InputDecoration(labelText: 'Availability'),
+            items: const [
+              DropdownMenuItem<int?>(value: null, child: Text('Any day')),
+              DropdownMenuItem<int?>(value: 0, child: Text('Monday')),
+              DropdownMenuItem<int?>(value: 1, child: Text('Tuesday')),
+              DropdownMenuItem<int?>(value: 2, child: Text('Wednesday')),
+              DropdownMenuItem<int?>(value: 3, child: Text('Thursday')),
+              DropdownMenuItem<int?>(value: 4, child: Text('Friday')),
+              DropdownMenuItem<int?>(value: 5, child: Text('Saturday')),
+              DropdownMenuItem<int?>(value: 6, child: Text('Sunday')),
+            ],
+            onChanged: (value) => setState(() => _availableWeekday = value),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.filter_alt_outlined),
+              label: const Text('Apply availability filter'),
+            ),
           ),
           const SizedBox(height: 20),
           TextField(
@@ -918,6 +976,12 @@ class _PatientDashboardState extends State<PatientDashboard> {
           subtitle: 'Track the status of your care connections',
         ),
         const SizedBox(height: 16),
+        if (_nextConfirmedAppointment != null)
+          Card(color: const Color(0xffeaf5f2), child: ListTile(
+            leading: const Icon(Icons.notifications_active_outlined),
+            title: const Text('Your next visit'),
+            subtitle: Text('${formatAppointmentTime(_nextConfirmedAppointment!['starts_at'] as String)} · ${_nextConfirmedAppointment!['doctor_name']}'),
+          )),
         if (_requests.isEmpty)
           const EmptyCard(
             icon: Icons.outgoing_mail,
@@ -952,6 +1016,12 @@ class _PatientDashboardState extends State<PatientDashboard> {
       ],
     ),
   );
+
+  Map<String, dynamic>? get _nextConfirmedAppointment {
+    final upcoming = _appointments.where((item) => item['status'] == 'confirmed' && DateTime.tryParse(item['starts_at'] as String)?.isAfter(DateTime.now()) == true).toList()
+      ..sort((a, b) => DateTime.parse(a['starts_at'] as String).compareTo(DateTime.parse(b['starts_at'] as String)));
+    return upcoming.isEmpty ? null : upcoming.first;
+  }
 
   Widget _buildConnections() => RefreshIndicator(
     onRefresh: _load,
@@ -1065,6 +1135,22 @@ class _PatientDashboardState extends State<PatientDashboard> {
                         label: const Text('Join video call'),
                       ),
                     ),
+                  if (appointment['proposed_starts_at'] != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Proposed time: ${formatAppointmentTime(appointment['proposed_starts_at'] as String)}'),
+                        Wrap(alignment: WrapAlignment.end, children: [
+                          TextButton(onPressed: () => _answerReschedule(appointment['id'] as String, 'declined'), child: const Text('Decline change')),
+                          FilledButton(onPressed: () => _answerReschedule(appointment['id'] as String, 'accepted'), child: const Text('Accept change')),
+                        ]),
+                      ]),
+                    ),
+                  if (appointment['status'] == 'confirmed' && appointment['proposed_starts_at'] == null)
+                    Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                      onPressed: () => _rescheduleAppointment(appointment),
+                      icon: const Icon(Icons.edit_calendar_outlined), label: const Text('Request new time'),
+                    )),
                   if (appointment['status'] == 'confirmed' &&
                       DateTime.parse(appointment['ends_at'] as String)
                           .isBefore(DateTime.now()))

@@ -7,6 +7,7 @@ from .audit_event import AuditEvent
 from .care_connection import CareConnection
 from .chat_message import ChatMessage
 from .device_token import DeviceToken
+from .notification_delivery import NotificationDelivery
 from .doctor_verification import DoctorVerification
 from .doctor_availability import DoctorAvailability
 from .medical_record import MedicalRecord
@@ -18,6 +19,7 @@ from .profile import Profile
 from .rate_limit_bucket import RateLimitBucket
 from .revoked_access_token import RevokedAccessToken
 from .user import User
+from .user_preference import UserPreference
 
 __all__ = [
     "Appointment",
@@ -27,6 +29,7 @@ __all__ = [
     "CareConnection",
     "ChatMessage",
     "DeviceToken",
+    "NotificationDelivery",
     "DoctorVerification",
     "DoctorAvailability",
     "MedicalRecord",
@@ -38,4 +41,5 @@ __all__ = [
     "RateLimitBucket",
     "RevokedAccessToken",
     "User",
+    "UserPreference",
 ]

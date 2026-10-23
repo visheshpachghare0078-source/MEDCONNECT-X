@@ -50,6 +50,8 @@ def init_db() -> None:
         password_reset_token,
         prescription,
         privacy_request,
+        user_preference,
+        notification_delivery,
         profile,
         rate_limit_bucket,
         revoked_access_token,

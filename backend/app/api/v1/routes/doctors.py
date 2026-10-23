@@ -35,6 +35,7 @@ def list_verified_doctors(
     specialty: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=25, ge=1, le=100),
     after_doctor_id: str | None = Query(default=None, min_length=1, max_length=64),
+    available_weekday: int | None = Query(default=None, ge=0, le=6),
     current_user: User = Depends(require_roles("patient", "doctor")),
 ) -> list[DoctorDirectoryItem]:
     """List verified doctors without exposing credential numbers or email addresses."""
@@ -49,6 +50,7 @@ def list_verified_doctors(
         specialty=specialty,
         limit=limit,
         after_doctor_id=after_doctor_id,
+        available_weekday=available_weekday,
     )
 
 

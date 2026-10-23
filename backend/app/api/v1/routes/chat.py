@@ -11,7 +11,7 @@ from app.core.deps import get_current_user, require_roles
 from app.core.security import decode_access_token
 from app.core.rate_limit import enforce_user_rate_limit
 from app.models.user import User
-from app.schemas.chat import ChatMessageCreate, ChatMessageResponse
+from app.schemas.chat import ChatAttachmentOption, ChatMessageCreate, ChatMessageResponse, ChatReadResponse
 from app.services.chat_realtime import chat_realtime
 from app.services.chat_service import ChatService
 from app.services.errors import ResourceNotFoundError
@@ -111,11 +111,33 @@ async def send_message(
             window_seconds=settings.chat_send_user_rate_window_seconds,
         )
         message = await run_in_threadpool(
-            ChatService.send_message, user, connection_id, payload.body
+            ChatService.send_message, user, connection_id, payload.body, payload.attachment_document_id
         )
         # Include only the normal message response; subscribers are authorized
         # participants on this accepted connection.
         await chat_realtime.publish(connection_id, message.model_dump(mode="json"))
         return message
+    except ResourceNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.get("/connections/{connection_id}/documents", response_model=list[ChatAttachmentOption], tags=["chat"])
+def list_chat_documents(
+    connection_id: str,
+    user: User = Depends(require_roles("patient", "doctor")),
+) -> list[ChatAttachmentOption]:
+    try:
+        return ChatService.list_attachable_documents(user, connection_id)
+    except ResourceNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.post("/connections/{connection_id}/messages/read", response_model=ChatReadResponse, tags=["chat"])
+def mark_messages_read(
+    connection_id: str,
+    user: User = Depends(require_roles("patient", "doctor")),
+) -> ChatReadResponse:
+    try:
+        return ChatReadResponse(updated_count=ChatService.mark_read(user, connection_id))
     except ResourceNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

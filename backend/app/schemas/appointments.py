@@ -37,6 +37,31 @@ class AppointmentDecision(BaseModel):
     decision: Literal["confirmed", "declined"]
 
 
+class AppointmentRescheduleCreate(BaseModel):
+    starts_at: datetime
+    ends_at: datetime
+
+    @field_validator("starts_at", "ends_at")
+    @classmethod
+    def require_timezone_and_normalize(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("Appointment times must include a timezone.")
+        return value.astimezone(timezone.utc)
+
+    @model_validator(mode="after")
+    def validate_interval(self) -> "AppointmentRescheduleCreate":
+        if self.starts_at <= datetime.now(timezone.utc):
+            raise ValueError("Appointment start time must be in the future.")
+        duration = self.ends_at - self.starts_at
+        if duration.total_seconds() <= 0 or duration.total_seconds() > 8 * 60 * 60:
+            raise ValueError("Choose a valid appointment duration of up to 8 hours.")
+        return self
+
+
+class AppointmentRescheduleDecision(BaseModel):
+    decision: Literal["accepted", "declined"]
+
+
 class AppointmentResponse(BaseModel):
     id: str
     connection_id: str
@@ -51,3 +76,6 @@ class AppointmentResponse(BaseModel):
     created_at: datetime
     responded_at: datetime | None = None
     cancelled_at: datetime | None = None
+    proposed_starts_at: datetime | None = None
+    proposed_ends_at: datetime | None = None
+    schedule_version: int = 0

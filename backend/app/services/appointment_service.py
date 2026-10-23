@@ -18,7 +18,11 @@ from app.models.user import User
 from app.repositories.appointment_repository import AppointmentRepository
 from app.repositories.doctor_verification_repository import DoctorVerificationRepository
 from app.repositories.user_repository import UserRepository
-from app.schemas.appointments import AppointmentCreate, AppointmentResponse
+from app.schemas.appointments import (
+    AppointmentCreate,
+    AppointmentResponse,
+    AppointmentRescheduleCreate,
+)
 from app.services.audit_service import AuditService
 from app.services.errors import ConflictError, ResourceNotFoundError
 from app.services.notification_service import NotificationService
@@ -142,14 +146,7 @@ class AppointmentService:
                 if appointment_start.tzinfo is None:
                     appointment_start = appointment_start.replace(tzinfo=timezone.utc)
                 for participant_id in (appointment.patient_id, appointment.doctor_id):
-                    for lead_minutes in (1440, 60):
-                        scheduled_for = appointment_start - timedelta(minutes=lead_minutes)
-                        if scheduled_for > now:
-                            session.add(AppointmentReminder(
-                                id=str(uuid4()), appointment_id=appointment.id,
-                                user_id=participant_id, minutes_before=lead_minutes,
-                                scheduled_for=scheduled_for,
-                            ))
+                    cls._add_reminders(session, appointment, participant_id, appointment_start, now)
             AuditService.record(
                 session,
                 actor_user_id=doctor.id,
@@ -165,6 +162,116 @@ class AppointmentService:
             response.patient_id,
             title="Appointment update",
             body="Your doctor confirmed the appointment." if decision == "confirmed" else "Your doctor declined the appointment.",
+            event="appointment_updated",
+        )
+        return response
+
+    @classmethod
+    def request_reschedule(
+        cls, user: User, appointment_id: str, payload: AppointmentRescheduleCreate
+    ) -> AppointmentResponse:
+        cls.initialize()
+        with SessionLocal() as session:
+            repository = AppointmentRepository(session)
+            appointment = repository.get_by_id(appointment_id)
+            if appointment is None or user.id not in {appointment.patient_id, appointment.doctor_id}:
+                raise ResourceNotFoundError("Appointment not found.")
+            if appointment.status != "confirmed":
+                raise ConflictError("Only confirmed appointments can be rescheduled.")
+            if appointment.proposed_starts_at is not None:
+                raise ConflictError("A reschedule request is already awaiting a response.")
+            connection = session.get(CareConnection, appointment.connection_id)
+            if connection is None or connection.status != "accepted":
+                raise ConflictError("The care connection is no longer active.")
+            cls._require_available(session, appointment.doctor_id, payload.starts_at, payload.ends_at)
+            if repository.doctor_has_conflict(
+                appointment.doctor_id,
+                payload.starts_at,
+                payload.ends_at,
+                exclude_id=appointment.id,
+            ):
+                raise ConflictError("The proposed time overlaps another confirmed appointment.")
+            appointment.proposed_starts_at = payload.starts_at
+            appointment.proposed_ends_at = payload.ends_at
+            AuditService.record(
+                session,
+                actor_user_id=user.id,
+                action="appointment.reschedule_requested",
+                resource_type="appointment",
+                resource_id=appointment.id,
+            )
+            session.commit()
+            session.refresh(appointment)
+            response = cls._response(session, appointment)
+            recipient_id = appointment.doctor_id if user.id == appointment.patient_id else appointment.patient_id
+        NotificationService.send_to_user(
+            recipient_id,
+            title="Appointment change requested",
+            body="Your care team has proposed a new appointment time.",
+            event="appointment_reschedule",
+        )
+        return response
+
+    @classmethod
+    def respond_to_reschedule(
+        cls, user: User, appointment_id: str, decision: str
+    ) -> AppointmentResponse:
+        cls.initialize()
+        with SessionLocal() as session:
+            repository = AppointmentRepository(session)
+            appointment = repository.get_by_id(appointment_id)
+            if appointment is None or user.id not in {appointment.patient_id, appointment.doctor_id}:
+                raise ResourceNotFoundError("Appointment not found.")
+            if appointment.status != "confirmed" or appointment.proposed_starts_at is None or appointment.proposed_ends_at is None:
+                raise ConflictError("There is no pending reschedule request.")
+            if appointment.proposed_starts_at <= datetime.now(timezone.utc):
+                appointment.proposed_starts_at = None
+                appointment.proposed_ends_at = None
+                session.commit()
+                raise ConflictError("The proposed appointment time has passed.")
+            if decision == "accepted":
+                cls._require_available(
+                    session,
+                    appointment.doctor_id,
+                    appointment.proposed_starts_at,
+                    appointment.proposed_ends_at,
+                )
+                if repository.doctor_has_conflict(
+                    appointment.doctor_id,
+                    appointment.proposed_starts_at,
+                    appointment.proposed_ends_at,
+                    exclude_id=appointment.id,
+                ):
+                    raise ConflictError("The proposed time now overlaps another confirmed appointment.")
+                appointment.starts_at = appointment.proposed_starts_at
+                appointment.ends_at = appointment.proposed_ends_at
+                appointment.schedule_version += 1
+                now = datetime.now(timezone.utc)
+                session.query(AppointmentReminder).filter(
+                    AppointmentReminder.appointment_id == appointment.id,
+                    AppointmentReminder.sent_at.is_(None),
+                ).update({AppointmentReminder.sent_at: now}, synchronize_session=False)
+                for participant_id in (appointment.patient_id, appointment.doctor_id):
+                    cls._add_reminders(
+                        session, appointment, participant_id, appointment.starts_at, now
+                    )
+            appointment.proposed_starts_at = None
+            appointment.proposed_ends_at = None
+            AuditService.record(
+                session,
+                actor_user_id=user.id,
+                action=f"appointment.reschedule_{decision}",
+                resource_type="appointment",
+                resource_id=appointment.id,
+            )
+            session.commit()
+            session.refresh(appointment)
+            response = cls._response(session, appointment)
+            other_user_id = appointment.doctor_id if user.id == appointment.patient_id else appointment.patient_id
+        NotificationService.send_to_user(
+            other_user_id,
+            title="Appointment change update",
+            body="A proposed appointment time was accepted." if decision == "accepted" else "A proposed appointment time was declined.",
             event="appointment_updated",
         )
         return response
@@ -226,7 +333,44 @@ class AppointmentService:
             created_at=AppointmentService._utc(appointment.created_at),
             responded_at=AppointmentService._utc_optional(appointment.responded_at),
             cancelled_at=AppointmentService._utc_optional(appointment.cancelled_at),
+            proposed_starts_at=AppointmentService._utc_optional(appointment.proposed_starts_at),
+            proposed_ends_at=AppointmentService._utc_optional(appointment.proposed_ends_at),
+            schedule_version=appointment.schedule_version,
         )
+
+    @staticmethod
+    def _add_reminders(
+        session: Session,
+        appointment: Appointment,
+        user_id: str,
+        starts_at: datetime,
+        now: datetime,
+    ) -> None:
+        for lead_minutes in (1440, 60):
+            scheduled_for = starts_at - timedelta(minutes=lead_minutes)
+            if scheduled_for > now:
+                session.add(AppointmentReminder(
+                    id=str(uuid4()), appointment_id=appointment.id, user_id=user_id,
+                    minutes_before=lead_minutes, schedule_version=appointment.schedule_version,
+                    scheduled_for=scheduled_for,
+                ))
+
+    @staticmethod
+    def _require_available(
+        session: Session, doctor_id: str, starts_at: datetime, ends_at: datetime
+    ) -> None:
+        availability = session.query(DoctorAvailability).filter_by(doctor_id=doctor_id).all()
+        if not availability:
+            return
+        fits = any(
+            (local_start := starts_at.astimezone(ZoneInfo(block.timezone))).weekday() == block.weekday
+            and (local_end := ends_at.astimezone(ZoneInfo(block.timezone))).date() == local_start.date()
+            and local_start.strftime("%H:%M") >= block.starts_at
+            and local_end.strftime("%H:%M") <= block.ends_at
+            for block in availability
+        )
+        if not fits:
+            raise ConflictError("Requested time is outside the doctor's published availability.")
 
     @staticmethod
     def _utc(value: datetime) -> datetime:

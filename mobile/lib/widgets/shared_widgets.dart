@@ -23,12 +23,14 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.user,
     required this.onRefresh,
     required this.onSignOut,
+    this.onSettings,
     super.key,
   });
 
   final Map<String, dynamic> user;
   final VoidCallback? onRefresh;
   final VoidCallback onSignOut;
+  final VoidCallback? onSettings;
 
   @override
   Size get preferredSize => const Size.fromHeight(68);
@@ -73,6 +75,12 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
         ],
       ),
       actions: [
+        if (onSettings != null)
+          IconButton.filledTonal(
+            tooltip: 'Preferences',
+            onPressed: onSettings,
+            icon: const Icon(Icons.tune_rounded),
+          ),
         IconButton.filledTonal(
           tooltip: 'Refresh',
           onPressed: onRefresh,

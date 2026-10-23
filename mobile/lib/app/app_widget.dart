@@ -32,6 +32,9 @@ class _MedConnectAppState extends State<MedConnectApp> {
   int _notificationRevision = 0;
   String? _pendingNotificationEvent;
   String? _pendingNotificationText;
+  Map<String, dynamic> _preferences = const {
+    'locale': 'en', 'large_text': false, 'high_contrast': false,
+  };
 
   @override
   void initState() {
@@ -141,6 +144,20 @@ class _MedConnectAppState extends State<MedConnectApp> {
       _notifications ??= FirebaseMessagingService();
       unawaited(_notifications!.registerDevice(api: _api, accessToken: token));
     }
+    unawaited(_loadPreferences(token));
+  }
+
+  Future<void> _loadPreferences(String token) async {
+    try {
+      final result = await _api.get('preferences', token: token);
+      if (mounted && token == _token) setState(() => _preferences = Map<String, dynamic>.from(result as Map));
+    } catch (_) {
+      // Preferences are optional for an existing account or temporarily offline.
+    }
+  }
+
+  void _updatePreferences(Map<String, dynamic> value) {
+    if (mounted) setState(() => _preferences = value);
   }
 
   void _signOut() {
@@ -151,6 +168,7 @@ class _MedConnectAppState extends State<MedConnectApp> {
     setState(() {
       _token = null;
       _user = null;
+      _preferences = const {'locale': 'en', 'large_text': false, 'high_contrast': false};
       _notificationTab = null;
       _pendingNotificationEvent = null;
       _pendingNotificationText = null;
@@ -186,7 +204,8 @@ class _MedConnectAppState extends State<MedConnectApp> {
       scaffoldMessengerKey: _messengerKey,
       title: 'MEDCONNECT X',
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      supportedLocales: const [Locale('en'), Locale('en', 'IN')],
+      supportedLocales: const [Locale('en'), Locale('en', 'IN'), Locale('hi'), Locale('mr')],
+      locale: Locale(_preferences['locale'] as String? ?? 'en'),
       theme: ThemeData(
         colorScheme:
             ColorScheme.fromSeed(
@@ -352,6 +371,21 @@ class _MedConnectAppState extends State<MedConnectApp> {
           ),
         ),
       ),
+      builder: (context, child) {
+        final baseTheme = Theme.of(context);
+        final highContrast = _preferences['high_contrast'] as bool? ?? false;
+        final effectiveTheme = highContrast
+            ? baseTheme.copyWith(colorScheme: baseTheme.colorScheme.copyWith(
+                primary: const Color(0xff00514d), secondary: const Color(0xff102e43),
+                outline: const Color(0xff526970), onSurface: const Color(0xff071d29),
+              ))
+            : baseTheme;
+        final scale = (_preferences['large_text'] as bool? ?? false) ? 1.15 : 1.0;
+        return Theme(data: effectiveTheme, child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale), highContrast: highContrast),
+          child: child ?? const SizedBox.shrink(),
+        ));
+      },
       home: _token == null || _user == null
           ? AuthScreen(api: _api, onAuthenticated: _signIn)
           : _user!['role'] == 'doctor'
@@ -362,6 +396,7 @@ class _MedConnectAppState extends State<MedConnectApp> {
               user: _user!,
               initialTab: _notificationTab ?? 0,
               onSignOut: _signOut,
+              onPreferencesChanged: _updatePreferences,
             )
           : PatientDashboard(
               key: ValueKey('dashboard-$_notificationRevision'),
@@ -370,6 +405,7 @@ class _MedConnectAppState extends State<MedConnectApp> {
               user: _user!,
               initialTab: _notificationTab ?? 0,
               onSignOut: _signOut,
+              onPreferencesChanged: _updatePreferences,
             ),
     );
   }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from uuid import uuid4
 
 import firebase_admin
 from firebase_admin import messaging
@@ -10,7 +11,9 @@ from sqlalchemy import select
 
 from app.db.session import SessionLocal, init_db
 from app.models.device_token import DeviceToken
+from app.models.notification_delivery import NotificationDelivery
 from app.models.user import User
+from app.models.user_preference import UserPreference
 
 logger = logging.getLogger(__name__)
 
@@ -48,10 +51,22 @@ class NotificationService:
         event: str | None = None,
     ) -> None:
         """Send a generic notification without including care details."""
+        event_key = event or "general"
+        with SessionLocal() as session:
+            preferences = session.get(UserPreference, user_id)
+            enabled = preferences is None or preferences.push_notifications_enabled
+            if preferences is not None and event == "appointment_reminder":
+                enabled = enabled and preferences.appointment_reminders_enabled
+            if preferences is not None and event == "chat_message":
+                enabled = enabled and preferences.message_notifications_enabled
+        if not enabled:
+            cls._record_delivery(user_id, event_key, "disabled")
+            return
         try:
             firebase_admin.get_app()
         except ValueError:
             # Firebase is optional in local environments without credentials.
+            cls._record_delivery(user_id, event_key, "unavailable")
             return
 
         init_db()
@@ -60,6 +75,11 @@ class NotificationService:
                 select(DeviceToken.token).where(DeviceToken.user_id == user_id)
             ).all()
 
+        if not tokens:
+            cls._record_delivery(user_id, event_key, "no_device")
+            return
+
+        delivered = False
         for token in tokens:
             try:
                 messaging.send(
@@ -69,6 +89,19 @@ class NotificationService:
                         data={"event": event} if event else None,
                     )
                 )
+                delivered = True
             except Exception:
                 # Delivery failures must not undo a committed connection change.
                 logger.warning("Firebase notification delivery failed.")
+        cls._record_delivery(user_id, event_key, "sent" if delivered else "failed")
+
+    @staticmethod
+    def _record_delivery(user_id: str, event: str, result: str) -> None:
+        try:
+            with SessionLocal() as session:
+                session.add(NotificationDelivery(
+                    id=str(uuid4()), user_id=user_id, event=event, status=result
+                ))
+                session.commit()
+        except Exception:
+            logger.warning("Notification delivery outcome could not be recorded.")

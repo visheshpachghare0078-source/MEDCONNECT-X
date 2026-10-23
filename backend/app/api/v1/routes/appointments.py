@@ -8,7 +8,10 @@ from app.core.config import settings
 from app.core.deps import require_roles
 from app.core.rate_limit import enforce_user_rate_limit
 from app.models.user import User
-from app.schemas.appointments import AppointmentCreate, AppointmentDecision, AppointmentResponse
+from app.schemas.appointments import (
+    AppointmentCreate, AppointmentDecision, AppointmentResponse,
+    AppointmentRescheduleCreate, AppointmentRescheduleDecision,
+)
 from app.schemas.video_calls import VideoCallSessionResponse
 from app.services.appointment_service import AppointmentService
 from app.services.errors import (
@@ -98,6 +101,34 @@ def cancel_appointment(
 ) -> AppointmentResponse:
     try:
         return AppointmentService.cancel(user, appointment_id)
+    except ResourceNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.post("/appointments/{appointment_id}/reschedule", response_model=AppointmentResponse, tags=["appointments"])
+def request_reschedule(
+    appointment_id: str,
+    payload: AppointmentRescheduleCreate,
+    user: User = Depends(require_roles("patient", "doctor")),
+) -> AppointmentResponse:
+    try:
+        return AppointmentService.request_reschedule(user, appointment_id, payload)
+    except ResourceNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.patch("/appointments/{appointment_id}/reschedule", response_model=AppointmentResponse, tags=["appointments"])
+def respond_to_reschedule(
+    appointment_id: str,
+    payload: AppointmentRescheduleDecision,
+    user: User = Depends(require_roles("patient", "doctor")),
+) -> AppointmentResponse:
+    try:
+        return AppointmentService.respond_to_reschedule(user, appointment_id, payload.decision)
     except ResourceNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ConflictError as exc:

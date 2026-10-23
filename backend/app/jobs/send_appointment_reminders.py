@@ -29,6 +29,7 @@ def send_due_reminders(*, limit: int = 250) -> int:
                 AppointmentReminder.sent_at.is_(None),
                 AppointmentReminder.scheduled_for <= now,
                 Appointment.status == "confirmed",
+                Appointment.proposed_starts_at.is_(None),
             )
             .order_by(AppointmentReminder.scheduled_for, AppointmentReminder.id)
             .limit(limit)

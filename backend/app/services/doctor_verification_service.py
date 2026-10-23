@@ -16,6 +16,7 @@ from app.models.doctor_verification import DoctorVerification
 from app.models.appointment_feedback import AppointmentFeedback
 from app.models.profile import Profile
 from app.models.user import User
+from app.models.doctor_availability import DoctorAvailability
 from app.repositories.doctor_verification_repository import DoctorVerificationRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.verification import (
@@ -163,6 +164,7 @@ class DoctorVerificationService:
         specialty: str | None,
         limit: int,
         after_doctor_id: str | None = None,
+        available_weekday: int | None = None,
     ) -> list[DoctorDirectoryItem]:
         cls.initialize()
         interpreted_specialty = (
@@ -192,6 +194,11 @@ class DoctorVerificationService:
                 statement = statement.filter(
                     DoctorVerification.specialty.ilike(f"%{specialty.strip()}%")
                 )
+            if available_weekday is not None:
+                statement = statement.join(
+                    DoctorAvailability,
+                    DoctorAvailability.doctor_id == User.id,
+                ).filter(DoctorAvailability.weekday == available_weekday).distinct()
             feedback = (
                 session.query(
                     AppointmentFeedback.doctor_id.label("doctor_id"),
