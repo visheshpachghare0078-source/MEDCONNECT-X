@@ -114,14 +114,41 @@ class MedConnectApi {
       return response.data;
     } on DioException catch (error) {
       if (CancelToken.isCancel(error)) rethrow;
-      final data = error.response?.data;
-      final detail = data is Map<String, dynamic> ? data['detail'] : null;
-      final message = detail is String
-          ? detail
-          : error.response == null
-          ? 'Could not reach the MEDCONNECT X API. Check the server and API address.'
-          : 'The request could not be completed.';
+      final response = error.response;
+      final message = _errorMessage(response?.data, response?.statusCode);
       throw ApiException(message, statusCode: error.response?.statusCode);
     }
+  }
+
+  String _errorMessage(dynamic data, int? statusCode) {
+    if (data is Map) {
+      final detail = data['detail'];
+      if (detail is String && detail.trim().isNotEmpty) return detail;
+
+      // FastAPI validation responses use a list of objects. Keep only the
+      // location and message fields so user-entered values are never echoed
+      // back from the response's `input` field.
+      if (detail is List) {
+        final issues = detail
+            .whereType<Map>()
+            .map((issue) {
+              final message = issue['msg'];
+              final location = issue['loc'];
+              final field = location is List && location.isNotEmpty
+                  ? location.last.toString()
+                  : null;
+              if (message is! String || message.trim().isEmpty) return null;
+              return field == null ? message : '$field: $message';
+            })
+            .whereType<String>()
+            .toList(growable: false);
+        if (issues.isNotEmpty) return issues.join('\n');
+      }
+    }
+
+    if (statusCode == null) {
+      return 'Could not reach the MEDCONNECT X API. Check the server and API address.';
+    }
+    return 'The request failed (HTTP $statusCode). Please try again. If it continues, contact support with this status code.';
   }
 }

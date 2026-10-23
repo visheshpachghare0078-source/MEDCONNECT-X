@@ -64,6 +64,7 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
     var weekday = 0;
     var start = const TimeOfDay(hour: 9, minute: 0);
     var end = const TimeOfDay(hour: 17, minute: 0);
+    String? validationError;
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -87,7 +88,12 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
                     context: context,
                     initialTime: start,
                   );
-                  if (value != null) refresh(() => start = value);
+                  if (value != null) {
+                    refresh(() {
+                      start = value;
+                      validationError = null;
+                    });
+                  }
                 },
                 child: Text('Starts ${start.format(context)}'),
               ),
@@ -97,7 +103,12 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
                     context: context,
                     initialTime: end,
                   );
-                  if (value != null) refresh(() => end = value);
+                  if (value != null) {
+                    refresh(() {
+                      end = value;
+                      validationError = null;
+                    });
+                  }
                 },
                 child: Text('Ends ${end.format(context)}'),
               ),
@@ -105,6 +116,13 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
                 'Times use Asia/Kolkata. Change the timezone in code if your practice is elsewhere.',
                 style: TextStyle(fontSize: 12),
               ),
+              if (validationError != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  validationError!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
             ],
           ),
           actions: [
@@ -113,14 +131,25 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(context, {
-                'weekday': weekday,
-                'starts_at':
-                    '${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}',
-                'ends_at':
-                    '${end.hour.toString().padLeft(2, '0')}:${end.minute.toString().padLeft(2, '0')}',
-                'timezone': 'Asia/Kolkata',
-              }),
+              onPressed: () {
+                final startMinutes = start.hour * 60 + start.minute;
+                final endMinutes = end.hour * 60 + end.minute;
+                if (endMinutes <= startMinutes) {
+                  refresh(
+                    () => validationError =
+                        'End time must be after start time.',
+                  );
+                  return;
+                }
+                Navigator.pop(context, {
+                  'weekday': weekday,
+                  'starts_at':
+                      '${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}',
+                  'ends_at':
+                      '${end.hour.toString().padLeft(2, '0')}:${end.minute.toString().padLeft(2, '0')}',
+                  'timezone': 'Asia/Kolkata',
+                });
+              },
               child: const Text('Add'),
             ),
           ],
