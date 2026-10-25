@@ -46,27 +46,29 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
     final reduceEffects =
         MediaQuery.highContrastOf(context) ||
         MediaQuery.disableAnimationsOf(context);
-    return AppBar(
-      flexibleSpace: ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(
-            sigmaX: reduceEffects ? 0 : 10,
-            sigmaY: reduceEffects ? 0 : 10,
-          ),
-          child: Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface
-                  .withValues(alpha: .76),
-              border: Border(
-                bottom: BorderSide(
-                  color: Theme.of(context).colorScheme.outline
-                      .withValues(alpha: .4),
-                ),
-              ),
-            ),
+    final surface = Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface
+            .withValues(alpha: reduceEffects ? 1 : .82),
+        border: Border(
+          bottom: BorderSide(
+            color: Theme.of(context).colorScheme.outline.withValues(alpha: .4),
           ),
         ),
       ),
+    );
+    return AppBar(
+      flexibleSpace: reduceEffects
+          ? surface
+          : ClipRect(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(
+                  sigmaX: MedConnectTokens.blurSoft,
+                  sigmaY: MedConnectTokens.blurSoft,
+                ),
+                child: surface,
+              ),
+            ),
       titleSpacing: 18,
       title: Row(
         children: [
@@ -143,62 +145,65 @@ class DashboardTabs extends StatelessWidget {
     final reduceEffects =
         MediaQuery.highContrastOf(context) ||
         MediaQuery.disableAnimationsOf(context);
+    final colors = Theme.of(context).colorScheme;
+    final surface = Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            colors.surface.withValues(alpha: reduceEffects ? 1 : .97),
+            Color.alphaBlend(
+              colors.primaryContainer.withValues(alpha: .18),
+              colors.surface,
+            ).withValues(alpha: reduceEffects ? 1 : .92),
+          ],
+        ),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        border: Border(
+          top: BorderSide(
+            color: colors.outline.withValues(alpha: .55),
+            width: 1,
+          ),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: MedConnectTokens.shadow,
+            blurRadius: 16,
+            offset: Offset(0, -5),
+          ),
+        ],
+      ),
+      child: TabBar(
+        tabs: tabs,
+        isScrollable: true,
+        indicatorSize: TabBarIndicatorSize.tab,
+        splashBorderRadius: BorderRadius.circular(14),
+        padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
+        labelColor: colors.primary,
+        unselectedLabelColor: colors.onSurfaceVariant,
+        labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        unselectedLabelStyle: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
     return SafeArea(
       top: false,
       child: RepaintBoundary(
         child: ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(
-              sigmaX: reduceEffects ? 0 : 14,
-              sigmaY: reduceEffects ? 0 : 14,
-            ),
-            child: Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface
-                    .withValues(alpha: .9),
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(22),
-                ),
-                border: Border(
-                  top: BorderSide(
-                    color: Theme.of(context).colorScheme.outline
-                        .withValues(alpha: .55),
+          child: reduceEffects
+              ? surface
+              : BackdropFilter(
+                  filter: ImageFilter.blur(
+                    sigmaX: MedConnectTokens.blurSoft,
+                    sigmaY: MedConnectTokens.blurSoft,
                   ),
+                  child: surface,
                 ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: MedConnectTokens.shadow,
-                    blurRadius: 16,
-                    offset: Offset(0, -5),
-                  ),
-                ],
-              ),
-              child: TabBar(
-                tabs: tabs,
-                isScrollable: true,
-                indicatorSize: TabBarIndicatorSize.tab,
-                splashBorderRadius: BorderRadius.circular(14),
-                padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
-                labelPadding: const EdgeInsets.symmetric(
-                  horizontal: 3,
-                  vertical: 7,
-                ),
-                labelColor: Theme.of(context).colorScheme.primary,
-                unselectedLabelColor: Theme.of(context)
-                    .colorScheme
-                    .onSurfaceVariant,
-                labelStyle: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-                unselectedLabelStyle: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
         ),
       ),
     );
@@ -220,26 +225,10 @@ class IntroPanel extends StatelessWidget {
   final String subtitle;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => GlassCard(
+    blur: true,
+    tint: Theme.of(context).colorScheme.primaryContainer,
     padding: const EdgeInsets.all(20),
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        colors: [
-          Theme.of(context).colorScheme.primary,
-          Theme.of(context).colorScheme.secondary,
-        ],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      borderRadius: BorderRadius.circular(24),
-      boxShadow: [
-        BoxShadow(
-          color: MedConnectTokens.shadow,
-          blurRadius: 20,
-          offset: const Offset(0, 8),
-        ),
-      ],
-    ),
     child: Row(
       children: [
         Expanded(
@@ -249,7 +238,7 @@ class IntroPanel extends StatelessWidget {
               Text(
                 eyebrow,
                 style: TextStyle(
-                  color: Theme.of(context).colorScheme.onPrimary
+                  color: Theme.of(context).colorScheme.onPrimaryContainer
                       .withValues(alpha: .8),
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
@@ -260,7 +249,7 @@ class IntroPanel extends StatelessWidget {
               Text(
                 title,
                 style: TextStyle(
-                  color: Theme.of(context).colorScheme.onPrimary,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
                   fontSize: 21,
                   height: 1.15,
                   fontWeight: FontWeight.w800,
@@ -271,7 +260,7 @@ class IntroPanel extends StatelessWidget {
               Text(
                 subtitle,
                 style: TextStyle(
-                  color: Theme.of(context).colorScheme.onPrimary
+                  color: Theme.of(context).colorScheme.onPrimaryContainer
                       .withValues(alpha: .88),
                   fontSize: 12,
                   height: 1.4,
@@ -285,10 +274,14 @@ class IntroPanel extends StatelessWidget {
           width: 54,
           height: 54,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: .14),
+            color: Theme.of(context).colorScheme.surface.withValues(alpha: .58),
             borderRadius: BorderRadius.circular(18),
           ),
-          child: Icon(icon, color: Colors.white, size: 30),
+          child: Icon(
+            icon,
+            color: Theme.of(context).colorScheme.primary,
+            size: 30,
+          ),
         ),
       ],
     ),

@@ -35,6 +35,7 @@ class _GlassCardState extends State<GlassCard> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final reduceEffects =
         MediaQuery.highContrastOf(context) ||
         MediaQuery.disableAnimationsOf(context);
@@ -49,8 +50,10 @@ class _GlassCardState extends State<GlassCard> {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Colors.white.withValues(alpha: .88),
-              scheme.outline.withValues(alpha: .18),
+              (isDark ? scheme.primary : Colors.white).withValues(
+                alpha: isDark ? .28 : .88,
+              ),
+              scheme.outline.withValues(alpha: isDark ? .30 : .18),
             ],
           ),
           boxShadow: const [
@@ -104,8 +107,8 @@ class _GlassCardState extends State<GlassCard> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          Colors.white.withValues(alpha: .30),
-                          Colors.white.withValues(alpha: .05),
+                          Colors.white.withValues(alpha: isDark ? .12 : .30),
+                          Colors.white.withValues(alpha: isDark ? .025 : .05),
                           Colors.transparent,
                         ],
                         stops: const [0, .25, 1],
@@ -180,27 +183,38 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize => Size.fromHeight(height);
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Container(
-          height: height,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface.withValues(alpha: .78),
-            border: Border(
-              bottom: BorderSide(
-                color: Theme.of(context).colorScheme.outline
-                    .withValues(alpha: .45),
-              ),
-            ),
+  Widget build(BuildContext context) {
+    final reduceEffects =
+        MediaQuery.highContrastOf(context) ||
+        MediaQuery.disableAnimationsOf(context);
+    final surface = Container(
+      height: height,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface
+            .withValues(alpha: reduceEffects ? 1 : .92),
+        border: Border(
+          bottom: BorderSide(
+            color: Theme.of(context).colorScheme.outline.withValues(alpha: .45),
           ),
-          child: child,
         ),
       ),
-    ),
-  );
+      child: child,
+    );
+    return RepaintBoundary(
+      child: reduceEffects
+          ? surface
+          : ClipRect(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(
+                  sigmaX: MedConnectTokens.blurSoft,
+                  sigmaY: MedConnectTokens.blurSoft,
+                ),
+                child: surface,
+              ),
+            ),
+    );
+  }
 }
 
 class GlassSheet extends StatelessWidget {

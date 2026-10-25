@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/account_user.dart';
 import '../../repositories/auth_repository.dart';
 import '../../services/medconnect_api.dart';
+import '../../widgets/glass_components.dart';
 import '../../widgets/shared_widgets.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -89,6 +90,7 @@ class _AuthScreenState extends State<AuthScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+          scrollable: true,
           title: const Text('Reset your password'),
           content: Form(
             key: formKey,
@@ -245,100 +247,90 @@ class _AuthScreenState extends State<AuthScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 440),
-                child: Card(
-                  elevation: 8,
-                  shadowColor: Theme.of(context).colorScheme.shadow
-                      .withValues(alpha: .10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(26),
-                    side: BorderSide(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(26),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  Theme.of(context).colorScheme.primary,
-                                  Theme.of(context).colorScheme.secondary,
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .surface,
-                                    borderRadius: BorderRadius.circular(13),
-                                  ),
-                                  child: Image.asset(
-                                    'assets/branding/medconnect_logo.png',
-                                    height: 54,
-                                    fit: BoxFit.contain,
-                                    semanticLabel: 'MEDCONNECT X',
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  'Care, connected.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSecondary,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: .2,
-                                  ),
-                                ),
+                child: GlassCard(
+                  blur: true,
+                  borderRadius: 26,
+                  padding: const EdgeInsets.all(26),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                Theme.of(context).colorScheme.primary,
+                                Theme.of(context).colorScheme.secondary,
                               ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
                             ),
+                            borderRadius: BorderRadius.circular(20),
                           ),
-                          const SizedBox(height: 25),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.surface,
+                                  borderRadius: BorderRadius.circular(13),
+                                ),
+                                child: Image.asset(
+                                  'assets/branding/medconnect_logo.png',
+                                  height: 54,
+                                  fit: BoxFit.contain,
+                                  semanticLabel: 'MEDCONNECT X',
+                                ),
                               ),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .primaryContainer,
-                                borderRadius: BorderRadius.circular(30),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Care, connected.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSecondary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: .2,
+                                ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.verified_user_outlined,
-                                    size: 14,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary,
-                                  ),
-                                  SizedBox(width: 6),
-                                  Text(
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 25),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer,
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.verified_user_outlined,
+                                  size: 14,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
                                     'SECURE CARE ACCESS',
+                                    softWrap: true,
                                     style: TextStyle(
                                       color: Theme.of(context)
                                           .colorScheme
@@ -348,148 +340,144 @@ class _AuthScreenState extends State<AuthScreen> {
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 15),
-                          Text(
-                            _register ? 'Create your account' : 'Welcome back',
-                            style: Theme.of(context).textTheme.headlineSmall
-                                ?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurface,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -.5,
-                                ),
-                          ),
-                          const SizedBox(height: 7),
-                          Text(
-                            'Secure care coordination for patients and doctors.',
-                            style: TextStyle(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                              height: 1.45,
-                            ),
-                          ),
-                          const SizedBox(height: 26),
-                          if (_register) ...[
-                            TextFormField(
-                              controller: _name,
-                              decoration: const InputDecoration(
-                                labelText: 'Full name',
-                                prefixIcon: Icon(Icons.person_outline_rounded),
-                              ),
-                              textCapitalization: TextCapitalization.words,
-                              textInputAction: TextInputAction.next,
-                              autofillHints: const [AutofillHints.name],
-                              validator: (value) =>
-                                  value == null || value.trim().isEmpty
-                                  ? 'Enter your name.'
-                                  : null,
-                            ),
-                            const SizedBox(height: 14),
-                            DropdownButtonFormField<String>(
-                              initialValue: _role,
-                              decoration: const InputDecoration(
-                                labelText: 'I am a',
-                                prefixIcon: Icon(Icons.badge_outlined),
-                              ),
-                              items: const [
-                                DropdownMenuItem(
-                                  value: 'patient',
-                                  child: Text('Patient'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'doctor',
-                                  child: Text('Doctor'),
                                 ),
                               ],
-                              onChanged: (value) =>
-                                  setState(() => _role = value ?? 'patient'),
                             ),
-                            const SizedBox(height: 14),
-                          ],
+                          ),
+                        ),
+                        const SizedBox(height: 15),
+                        Text(
+                          _register ? 'Create your account' : 'Welcome back',
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.onSurface,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -.5,
+                              ),
+                        ),
+                        const SizedBox(height: 7),
+                        Text(
+                          'Secure care coordination for patients and doctors.',
+                          style: TextStyle(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 26),
+                        if (_register) ...[
                           TextFormField(
-                            controller: _email,
+                            controller: _name,
                             decoration: const InputDecoration(
-                              labelText: 'Email address',
-                              prefixIcon: Icon(Icons.alternate_email_rounded),
+                              labelText: 'Full name',
+                              prefixIcon: Icon(Icons.person_outline_rounded),
                             ),
-                            keyboardType: TextInputType.emailAddress,
-                            autocorrect: false,
+                            textCapitalization: TextCapitalization.words,
                             textInputAction: TextInputAction.next,
-                            autofillHints: const [AutofillHints.email],
+                            autofillHints: const [AutofillHints.name],
                             validator: (value) =>
-                                value == null || !value.contains('@')
-                                ? 'Enter a valid email.'
+                                value == null || value.trim().isEmpty
+                                ? 'Enter your name.'
                                 : null,
                           ),
                           const SizedBox(height: 14),
-                          TextFormField(
-                            controller: _password,
-                            decoration: InputDecoration(
-                              labelText: 'Password',
-                              prefixIcon: const Icon(
-                                Icons.lock_outline_rounded,
+                          DropdownButtonFormField<String>(
+                            initialValue: _role,
+                            decoration: const InputDecoration(
+                              labelText: 'I am a',
+                              prefixIcon: Icon(Icons.badge_outlined),
+                            ),
+                            items: const [
+                              DropdownMenuItem(
+                                value: 'patient',
+                                child: Text('Patient'),
                               ),
-                              suffixIcon: IconButton(
-                                tooltip: _obscurePassword
-                                    ? 'Show password'
-                                    : 'Hide password',
-                                onPressed: () => setState(
-                                  () => _obscurePassword = !_obscurePassword,
-                                ),
-                                icon: Icon(
-                                  _obscurePassword
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                ),
+                              DropdownMenuItem(
+                                value: 'doctor',
+                                child: Text('Doctor'),
                               ),
-                            ),
-                            obscureText: _obscurePassword,
-                            textInputAction: TextInputAction.done,
-                            autofillHints: const [AutofillHints.password],
-                            validator: (value) =>
-                                value == null || value.length < 8
-                                ? 'Use at least 8 characters.'
-                                : null,
+                            ],
+                            onChanged: (value) =>
+                                setState(() => _role = value ?? 'patient'),
                           ),
-                          if (_error != null) ...[
-                            const SizedBox(height: 14),
-                            Notice(message: _error!, isError: true),
-                          ],
-                          const SizedBox(height: 22),
-                          FilledButton(
-                            onPressed: _busy ? null : _submit,
-                            child: ButtonLabel(
-                              label: _register ? 'Create account' : 'Sign in',
-                              busy: _busy,
-                            ),
-                          ),
-                          if (!_register)
-                            TextButton(
-                              onPressed: _busy ? null : _showPasswordRecovery,
-                              child: const Text('Forgot password?'),
-                            ),
-                          TextButton(
-                            onPressed: _busy
-                                ? null
-                                : () => setState(() {
-                                    _register = !_register;
-                                    _error = null;
-                                  }),
-                            child: Text(
-                              _register
-                                  ? 'Already have an account? Sign in'
-                                  : 'New to MEDCONNECT X? Create an account',
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
+                          const SizedBox(height: 14),
                         ],
-                      ),
+                        TextFormField(
+                          controller: _email,
+                          decoration: const InputDecoration(
+                            labelText: 'Email address',
+                            prefixIcon: Icon(Icons.alternate_email_rounded),
+                          ),
+                          keyboardType: TextInputType.emailAddress,
+                          autocorrect: false,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const [AutofillHints.email],
+                          validator: (value) =>
+                              value == null || !value.contains('@')
+                              ? 'Enter a valid email.'
+                              : null,
+                        ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _password,
+                          decoration: InputDecoration(
+                            labelText: 'Password',
+                            prefixIcon: const Icon(Icons.lock_outline_rounded),
+                            suffixIcon: IconButton(
+                              tooltip: _obscurePassword
+                                  ? 'Show password'
+                                  : 'Hide password',
+                              onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword,
+                              ),
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                            ),
+                          ),
+                          obscureText: _obscurePassword,
+                          textInputAction: TextInputAction.done,
+                          autofillHints: const [AutofillHints.password],
+                          validator: (value) =>
+                              value == null || value.length < 8
+                              ? 'Use at least 8 characters.'
+                              : null,
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 14),
+                          Notice(message: _error!, isError: true),
+                        ],
+                        const SizedBox(height: 22),
+                        FilledButton(
+                          onPressed: _busy ? null : _submit,
+                          child: ButtonLabel(
+                            label: _register ? 'Create account' : 'Sign in',
+                            busy: _busy,
+                          ),
+                        ),
+                        if (!_register)
+                          TextButton(
+                            onPressed: _busy ? null : _showPasswordRecovery,
+                            child: const Text('Forgot password?'),
+                          ),
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () => setState(() {
+                                  _register = !_register;
+                                  _error = null;
+                                }),
+                          child: Text(
+                            _register
+                                ? 'Already have an account? Sign in'
+                                : 'New to MEDCONNECT X? Create an account',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
