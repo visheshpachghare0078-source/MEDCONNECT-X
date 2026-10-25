@@ -183,6 +183,8 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
   const [reloadKey, setReloadKey] = useState(0);
   const [auditReloadKey, setAuditReloadKey] = useState(0);
   const [privacyRequests, setPrivacyRequests] = useState<PrivacyRequest[]>([]);
+  const [hasMorePrivacyRequests, setHasMorePrivacyRequests] = useState(false);
+  const [loadingMorePrivacyRequests, setLoadingMorePrivacyRequests] = useState(false);
   const [privacyLoading, setPrivacyLoading] = useState(false);
   const [privacyBusyId, setPrivacyBusyId] = useState('');
   const [privacyError, setPrivacyError] = useState('');
@@ -218,7 +220,7 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
     setPrivacyLoading(true);
     setPrivacyError('');
     api<PrivacyRequest[]>('/admin/privacy-requests?limit=100', { token: session.accessToken })
-      .then((items) => { if (active) setPrivacyRequests(items); })
+      .then((items) => { if (active) { setPrivacyRequests(items); setHasMorePrivacyRequests(items.length === 100); } })
       .catch((reason: unknown) => { if (active) setPrivacyError(reason instanceof Error ? reason.message : 'Unable to load privacy requests.'); })
       .finally(() => { if (active) setPrivacyLoading(false); });
     return () => { active = false; };
@@ -262,6 +264,27 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
       setError(reason instanceof Error ? reason.message : 'Unable to load more requests.');
     } finally {
       setLoadingMoreRequests(false);
+    }
+  }
+
+  async function loadMorePrivacyRequests() {
+    if (loadingMorePrivacyRequests || !hasMorePrivacyRequests || privacyRequests.length === 0) return;
+    const last = privacyRequests[privacyRequests.length - 1];
+    setLoadingMorePrivacyRequests(true);
+    setPrivacyError('');
+    try {
+      const query = new URLSearchParams({
+        limit: '100',
+        after_created_at: last.created_at,
+        after_request_id: last.id,
+      });
+      const items = await api<PrivacyRequest[]>(`/admin/privacy-requests?${query}`, { token: session.accessToken });
+      setPrivacyRequests((current) => [...current, ...items]);
+      setHasMorePrivacyRequests(items.length === 100);
+    } catch (reason) {
+      setPrivacyError(reason instanceof Error ? reason.message : 'Unable to load more privacy requests.');
+    } finally {
+      setLoadingMorePrivacyRequests(false);
     }
   }
 
@@ -342,6 +365,15 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
                   </article>
                 ))}
               </div>
+            )}
+            {hasMorePrivacyRequests && (
+              <button
+                className="button button-secondary"
+                onClick={() => { void loadMorePrivacyRequests(); }}
+                disabled={loadingMorePrivacyRequests}
+              >
+                {loadingMorePrivacyRequests ? 'Loading…' : 'Load more requests'}
+              </button>
             )}
             <p className="privacy-note">This queue tracks requests only. Use the approved fulfillment procedure; these controls do not export, alter, or delete user data.</p>
           </section>

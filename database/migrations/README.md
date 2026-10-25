@@ -33,9 +33,17 @@ database does not match the expected empty staging state. Apply it only to the
 confirmed staging project through the Supabase migration workflow, then verify
 the resulting schema and version before running future Alembic migrations.
 
-Supabase records the one-time reconciliation as a Supabase migration; Alembic
-tracks application schema changes from the `0012_privacy_fulfillment` baseline
-onward. The follow-up `20261021_harden_audit_trigger_search_path.sql` applies
-revision `0013_audit_trigger_search_path` to staging. Future application schema
-changes must continue to use new Alembic revisions and the documented release
-process.
+Supabase records the one-time reconciliation and audit-trigger hardening as
+Supabase migrations; Alembic separately tracks application schema revisions.
+The connected staging database reports Alembic revision
+`0017_user_experience`. Its `appointments.reschedule_requested_by_user_id`
+column and `fk_appointments_reschedule_requester` constraint were repaired
+manually after the revision had been recorded. The idempotent Alembic revision
+`0018_reconcile_reschedule_requester` captures that repair in reviewable source
+form. It has not been applied to any database. Its downgrade intentionally
+retains the column and foreign key to avoid deleting valid reschedule state.
+
+Before a release, review the migration and inspect the target Alembic version
+and schema. Do not replay old SQL reconciliation migrations or stamp a database
+without reviewing its actual schema first. Supabase's migration ledger is not a
+substitute for checking the `alembic_version` table.

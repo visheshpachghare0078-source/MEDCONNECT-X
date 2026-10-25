@@ -107,14 +107,27 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
 
   Future<void> _toggleCamera() async {
     final next = !_cameraEnabled;
-    await _client?.setInputsEnabled(camera: next);
-    if (mounted) setState(() => _cameraEnabled = next);
+    try {
+      await _client?.setInputsEnabled(camera: next);
+      if (mounted) setState(() => _cameraEnabled = next);
+    } catch (_) {
+      _showControlError('Camera could not be changed. Check app permissions.');
+    }
   }
 
   Future<void> _toggleMicrophone() async {
     final next = !_microphoneEnabled;
-    await _client?.setInputsEnabled(microphone: next);
-    if (mounted) setState(() => _microphoneEnabled = next);
+    try {
+      await _client?.setInputsEnabled(microphone: next);
+      if (mounted) setState(() => _microphoneEnabled = next);
+    } catch (_) {
+      _showControlError('Microphone could not be changed. Check app permissions.');
+    }
+  }
+
+  void _showControlError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _endCall() async {

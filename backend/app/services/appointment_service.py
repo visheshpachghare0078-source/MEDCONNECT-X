@@ -7,6 +7,7 @@ from datetime import timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal, init_db
@@ -122,7 +123,11 @@ class AppointmentService:
         cls.initialize()
         with SessionLocal() as session:
             repository = AppointmentRepository(session)
-            appointment = repository.get_by_id(appointment_id)
+            snapshot = repository.get_by_id(appointment_id)
+            if snapshot is None or snapshot.doctor_id != doctor.id:
+                raise ResourceNotFoundError("Appointment not found.")
+            cls._lock_doctor_schedule(session, doctor.id)
+            appointment = repository.get_by_id(appointment_id, for_update=True)
             if appointment is None or appointment.doctor_id != doctor.id:
                 raise ResourceNotFoundError("Appointment not found.")
             if appointment.status != "pending":
@@ -173,7 +178,11 @@ class AppointmentService:
         cls.initialize()
         with SessionLocal() as session:
             repository = AppointmentRepository(session)
-            appointment = repository.get_by_id(appointment_id)
+            snapshot = repository.get_by_id(appointment_id)
+            if snapshot is None or user.id not in {snapshot.patient_id, snapshot.doctor_id}:
+                raise ResourceNotFoundError("Appointment not found.")
+            cls._lock_doctor_schedule(session, snapshot.doctor_id)
+            appointment = repository.get_by_id(appointment_id, for_update=True)
             if appointment is None or user.id not in {appointment.patient_id, appointment.doctor_id}:
                 raise ResourceNotFoundError("Appointment not found.")
             if appointment.status != "confirmed":
@@ -220,7 +229,11 @@ class AppointmentService:
         cls.initialize()
         with SessionLocal() as session:
             repository = AppointmentRepository(session)
-            appointment = repository.get_by_id(appointment_id)
+            snapshot = repository.get_by_id(appointment_id)
+            if snapshot is None or user.id not in {snapshot.patient_id, snapshot.doctor_id}:
+                raise ResourceNotFoundError("Appointment not found.")
+            cls._lock_doctor_schedule(session, snapshot.doctor_id)
+            appointment = repository.get_by_id(appointment_id, for_update=True)
             if appointment is None or user.id not in {appointment.patient_id, appointment.doctor_id}:
                 raise ResourceNotFoundError("Appointment not found.")
             if appointment.status != "confirmed" or appointment.proposed_starts_at is None or appointment.proposed_ends_at is None:
@@ -286,7 +299,7 @@ class AppointmentService:
         cls.initialize()
         with SessionLocal() as session:
             repository = AppointmentRepository(session)
-            appointment = repository.get_by_id(appointment_id)
+            appointment = repository.get_by_id(appointment_id, for_update=True)
             if appointment is None or user.id not in {appointment.patient_id, appointment.doctor_id}:
                 raise ResourceNotFoundError("Appointment not found.")
             if appointment.status not in {"pending", "confirmed"}:
@@ -315,6 +328,13 @@ class AppointmentService:
     @classmethod
     def initialize(cls) -> None:
         init_db()
+
+    @staticmethod
+    def _lock_doctor_schedule(session: Session, doctor_id: str) -> None:
+        """Serialize appointment confirmations and reschedules for one doctor."""
+        session.execute(
+            select(User.id).where(User.id == doctor_id).with_for_update()
+        ).scalar_one_or_none()
 
     @staticmethod
     def _response(session: Session, appointment: Appointment) -> AppointmentResponse:

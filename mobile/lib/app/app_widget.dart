@@ -12,6 +12,8 @@ import '../models/account_user.dart';
 import '../repositories/auth_repository.dart';
 import '../services/firebase_messaging_service.dart';
 import '../services/medconnect_api.dart';
+import '../theme/medconnect_design_system.dart';
+import '../widgets/glass_components.dart';
 
 class MedConnectApp extends StatefulWidget {
   const MedConnectApp({super.key});
@@ -196,194 +198,42 @@ class _MedConnectAppState extends State<MedConnectApp> {
 
   @override
   Widget build(BuildContext context) {
-    const brand = Color(0xff087e78);
-    const navy = Color(0xff173b52);
-    const muted = Color(0xff50666e);
-    const outline = Color(0xffdce7e9);
     return MaterialApp(
       scaffoldMessengerKey: _messengerKey,
       title: 'MEDCONNECT X',
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('en'), Locale('en', 'IN'), Locale('hi'), Locale('mr')],
       locale: Locale(_preferences['locale'] as String? ?? 'en'),
-      theme: ThemeData(
-        colorScheme:
-            ColorScheme.fromSeed(
-              seedColor: brand,
-              surface: const Color(0xfff8fbfc),
-            ).copyWith(
-              primary: brand,
-              onPrimary: Colors.white,
-              secondary: navy,
-              onSecondary: Colors.white,
-              surface: const Color(0xfff8fbfc),
-              onSurface: navy,
-              outline: outline,
-              error: const Color(0xffb54745),
-              errorContainer: const Color(0xffffe9e7),
-              onErrorContainer: const Color(0xff8d302e),
-            ),
-        useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xfff3f7f8),
-        textTheme: const TextTheme(
-          headlineSmall: TextStyle(
-            color: navy,
-            fontSize: 25,
-            height: 1.15,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -.55,
-          ),
-          titleLarge: TextStyle(
-            color: navy,
-            fontSize: 21,
-            height: 1.2,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -.35,
-          ),
-          titleMedium: TextStyle(
-            color: navy,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-          titleSmall: TextStyle(
-            color: navy,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
-          bodyLarge: TextStyle(color: navy, height: 1.4),
-          bodyMedium: TextStyle(color: navy, height: 1.35),
-          bodySmall: TextStyle(color: muted, height: 1.35),
-          labelLarge: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xfff3f7f8),
-          foregroundColor: navy,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          centerTitle: false,
-          toolbarHeight: 68,
-        ),
-        cardTheme: CardThemeData(
-          color: Colors.white,
-          elevation: 1,
-          shadowColor: Color(0x12173b52),
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-            side: const BorderSide(color: Color(0xffe3ecee)),
-          ),
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 15,
-          ),
-          labelStyle: const TextStyle(color: muted),
-          hintStyle: const TextStyle(color: Color(0xff526970)),
-          prefixIconColor: muted,
-          suffixIconColor: muted,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: outline),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: outline),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: brand, width: 1.6),
-          ),
-          errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xffb54745)),
-          ),
-          focusedErrorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xffb54745), width: 1.6),
-          ),
-        ),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(48, 52),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            textStyle: const TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 14,
-            ),
-          ),
-        ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(48, 48),
-            foregroundColor: navy,
-            side: const BorderSide(color: outline),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(15),
-            ),
-            textStyle: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
-        progressIndicatorTheme: const ProgressIndicatorThemeData(
-          color: brand,
-          linearTrackColor: Color(0xffdcebe8),
-          circularTrackColor: Color(0xffdcebe8),
-        ),
-        textButtonTheme: TextButtonThemeData(
-          style: TextButton.styleFrom(
-            foregroundColor: brand,
-            minimumSize: const Size(48, 44),
-            textStyle: const TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-            ),
-          ),
-        ),
-        snackBarTheme: SnackBarThemeData(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: navy,
-          contentTextStyle: const TextStyle(color: Colors.white),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-        tabBarTheme: TabBarThemeData(
-          labelColor: brand,
-          unselectedLabelColor: muted,
-          dividerColor: Colors.transparent,
-          indicator: BoxDecoration(
-            color: const Color(0xffe3f2ef),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          labelStyle: const TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 12,
-          ),
-          unselectedLabelStyle: TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 12,
-          ),
-        ),
-      ),
+      theme: buildMedConnectTheme(brightness: Brightness.light),
+      darkTheme: buildMedConnectTheme(brightness: Brightness.dark),
+      themeMode: ThemeMode.system,
       builder: (context, child) {
         final baseTheme = Theme.of(context);
         final highContrast = _preferences['high_contrast'] as bool? ?? false;
+        final isDark = baseTheme.brightness == Brightness.dark;
         final effectiveTheme = highContrast
-            ? baseTheme.copyWith(colorScheme: baseTheme.colorScheme.copyWith(
-                primary: const Color(0xff00514d), secondary: const Color(0xff102e43),
-                outline: const Color(0xff526970), onSurface: const Color(0xff071d29),
-              ))
+            ? baseTheme.copyWith(
+                colorScheme: baseTheme.colorScheme.copyWith(
+                  primary: isDark ? const Color(0xff9be4dc) : const Color(0xff00514d),
+                  secondary: isDark ? const Color(0xfff0f6f7) : const Color(0xff102e43),
+                  outline: isDark ? const Color(0xffd5e3e7) : const Color(0xff526970),
+                  onSurface: isDark ? const Color(0xfff7fbfc) : const Color(0xff071d29),
+                ),
+                cardTheme: baseTheme.cardTheme.copyWith(
+                  color: isDark ? const Color(0xff142834) : const Color(0xfff8fbfc),
+                ),
+                inputDecorationTheme: baseTheme.inputDecorationTheme.copyWith(
+                  fillColor: isDark ? const Color(0xff1b3441) : Colors.white,
+                ),
+              )
             : baseTheme;
-        final scale = (_preferences['large_text'] as bool? ?? false) ? 1.15 : 1.0;
+        final systemScaler = MediaQuery.textScalerOf(context);
+        final textScaler = (_preferences['large_text'] as bool? ?? false)
+            ? _PreferenceTextScaler(systemScaler, 1.15)
+            : systemScaler;
         return Theme(data: effectiveTheme, child: MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale), highContrast: highContrast),
-          child: child ?? const SizedBox.shrink(),
+          data: MediaQuery.of(context).copyWith(textScaler: textScaler, highContrast: highContrast),
+          child: WellnessBackdrop(child: child ?? const SizedBox.shrink()),
         ));
       },
       home: _token == null || _user == null
@@ -409,4 +259,23 @@ class _MedConnectAppState extends State<MedConnectApp> {
             ),
     );
   }
+}
+
+class _PreferenceTextScaler extends TextScaler {
+  const _PreferenceTextScaler(this.delegate, this.factor);
+  final TextScaler delegate;
+  final double factor;
+
+  @override
+  double scale(double fontSize) => delegate.scale(fontSize) * factor;
+
+  @override
+  double get textScaleFactor => delegate.scale(14) / 14 * factor;
+
+  @override
+  bool operator ==(Object other) => other is _PreferenceTextScaler &&
+      other.delegate == delegate && other.factor == factor;
+
+  @override
+  int get hashCode => Object.hash(delegate, factor);
 }

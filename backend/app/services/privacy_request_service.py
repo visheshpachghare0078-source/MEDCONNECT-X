@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 
 from app.db.session import SessionLocal, init_db
 from app.models.privacy_request import PrivacyRequest
@@ -82,7 +82,13 @@ class PrivacyRequestService:
             return export
 
     @staticmethod
-    def list_for_admin(*, status_filter: str | None, limit: int) -> list[dict[str, object]]:
+    def list_for_admin(
+        *,
+        status_filter: str | None,
+        limit: int,
+        after_created_at: datetime | None = None,
+        after_request_id: str | None = None,
+    ) -> list[dict[str, object]]:
         init_db()
         with SessionLocal() as session:
             query = select(PrivacyRequest, User.email, User.full_name).join(
@@ -92,8 +98,22 @@ class PrivacyRequestService:
                 query = query.where(PrivacyRequest.status == status_filter)
             else:
                 query = query.where(PrivacyRequest.status.in_(("received", "in_review")))
+            if (after_created_at is None) != (after_request_id is None):
+                raise ValueError("Privacy request pagination cursor must be complete.")
+            if after_created_at is not None and after_request_id is not None:
+                query = query.where(
+                    or_(
+                        PrivacyRequest.created_at > after_created_at,
+                        and_(
+                            PrivacyRequest.created_at == after_created_at,
+                            PrivacyRequest.id > after_request_id,
+                        ),
+                    )
+                )
             rows = session.execute(
-                query.order_by(PrivacyRequest.created_at.asc(), PrivacyRequest.id.asc()).limit(limit)
+                query.order_by(
+                    PrivacyRequest.created_at.asc(), PrivacyRequest.id.asc()
+                ).limit(limit)
             ).all()
             return [
                 {

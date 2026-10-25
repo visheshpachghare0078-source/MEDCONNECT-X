@@ -1,4 +1,9 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+
+import '../theme/medconnect_design_system.dart';
+import 'glass_components.dart';
 
 class BrandMark extends StatelessWidget {
   const BrandMark({this.size = 42, super.key});
@@ -38,7 +43,19 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final name = user['full_name'] as String? ?? 'there';
+    final reduceEffects = MediaQuery.highContrastOf(context) || MediaQuery.disableAnimationsOf(context);
     return AppBar(
+      flexibleSpace: ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: reduceEffects ? 0 : 10, sigmaY: reduceEffects ? 0 : 10),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface.withValues(alpha: .76),
+              border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outline.withValues(alpha: .4))),
+            ),
+          ),
+        ),
+      ),
       titleSpacing: 18,
       title: Row(
         children: [
@@ -65,7 +82,7 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 12,
-                    color: Color(0xff687f89),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -86,7 +103,7 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
           onPressed: onRefresh,
           icon: const Icon(Icons.refresh_rounded),
           style: IconButton.styleFrom(
-            backgroundColor: const Color(0xffe6f2f0),
+            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
             foregroundColor: Theme.of(context).colorScheme.primary,
           ),
         ),
@@ -95,7 +112,7 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
           onPressed: onSignOut,
           icon: const Icon(Icons.logout_rounded),
           style: IconButton.styleFrom(
-            backgroundColor: const Color(0xffe6f2f0),
+            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
             foregroundColor: Theme.of(context).colorScheme.secondary,
           ),
         ),
@@ -111,38 +128,40 @@ class DashboardTabs extends StatelessWidget {
   final List<Widget> tabs;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
+  Widget build(BuildContext context) {
+    final reduceEffects = MediaQuery.highContrastOf(context) || MediaQuery.disableAnimationsOf(context);
+    return SafeArea(
     top: false,
-    child: Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        border: Border(top: BorderSide(color: Color(0xffe3ecee))),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x10173b52),
-            blurRadius: 16,
-            offset: Offset(0, -5),
+    child: RepaintBoundary(
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: reduceEffects ? 0 : 14, sigmaY: reduceEffects ? 0 : 14),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface.withValues(alpha: .9),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+              border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outline.withValues(alpha: .55))),
+              boxShadow: const [BoxShadow(color: Color(0x10173b52), blurRadius: 16, offset: Offset(0, -5))],
+            ),
+            child: TabBar(
+              tabs: tabs,
+              isScrollable: true,
+              indicatorSize: TabBarIndicatorSize.tab,
+              splashBorderRadius: BorderRadius.circular(14),
+              padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
+              labelColor: Theme.of(context).colorScheme.primary,
+              unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+              labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
           ),
-        ],
-      ),
-      child: TabBar(
-        tabs: tabs,
-        isScrollable: true,
-        indicatorSize: TabBarIndicatorSize.tab,
-        splashBorderRadius: BorderRadius.circular(14),
-        padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
-        labelPadding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
-        labelColor: Theme.of(context).colorScheme.primary,
-        unselectedLabelColor: const Color(0xff52666d),
-        labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-        unselectedLabelStyle: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
         ),
       ),
     ),
   );
+  }
 }
 
 class IntroPanel extends StatelessWidget {
@@ -163,15 +182,15 @@ class IntroPanel extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        colors: [Color(0xff087e78), Color(0xff116b70)],
+      gradient: LinearGradient(
+        colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.secondary],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
       borderRadius: BorderRadius.circular(24),
       boxShadow: [
         BoxShadow(
-          color: const Color(0xff173b52).withValues(alpha: .10),
+          color: MedConnectTokens.shadow,
           blurRadius: 20,
           offset: const Offset(0, 8),
         ),
@@ -185,8 +204,8 @@ class IntroPanel extends StatelessWidget {
             children: [
               Text(
                 eyebrow,
-                style: const TextStyle(
-                  color: Color(0xffb9e4dc),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: .8),
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.1,
@@ -195,8 +214,8 @@ class IntroPanel extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 title,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onPrimary,
                   fontSize: 21,
                   height: 1.15,
                   fontWeight: FontWeight.w800,
@@ -206,8 +225,8 @@ class IntroPanel extends StatelessWidget {
               const SizedBox(height: 7),
               Text(
                 subtitle,
-                style: const TextStyle(
-                  color: Color(0xffe0f1ee),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: .88),
                   fontSize: 12,
                   height: 1.4,
                 ),
@@ -247,7 +266,7 @@ class SectionHeading extends StatelessWidget {
       Text(
         title,
         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-          color: const Color(0xff173b52),
+          color: Theme.of(context).colorScheme.onSurface,
           fontWeight: FontWeight.w800,
           letterSpacing: -.3,
         ),
@@ -255,7 +274,7 @@ class SectionHeading extends StatelessWidget {
       const SizedBox(height: 3),
       Text(
         subtitle,
-        style: TextStyle(color: Colors.blueGrey.shade600, fontSize: 13),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
       ),
     ],
   );
@@ -294,8 +313,8 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = switch (status.toLowerCase()) {
       'accepted' || 'confirmed' => const Color(0xff247453),
-      'rejected' || 'declined' => const Color(0xffa13c38),
-      'revoked' || 'cancelled' => Colors.blueGrey,
+      'rejected' || 'declined' => Theme.of(context).colorScheme.error,
+      'revoked' || 'cancelled' => Theme.of(context).colorScheme.onSurfaceVariant,
       _ => const Color(0xff956517),
     };
     final label = switch (status.toLowerCase()) {
@@ -330,105 +349,64 @@ class StatusChip extends StatelessWidget {
 }
 
 class EmptyCard extends StatelessWidget {
-  const EmptyCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    super.key,
-  });
+  const EmptyCard({required this.icon, required this.title, required this.subtitle, super.key});
   final IconData icon;
   final String title;
   final String subtitle;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
-      child: Column(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: const Color(0xffe9f5f2),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Icon(
-              icon,
-              size: 29,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          const SizedBox(height: 5),
-          Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: Colors.blueGrey.shade600),
-          ),
-        ],
-      ),
+  Widget build(BuildContext context) => GlassCard(
+    blur: true,
+    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
+    child: Column(
+      children: [
+        Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.primaryContainer, borderRadius: BorderRadius.circular(20)),
+          child: Icon(icon, size: 29, color: Theme.of(context).colorScheme.primary),
+        ),
+        const SizedBox(height: 14),
+        Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 5),
+        Text(subtitle, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
+      ],
     ),
   );
 }
 
 class StatusCard extends StatelessWidget {
-  const StatusCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    super.key,
-  });
+  const StatusCard({required this.icon, required this.title, required this.subtitle, super.key});
   final IconData icon;
   final String title;
   final String subtitle;
 
   @override
-  Widget build(BuildContext context) => Card(
-    color: const Color(0xffe9f6f3),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
-      side: const BorderSide(color: Color(0xffd5ebe5)),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(20),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(icon, color: Theme.of(context).colorScheme.primary),
+  Widget build(BuildContext context) => GlassCard(
+    blur: true,
+    tint: Theme.of(context).colorScheme.primaryContainer,
+    padding: const EdgeInsets.all(20),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(14)),
+          child: Icon(icon, color: Theme.of(context).colorScheme.primary),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 6),
+              Text(subtitle, style: Theme.of(context).textTheme.bodyMedium),
+            ],
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(subtitle, style: const TextStyle(height: 1.4)),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 }

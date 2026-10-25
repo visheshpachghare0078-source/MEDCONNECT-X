@@ -33,6 +33,3 @@ __all__ = [
     "system_router",
     "operations_router",
 ]
-
-from .staging_admin import router as staging_admin_router
-__all__.append("staging_admin_router")

@@ -52,6 +52,26 @@ class NotificationService:
     ) -> None:
         """Send a generic notification without including care details."""
         event_key = event or "general"
+        try:
+            cls._dispatch_to_user(
+                user_id, title=title, body=body, event=event, event_key=event_key
+            )
+        except Exception:
+            # A committed care action must not look like it failed just because
+            # push delivery or its bookkeeping is unavailable.
+            logger.warning("Firebase notification dispatch failed.")
+            cls._record_delivery(user_id, event_key, "failed")
+
+    @classmethod
+    def _dispatch_to_user(
+        cls,
+        user_id: str,
+        *,
+        title: str,
+        body: str,
+        event: str | None,
+        event_key: str,
+    ) -> None:
         with SessionLocal() as session:
             preferences = session.get(UserPreference, user_id)
             enabled = preferences is None or preferences.push_notifications_enabled

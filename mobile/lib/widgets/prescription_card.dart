@@ -23,12 +23,12 @@ class PrescriptionCard extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: const Color(0xffe8f4f1),
+                color: Theme.of(context).colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(15),
               ),
               child: const Icon(
                 Icons.medication_outlined,
-                color: Color(0xff087e78),
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
             const SizedBox(width: 12),
@@ -43,8 +43,8 @@ class PrescriptionCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     '${prescription['dosage']} · ${prescription['route']} · ${prescription['frequency']}',
-                    style: const TextStyle(
-                      color: Color(0xff526f7b),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       height: 1.4,
                     ),
                   ),
@@ -66,7 +66,7 @@ class PrescriptionCard extends StatelessWidget {
                     Text(
                       instructions!,
                       style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: const Color(0xff526f7b)),
+                          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ],

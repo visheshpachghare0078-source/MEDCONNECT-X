@@ -457,8 +457,9 @@ class _ChatMessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isMine ? primary : Colors.white;
-    final textColor = isMine ? Colors.white : const Color(0xff173b52);
+    final scheme = Theme.of(context).colorScheme;
+    final color = isMine ? primary : scheme.surfaceContainerHighest;
+    final textColor = isMine ? scheme.onPrimary : scheme.onSurface;
     return Align(
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -475,10 +476,10 @@ class _ChatMessageBubble extends StatelessWidget {
             bottomLeft: Radius.circular(isMine ? 18 : 4),
             bottomRight: Radius.circular(isMine ? 4 : 18),
           ),
-          border: isMine ? null : Border.all(color: const Color(0xffdce7e9)),
+          border: isMine ? null : Border.all(color: scheme.outline),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xff173b52).withValues(alpha: .06),
+              color: scheme.shadow.withValues(alpha: .06),
               blurRadius: 8,
               offset: const Offset(0, 3),
             ),

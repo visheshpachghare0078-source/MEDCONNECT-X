@@ -2702,6 +2702,41 @@
             }
           },
           {
+            "in": "query",
+            "name": "after_created_at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After Created At"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after_request_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After Request Id"
+            }
+          },
+          {
             "in": "header",
             "name": "Authorization",
             "required": true,
@@ -6030,86 +6065,6 @@
           }
         },
         "summary": "Register User"
-      }
-    },
-    "/api/v1/staging/approve-doctor/{email}": {
-      "post": {
-        "operationId": "staging_approve_doctor_api_v1_staging_approve_doctor__email__post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "email",
-            "required": true,
-            "schema": {
-              "title": "Email",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Staging Approve Doctor",
-        "tags": [
-          "staging"
-        ]
-      }
-    },
-    "/api/v1/staging/debug-doctor/{email}": {
-      "get": {
-        "operationId": "staging_debug_doctor_api_v1_staging_debug_doctor__email__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "email",
-            "required": true,
-            "schema": {
-              "title": "Email",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Staging Debug Doctor",
-        "tags": [
-          "staging"
-        ]
       }
     }
   }

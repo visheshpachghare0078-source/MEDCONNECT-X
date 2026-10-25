@@ -1,5 +1,7 @@
 """Authenticated user data-rights request intake and restricted admin queue."""
 
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.core.deps import require_roles
@@ -80,15 +82,32 @@ def download_own_export(
 def list_privacy_requests(
     request_status: str | None = Query(default=None, alias="status", pattern="^(received|in_review|completed|declined)$"),
     limit: int = Query(default=100, ge=1, le=500),
+    after_created_at: datetime | None = Query(default=None),
+    after_request_id: str | None = Query(default=None, min_length=1, max_length=64),
     admin: User = Depends(require_roles("admin")),
 ) -> list[AdminPrivacyRequestResponse]:
     """Let MFA-protected administrators view the minimal request queue."""
     enforce_user_rate_limit(
         admin.id, scope="admin.privacy_request_list", max_requests=60, window_seconds=60
     )
+    if (after_created_at is None) != (after_request_id is None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="after_created_at and after_request_id must be provided together.",
+        )
+    if after_created_at is not None and after_created_at.tzinfo is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="after_created_at must include a timezone.",
+        )
     return [
         AdminPrivacyRequestResponse.model_validate(row)
-        for row in PrivacyRequestService.list_for_admin(status_filter=request_status, limit=limit)
+        for row in PrivacyRequestService.list_for_admin(
+            status_filter=request_status,
+            limit=limit,
+            after_created_at=after_created_at,
+            after_request_id=after_request_id,
+        )
     ]
 
 

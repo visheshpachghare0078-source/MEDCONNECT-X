@@ -160,3 +160,41 @@ def test_admin_review_enforces_status_transitions_and_audits_them() -> None:
         "privacy_request.in_review": admin_id,
         "privacy_request.completed": admin_id,
     }
+
+
+def test_admin_privacy_queue_uses_stable_cursor_pagination() -> None:
+    _, patient_headers = _create_user("patient")
+    _, admin_headers = _create_user("admin")
+    for request_type in ("access", "correction", "deletion"):
+        response = client.post(
+            "/api/v1/privacy/requests",
+            headers=patient_headers,
+            json={"request_type": request_type},
+        )
+        assert response.status_code == 201
+
+    first_page = client.get(
+        "/api/v1/admin/privacy-requests?limit=2", headers=admin_headers
+    )
+    assert first_page.status_code == 200
+    assert len(first_page.json()) == 2
+    last = first_page.json()[-1]
+
+    second_page = client.get(
+        "/api/v1/admin/privacy-requests",
+        params={
+            "limit": 2,
+            "after_created_at": last["created_at"],
+            "after_request_id": last["id"],
+        },
+        headers=admin_headers,
+    )
+    assert second_page.status_code == 200
+    assert len(second_page.json()) == 1
+    assert first_page.json()[-1]["id"] != second_page.json()[0]["id"]
+
+    incomplete_cursor = client.get(
+        "/api/v1/admin/privacy-requests?after_created_at=2026-10-25T10:00:00Z",
+        headers=admin_headers,
+    )
+    assert incomplete_cursor.status_code == 422

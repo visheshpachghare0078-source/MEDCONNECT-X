@@ -14,8 +14,13 @@ class AppointmentRepository:
     def __init__(self, session: Session):
         self.session = session
 
-    def get_by_id(self, appointment_id: str) -> Appointment | None:
-        return self.session.get(Appointment, appointment_id)
+    def get_by_id(
+        self, appointment_id: str, *, for_update: bool = False
+    ) -> Appointment | None:
+        query = self.session.query(Appointment)
+        if for_update:
+            query = query.populate_existing().with_for_update()
+        return query.filter(Appointment.id == appointment_id).one_or_none()
 
     def create(self, appointment: Appointment) -> Appointment:
         self.session.add(appointment)

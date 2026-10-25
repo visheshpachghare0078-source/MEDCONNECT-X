@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
+from unittest.mock import Mock
 from uuid import uuid4
 
+from sqlalchemy.dialects import postgresql
 from fastapi.testclient import TestClient
 
 from app.core.security import create_access_token
@@ -17,6 +19,7 @@ from app.models.prescription import Prescription
 from app.models.rate_limit_bucket import RateLimitBucket
 from app.models.user import User
 from app.services.notification_service import NotificationService
+from app.services.appointment_service import AppointmentService
 
 
 client = TestClient(app)
@@ -83,6 +86,15 @@ def _connect(patient_headers: dict[str, str], doctor_id: str, doctor_headers: di
     assert accepted.status_code == 200
     assert accepted.json()["status"] == "accepted"
     return request_id
+
+
+def test_doctor_schedule_lock_compiles_to_postgresql_for_update() -> None:
+    session = Mock()
+
+    AppointmentService._lock_doctor_schedule(session, "doctor-1")
+
+    statement = session.execute.call_args.args[0]
+    assert "FOR UPDATE" in str(statement.compile(dialect=postgresql.dialect()))
 
 
 def test_connection_and_appointment_lifecycle_enforces_doctor_conflicts(monkeypatch) -> None:

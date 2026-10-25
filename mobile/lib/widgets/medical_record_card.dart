@@ -221,12 +221,12 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: const Color(0xffe8f4f1),
+                    color: Theme.of(context).colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(15),
                   ),
                   child: const Icon(
                     Icons.description_outlined,
-                    color: Color(0xff087e78),
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -250,13 +250,13 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xffe8f4f1),
+                              color: Theme.of(context).colorScheme.primaryContainer,
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
                               category,
                               style: const TextStyle(
-                                color: Color(0xff087e78),
+                                color: Theme.of(context).colorScheme.primary,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -273,7 +273,7 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
                         Text(
                           notes!,
                           style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: const Color(0xff526f7b)),
+                              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ],

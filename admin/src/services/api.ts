@@ -14,8 +14,20 @@ export async function api<T>(
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail = payload && typeof payload.detail === 'string' ? payload.detail : 'The request could not be completed.';
-    throw new Error(detail);
+    const detail: unknown = payload && typeof payload === 'object' ? payload.detail : null;
+    if (typeof detail === 'string' && detail.trim()) throw new Error(detail);
+    if (Array.isArray(detail)) {
+      const issues = detail.flatMap((issue: unknown) => {
+        if (!issue || typeof issue !== 'object') return [];
+        const message = 'msg' in issue && typeof issue.msg === 'string' ? issue.msg : '';
+        const location = 'loc' in issue && Array.isArray(issue.loc) ? issue.loc : [];
+        if (!message.trim()) return [];
+        const field = location.length ? String(location[location.length - 1]) : '';
+        return [field ? `${field}: ${message}` : message];
+      });
+      if (issues.length) throw new Error(issues.join('\n'));
+    }
+    throw new Error(`The request failed (HTTP ${response.status}). Please try again.`);
   }
   return payload as T;
 }

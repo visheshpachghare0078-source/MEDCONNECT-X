@@ -99,6 +99,10 @@ class AppointmentSummary {
     this.doctorName,
     this.patientName,
     this.specialty,
+    this.proposedStartsAt,
+    this.proposedEndsAt,
+    this.rescheduleRequestedByUserId,
+    this.scheduleVersion = 0,
   });
 
   final String id;
@@ -112,6 +116,10 @@ class AppointmentSummary {
   final String? doctorName;
   final String? patientName;
   final String? specialty;
+  final String? proposedStartsAt;
+  final String? proposedEndsAt;
+  final String? rescheduleRequestedByUserId;
+  final int scheduleVersion;
 
   factory AppointmentSummary.fromJson(Map<String, dynamic> json) =>
       AppointmentSummary(
@@ -126,6 +134,11 @@ class AppointmentSummary {
         doctorName: json['doctor_name'] as String?,
         patientName: json['patient_name'] as String?,
         specialty: json['specialty'] as String?,
+        proposedStartsAt: json['proposed_starts_at'] as String?,
+        proposedEndsAt: json['proposed_ends_at'] as String?,
+        rescheduleRequestedByUserId:
+            json['reschedule_requested_by_user_id'] as String?,
+        scheduleVersion: json['schedule_version'] as int? ?? 0,
       );
 
   Map<String, dynamic> toJson() => {
@@ -140,5 +153,9 @@ class AppointmentSummary {
     'doctor_name': doctorName,
     'patient_name': patientName,
     'specialty': specialty,
+    'proposed_starts_at': proposedStartsAt,
+    'proposed_ends_at': proposedEndsAt,
+    'reschedule_requested_by_user_id': rescheduleRequestedByUserId,
+    'schedule_version': scheduleVersion,
   };
 }
