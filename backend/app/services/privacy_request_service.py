@@ -123,9 +123,9 @@ class PrivacyRequestService:
                     "user_display_name": full_name,
                     "request_type": request.request_type,
                     "status": request.status,
-                    "created_at": request.created_at,
-                    "updated_at": request.updated_at,
-                    "resolved_at": request.resolved_at,
+                    "created_at": _as_utc(request.created_at),
+                    "updated_at": _as_utc(request.updated_at),
+                    "resolved_at": _as_utc(request.resolved_at),
                     "reviewer_user_id": request.reviewer_user_id,
                     "export_completed_at": request.export_completed_at,
                     "admin_notes": request.admin_notes,
@@ -165,4 +165,11 @@ class PrivacyRequestService:
             session.commit()
             session.refresh(request)
             return PrivacyRequestResponse.model_validate(request)
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 

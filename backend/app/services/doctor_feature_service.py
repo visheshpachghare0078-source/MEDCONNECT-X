@@ -11,7 +11,6 @@ from sqlalchemy import func, select
 from app.db.session import SessionLocal, init_db
 from app.models.appointment import Appointment
 from app.models.appointment_feedback import AppointmentFeedback
-from app.models.care_connection import CareConnection
 from app.models.doctor_availability import DoctorAvailability
 from app.models.doctor_verification import DoctorVerification
 from app.models.user import User

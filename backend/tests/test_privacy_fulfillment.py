@@ -9,7 +9,6 @@ from app.db.session import SessionLocal, init_db
 from app.main import app
 from app.models.audit_event import AuditEvent
 from app.models.privacy_request import PrivacyRequest
-from app.models.profile import Profile
 from app.models.rate_limit_bucket import RateLimitBucket
 from app.models.user import User
 

@@ -394,25 +394,47 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   }
 
   Future<void> _rescheduleAppointment(Map<String, dynamic> appointment) async {
-    final current = DateTime.parse(appointment['starts_at'] as String).toLocal();
+    final current = DateTime.parse(appointment['starts_at'] as String)
+        .toLocal();
     final end = DateTime.parse(appointment['ends_at'] as String).toLocal();
-    final slot = await chooseRescheduleTime(context, current, end.difference(current));
+    final slot = await chooseRescheduleTime(
+      context,
+      current,
+      end.difference(current),
+    );
     if (slot == null) return;
     try {
-      await widget.api.post('appointments/${appointment['id']}/reschedule', token: widget.token, body: {
-        'starts_at': slot.start.toUtc().toIso8601String(), 'ends_at': slot.end.toUtc().toIso8601String(),
-      });
+      await widget.api.post(
+        'appointments/${appointment['id']}/reschedule',
+        token: widget.token,
+        body: {
+          'starts_at': slot.start.toUtc().toIso8601String(),
+          'ends_at': slot.end.toUtc().toIso8601String(),
+        },
+      );
       _showMessage('Reschedule request sent.');
       await _load();
-    } on ApiException catch (error) { _showMessage(error.message, isError: true); }
+    } on ApiException catch (error) {
+      _showMessage(error.message, isError: true);
+    }
   }
 
   Future<void> _answerReschedule(String id, String decision) async {
     try {
-      await widget.api.patch('appointments/$id/reschedule', token: widget.token, body: {'decision': decision});
-      _showMessage(decision == 'accepted' ? 'New appointment time confirmed.' : 'Reschedule request declined.');
+      await widget.api.patch(
+        'appointments/$id/reschedule',
+        token: widget.token,
+        body: {'decision': decision},
+      );
+      _showMessage(
+        decision == 'accepted'
+            ? 'New appointment time confirmed.'
+            : 'Reschedule request declined.',
+      );
       await _load();
-    } on ApiException catch (error) { _showMessage(error.message, isError: true); }
+    } on ApiException catch (error) {
+      _showMessage(error.message, isError: true);
+    }
   }
 
   Future<void> _joinVideoCall(Map<String, dynamic> appointment) async {
@@ -448,9 +470,13 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           onRefresh: _loading ? null : _load,
           onSignOut: widget.onSignOut,
           onSettings: () async {
-            final updated = await Navigator.of(context).push<Map<String, dynamic>>(
-              MaterialPageRoute(builder: (_) => PreferencesScreen(api: widget.api, token: widget.token)),
-            );
+            final updated = await Navigator.of(context)
+                .push<Map<String, dynamic>>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        PreferencesScreen(api: widget.api, token: widget.token),
+                  ),
+                );
             if (updated != null) widget.onPreferencesChanged(updated);
           },
         ),
@@ -661,16 +687,20 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           label: Text(_submitting ? 'Submitting…' : 'Submit for review'),
         ),
         const SizedBox(height: 14),
-        const Row(
+        Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.lock_outline, size: 16, color: Color(0xff718381)),
+            Icon(
+              Icons.lock_outline,
+              size: 16,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
             SizedBox(width: 7),
             Expanded(
               child: Text(
                 'Your license details are visible only to you and authorized administrators.',
                 style: TextStyle(
-                  color: Color(0xff718381),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 12,
                   height: 1.4,
                 ),
@@ -683,8 +713,21 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   }
 
   Map<String, dynamic>? get _nextConfirmedAppointment {
-    final upcoming = _appointments.where((item) => item['status'] == 'confirmed' && DateTime.tryParse(item['starts_at'] as String)?.isAfter(DateTime.now()) == true).toList()
-      ..sort((a, b) => DateTime.parse(a['starts_at'] as String).compareTo(DateTime.parse(b['starts_at'] as String)));
+    final upcoming =
+        _appointments
+            .where(
+              (item) =>
+                  item['status'] == 'confirmed' &&
+                  DateTime.tryParse(item['starts_at'] as String)
+                          ?.isAfter(DateTime.now()) ==
+                      true,
+            )
+            .toList()
+          ..sort(
+            (a, b) =>
+                DateTime.parse(a['starts_at'] as String)
+                    .compareTo(DateTime.parse(b['starts_at'] as String)),
+          );
     return upcoming.isEmpty ? null : upcoming.first;
   }
 
@@ -892,11 +935,16 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           ),
           const SizedBox(height: 16),
           if (_nextConfirmedAppointment != null)
-            Card(color: const Color(0xffeaf5f2), child: ListTile(
-              leading: const Icon(Icons.notifications_active_outlined),
-              title: const Text('Your next visit'),
-              subtitle: Text('${formatAppointmentTime(_nextConfirmedAppointment!['starts_at'] as String)} · ${_nextConfirmedAppointment!['patient_name']}'),
-            )),
+            Card(
+              color: Theme.of(context).colorScheme.primaryContainer,
+              child: ListTile(
+                leading: const Icon(Icons.notifications_active_outlined),
+                title: const Text('Your next visit'),
+                subtitle: Text(
+                  '${formatAppointmentTime(_nextConfirmedAppointment!['starts_at'] as String)} · ${_nextConfirmedAppointment!['patient_name']}',
+                ),
+              ),
+            ),
           if (_appointments.isEmpty)
             const EmptyCard(
               icon: Icons.calendar_month_outlined,
@@ -960,18 +1008,45 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                                 ),
                               ),
                             ] else ...[
-                              if (appointment['proposed_starts_at'] != null && appointment['reschedule_requested_by_user_id'] != widget.user['id']) ...[
-                                Text('Proposed: ${formatAppointmentTime(appointment['proposed_starts_at'] as String)}'),
-                                TextButton(onPressed: () => _answerReschedule(appointment['id'] as String, 'declined'), child: const Text('Decline change')),
-                                FilledButton(onPressed: () => _answerReschedule(appointment['id'] as String, 'accepted'), child: const Text('Accept change')),
-                              ] else if (appointment['proposed_starts_at'] == null)
-                              TextButton.icon(
-                                onPressed: () => _rescheduleAppointment(appointment),
-                                icon: const Icon(Icons.edit_calendar_outlined),
-                                label: const Text('Request new time'),
-                              ),
-                              if (appointment['proposed_starts_at'] != null && appointment['reschedule_requested_by_user_id'] == widget.user['id'])
-                                const Padding(padding: EdgeInsets.all(8), child: Text('Waiting for the other participant to respond.')),
+                              if (appointment['proposed_starts_at'] != null &&
+                                  appointment['reschedule_requested_by_user_id'] !=
+                                      widget.user['id']) ...[
+                                Text(
+                                  'Proposed: ${formatAppointmentTime(appointment['proposed_starts_at'] as String)}',
+                                ),
+                                TextButton(
+                                  onPressed: () => _answerReschedule(
+                                    appointment['id'] as String,
+                                    'declined',
+                                  ),
+                                  child: const Text('Decline change'),
+                                ),
+                                FilledButton(
+                                  onPressed: () => _answerReschedule(
+                                    appointment['id'] as String,
+                                    'accepted',
+                                  ),
+                                  child: const Text('Accept change'),
+                                ),
+                              ] else if (appointment['proposed_starts_at'] ==
+                                  null)
+                                TextButton.icon(
+                                  onPressed: () =>
+                                      _rescheduleAppointment(appointment),
+                                  icon: const Icon(
+                                    Icons.edit_calendar_outlined,
+                                  ),
+                                  label: const Text('Request new time'),
+                                ),
+                              if (appointment['proposed_starts_at'] != null &&
+                                  appointment['reschedule_requested_by_user_id'] ==
+                                      widget.user['id'])
+                                const Padding(
+                                  padding: EdgeInsets.all(8),
+                                  child: Text(
+                                    'Waiting for the other participant to respond.',
+                                  ),
+                                ),
                               FilledButton.icon(
                                 onPressed: () => _joinVideoCall(appointment),
                                 icon: const Icon(Icons.video_call_outlined),

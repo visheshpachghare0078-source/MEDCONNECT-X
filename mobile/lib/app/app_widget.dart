@@ -35,7 +35,9 @@ class _MedConnectAppState extends State<MedConnectApp> {
   String? _pendingNotificationEvent;
   String? _pendingNotificationText;
   Map<String, dynamic> _preferences = const {
-    'locale': 'en', 'large_text': false, 'high_contrast': false,
+    'locale': 'en',
+    'large_text': false,
+    'high_contrast': false,
   };
 
   @override
@@ -152,7 +154,9 @@ class _MedConnectAppState extends State<MedConnectApp> {
   Future<void> _loadPreferences(String token) async {
     try {
       final result = await _api.get('preferences', token: token);
-      if (mounted && token == _token) setState(() => _preferences = Map<String, dynamic>.from(result as Map));
+      if (mounted && token == _token) {
+        setState(() => _preferences = Map<String, dynamic>.from(result as Map));
+      }
     } catch (_) {
       // Preferences are optional for an existing account or temporarily offline.
     }
@@ -170,7 +174,11 @@ class _MedConnectAppState extends State<MedConnectApp> {
     setState(() {
       _token = null;
       _user = null;
-      _preferences = const {'locale': 'en', 'large_text': false, 'high_contrast': false};
+      _preferences = const {
+        'locale': 'en',
+        'large_text': false,
+        'high_contrast': false,
+      };
       _notificationTab = null;
       _pendingNotificationEvent = null;
       _pendingNotificationText = null;
@@ -202,7 +210,12 @@ class _MedConnectAppState extends State<MedConnectApp> {
       scaffoldMessengerKey: _messengerKey,
       title: 'MEDCONNECT X',
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      supportedLocales: const [Locale('en'), Locale('en', 'IN'), Locale('hi'), Locale('mr')],
+      supportedLocales: const [
+        Locale('en'),
+        Locale('en', 'IN'),
+        Locale('hi'),
+        Locale('mr'),
+      ],
       locale: Locale(_preferences['locale'] as String? ?? 'en'),
       theme: buildMedConnectTheme(brightness: Brightness.light),
       darkTheme: buildMedConnectTheme(brightness: Brightness.dark),
@@ -214,13 +227,23 @@ class _MedConnectAppState extends State<MedConnectApp> {
         final effectiveTheme = highContrast
             ? baseTheme.copyWith(
                 colorScheme: baseTheme.colorScheme.copyWith(
-                  primary: isDark ? const Color(0xff9be4dc) : const Color(0xff00514d),
-                  secondary: isDark ? const Color(0xfff0f6f7) : const Color(0xff102e43),
-                  outline: isDark ? const Color(0xffd5e3e7) : const Color(0xff526970),
-                  onSurface: isDark ? const Color(0xfff7fbfc) : const Color(0xff071d29),
+                  primary: isDark
+                      ? const Color(0xff9be4dc)
+                      : const Color(0xff00514d),
+                  secondary: isDark
+                      ? const Color(0xfff0f6f7)
+                      : const Color(0xff102e43),
+                  outline: isDark
+                      ? const Color(0xffd5e3e7)
+                      : const Color(0xff526970),
+                  onSurface: isDark
+                      ? const Color(0xfff7fbfc)
+                      : const Color(0xff071d29),
                 ),
                 cardTheme: baseTheme.cardTheme.copyWith(
-                  color: isDark ? const Color(0xff142834) : const Color(0xfff8fbfc),
+                  color: isDark
+                      ? const Color(0xff142834)
+                      : const Color(0xfff8fbfc),
                 ),
                 inputDecorationTheme: baseTheme.inputDecorationTheme.copyWith(
                   fillColor: isDark ? const Color(0xff1b3441) : Colors.white,
@@ -231,10 +254,14 @@ class _MedConnectAppState extends State<MedConnectApp> {
         final textScaler = (_preferences['large_text'] as bool? ?? false)
             ? _PreferenceTextScaler(systemScaler, 1.15)
             : systemScaler;
-        return Theme(data: effectiveTheme, child: MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: textScaler, highContrast: highContrast),
-          child: WellnessBackdrop(child: child ?? const SizedBox.shrink()),
-        ));
+        return Theme(
+          data: effectiveTheme,
+          child: MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: textScaler, highContrast: highContrast),
+            child: WellnessBackdrop(child: child ?? const SizedBox.shrink()),
+          ),
+        );
       },
       home: _token == null || _user == null
           ? AuthScreen(api: _api, onAuthenticated: _signIn)
@@ -273,8 +300,10 @@ class _PreferenceTextScaler extends TextScaler {
   double get textScaleFactor => delegate.scale(14) / 14 * factor;
 
   @override
-  bool operator ==(Object other) => other is _PreferenceTextScaler &&
-      other.delegate == delegate && other.factor == factor;
+  bool operator ==(Object other) =>
+      other is _PreferenceTextScaler &&
+      other.delegate == delegate &&
+      other.factor == factor;
 
   @override
   int get hashCode => Object.hash(delegate, factor);

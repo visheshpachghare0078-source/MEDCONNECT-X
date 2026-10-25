@@ -297,9 +297,12 @@ class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
                             'Prescriptions recorded for this active connection',
                       ),
                       const SizedBox(height: 10),
-                      const Text(
+                      Text(
                         'Enter the medication plan you have provided to the patient.',
-                        style: TextStyle(color: Color(0xff687f89), height: 1.4),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          height: 1.4,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       FilledButton.icon(

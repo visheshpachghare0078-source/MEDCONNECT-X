@@ -195,7 +195,7 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
   async function signOut() {
     try {
       await api<null>('/logout', { token: session.accessToken });
-    } catch (_) {
+    } catch {
       // Clear the local admin session even if the token has expired or the API is unavailable.
     } finally {
       onLogout();

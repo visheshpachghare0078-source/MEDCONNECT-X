@@ -26,7 +26,7 @@ class PrescriptionCard extends StatelessWidget {
                 color: Theme.of(context).colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(15),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.medication_outlined,
                 color: Theme.of(context).colorScheme.primary,
               ),
@@ -65,8 +65,9 @@ class PrescriptionCard extends StatelessWidget {
                     const SizedBox(height: 10),
                     Text(
                       instructions!,
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ],

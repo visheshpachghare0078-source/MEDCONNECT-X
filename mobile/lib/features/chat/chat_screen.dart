@@ -221,32 +221,51 @@ class _ChatScreenState extends State<ChatScreen> {
         'connections/${widget.connectionId}/documents',
         token: widget.token,
       );
-      final documents = (result as List).map((item) => Map<String, dynamic>.from(item as Map)).toList();
+      final documents = (result as List)
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
       if (!mounted) return;
       if (documents.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No available medical documents to share.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No available medical documents to share.'),
+          ),
+        );
         return;
       }
       final selected = await showModalBottomSheet<Map<String, dynamic>>(
         context: context,
         showDragHandle: true,
-        builder: (context) => SafeArea(child: ListView(
-          shrinkWrap: true,
-          children: [
-            const ListTile(title: Text('Share a medical record document'), subtitle: Text('The document remains in private storage.')),
-            ...documents.map((document) => ListTile(
-              leading: const Icon(Icons.description_outlined),
-              title: Text(document['record_title'] as String? ?? 'Medical document'),
-              subtitle: Text('${document['content_type']} · ${document['size_bytes']} bytes'),
-              onTap: () => Navigator.pop(context, document),
-            )),
-          ],
-        )),
+        builder: (context) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const ListTile(
+                title: Text('Share a medical record document'),
+                subtitle: Text('The document remains in private storage.'),
+              ),
+              ...documents.map(
+                (document) => ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: Text(
+                    document['record_title'] as String? ?? 'Medical document',
+                  ),
+                  subtitle: Text(
+                    '${document['content_type']} · ${document['size_bytes']} bytes',
+                  ),
+                  onTap: () => Navigator.pop(context, document),
+                ),
+              ),
+            ],
+          ),
+        ),
       );
       if (selected == null) return;
-      await widget.api.post(_messagesPath, token: widget.token, body: {
-        'attachment_document_id': selected['document_id'],
-      });
+      await widget.api.post(
+        _messagesPath,
+        token: widget.token,
+        body: {'attachment_document_id': selected['document_id']},
+      );
       await _loadMessages(silent: true);
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -265,12 +284,16 @@ class _ChatScreenState extends State<ChatScreen> {
         token: widget.token,
       ) as Map;
       final uri = Uri.tryParse(response['url'] as String? ?? '');
-      if (uri == null || uri.scheme != 'https') throw const ApiException('Invalid secure download link.');
+      if (uri == null || uri.scheme != 'https') {
+        throw const ApiException('Invalid secure download link.');
+      }
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Unable to open the shared document.');
+      if (mounted) {
+        setState(() => _error = 'Unable to open the shared document.');
+      }
     }
   }
 
@@ -281,10 +304,10 @@ class _ChatScreenState extends State<ChatScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 18,
-              backgroundColor: Color(0xffe3f2ef),
-              foregroundColor: Color(0xff087e78),
+              backgroundColor: colors.primaryContainer,
+              foregroundColor: colors.primary,
               child: Icon(Icons.person_outline_rounded, size: 20),
             ),
             const SizedBox(width: 10),
@@ -302,10 +325,10 @@ class _ChatScreenState extends State<ChatScreen> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const Text(
+                  Text(
                     'Secure care conversation',
                     style: TextStyle(
-                      color: Color(0xff687f89),
+                      color: colors.onSurfaceVariant,
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
                     ),
@@ -321,7 +344,7 @@ class _ChatScreenState extends State<ChatScreen> {
             onPressed: () => _loadMessages(),
             icon: const Icon(Icons.refresh_rounded),
             style: IconButton.styleFrom(
-              backgroundColor: const Color(0xffe6f2f0),
+              backgroundColor: colors.primaryContainer,
               foregroundColor: colors.primary,
             ),
           ),
@@ -356,10 +379,15 @@ class _ChatScreenState extends State<ChatScreen> {
                         final isMine = message['sender_id'] == widget.userId;
                         return _ChatMessageBubble(
                           body: message['body'] as String? ?? '',
-                          hasAttachment: message['attachment_document_id'] != null,
-                          attachmentType: message['attachment_content_type'] as String?,
+                          hasAttachment:
+                              message['attachment_document_id'] != null,
+                          attachmentType:
+                              message['attachment_content_type'] as String?,
                           isRead: isMine && message['read_at'] != null,
-                          onOpenAttachment: message['attachment_document_id'] == null ? null : () => _openSharedDocument(message),
+                          onOpenAttachment:
+                              message['attachment_document_id'] == null
+                              ? null
+                              : () => _openSharedDocument(message),
                           sender: isMine
                               ? 'You'
                               : message['sender_name'] as String? ??
@@ -497,14 +525,32 @@ class _ChatMessageBubble extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 3),
-            if (body.isNotEmpty) Text(body, style: TextStyle(color: textColor, height: 1.35)),
+            if (body.isNotEmpty)
+              Text(body, style: TextStyle(color: textColor, height: 1.35)),
             if (hasAttachment) ...[
               if (body.isNotEmpty) const SizedBox(height: 6),
-              InkWell(onTap: onOpenAttachment, borderRadius: BorderRadius.circular(8), child: Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.attach_file_rounded, size: 16, color: textColor),
-                const SizedBox(width: 4),
-                Text('Open medical document${attachmentType == null ? '' : ' · $attachmentType'}', style: TextStyle(color: textColor, fontSize: 12)),
-              ]))),
+              InkWell(
+                onTap: onOpenAttachment,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.attach_file_rounded,
+                        size: 16,
+                        color: textColor,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Open medical document${attachmentType == null ? '' : ' · $attachmentType'}',
+                        style: TextStyle(color: textColor, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ],
             const SizedBox(height: 4),
             Align(

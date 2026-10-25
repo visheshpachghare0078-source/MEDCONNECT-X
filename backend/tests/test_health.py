@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from app.core.config import settings
 from app.main import app
 
 
@@ -21,7 +22,7 @@ def test_readiness_check() -> None:
     assert payload["status"] == "ok"
     assert payload["service"] == "medconnect-x-api"
     assert payload["environment"] == "development"
-    assert payload["database_configured"] is False
+    assert payload["database_configured"] is bool(settings.database_url)
 
 
 def test_service_info() -> None:

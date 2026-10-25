@@ -9,7 +9,6 @@ from urllib.parse import quote
 
 from app.core.security import hash_password
 from app.db.session import SessionLocal, init_db
-from app.models.user import User
 from app.repositories.user_repository import UserRepository
 from app.services.admin_mfa_service import AdminMFAService
 from app.services.audit_service import AuditService

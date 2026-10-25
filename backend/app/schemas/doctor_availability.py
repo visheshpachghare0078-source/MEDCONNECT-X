@@ -1,7 +1,7 @@
 """Contracts for doctor weekly availability and bookable slots."""
 
-from datetime import date, datetime
-from pydantic import BaseModel, Field, field_validator, model_validator
+from datetime import datetime
+from pydantic import BaseModel, Field, model_validator
 
 
 class AvailabilityBlock(BaseModel):

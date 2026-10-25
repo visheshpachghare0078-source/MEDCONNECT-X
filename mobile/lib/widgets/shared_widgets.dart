@@ -43,15 +43,26 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final name = user['full_name'] as String? ?? 'there';
-    final reduceEffects = MediaQuery.highContrastOf(context) || MediaQuery.disableAnimationsOf(context);
+    final reduceEffects =
+        MediaQuery.highContrastOf(context) ||
+        MediaQuery.disableAnimationsOf(context);
     return AppBar(
       flexibleSpace: ClipRect(
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: reduceEffects ? 0 : 10, sigmaY: reduceEffects ? 0 : 10),
+          filter: ImageFilter.blur(
+            sigmaX: reduceEffects ? 0 : 10,
+            sigmaY: reduceEffects ? 0 : 10,
+          ),
           child: Container(
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface.withValues(alpha: .76),
-              border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outline.withValues(alpha: .4))),
+              color: Theme.of(context).colorScheme.surface
+                  .withValues(alpha: .76),
+              border: Border(
+                bottom: BorderSide(
+                  color: Theme.of(context).colorScheme.outline
+                      .withValues(alpha: .4),
+                ),
+              ),
             ),
           ),
         ),
@@ -80,7 +91,7 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
                   'Welcome, $name',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w500,
@@ -129,38 +140,68 @@ class DashboardTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reduceEffects = MediaQuery.highContrastOf(context) || MediaQuery.disableAnimationsOf(context);
+    final reduceEffects =
+        MediaQuery.highContrastOf(context) ||
+        MediaQuery.disableAnimationsOf(context);
     return SafeArea(
-    top: false,
-    child: RepaintBoundary(
-      child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: reduceEffects ? 0 : 14, sigmaY: reduceEffects ? 0 : 14),
-          child: Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface.withValues(alpha: .9),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-              border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outline.withValues(alpha: .55))),
-              boxShadow: const [BoxShadow(color: Color(0x10173b52), blurRadius: 16, offset: Offset(0, -5))],
+      top: false,
+      child: RepaintBoundary(
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(
+              sigmaX: reduceEffects ? 0 : 14,
+              sigmaY: reduceEffects ? 0 : 14,
             ),
-            child: TabBar(
-              tabs: tabs,
-              isScrollable: true,
-              indicatorSize: TabBarIndicatorSize.tab,
-              splashBorderRadius: BorderRadius.circular(14),
-              padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
-              labelPadding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
-              labelColor: Theme.of(context).colorScheme.primary,
-              unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
-              labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            child: Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface
+                    .withValues(alpha: .9),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(22),
+                ),
+                border: Border(
+                  top: BorderSide(
+                    color: Theme.of(context).colorScheme.outline
+                        .withValues(alpha: .55),
+                  ),
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: MedConnectTokens.shadow,
+                    blurRadius: 16,
+                    offset: Offset(0, -5),
+                  ),
+                ],
+              ),
+              child: TabBar(
+                tabs: tabs,
+                isScrollable: true,
+                indicatorSize: TabBarIndicatorSize.tab,
+                splashBorderRadius: BorderRadius.circular(14),
+                padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
+                labelPadding: const EdgeInsets.symmetric(
+                  horizontal: 3,
+                  vertical: 7,
+                ),
+                labelColor: Theme.of(context).colorScheme.primary,
+                unselectedLabelColor: Theme.of(context)
+                    .colorScheme
+                    .onSurfaceVariant,
+                labelStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+                unselectedLabelStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
   }
 }
 
@@ -183,7 +224,10 @@ class IntroPanel extends StatelessWidget {
     padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
       gradient: LinearGradient(
-        colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.secondary],
+        colors: [
+          Theme.of(context).colorScheme.primary,
+          Theme.of(context).colorScheme.secondary,
+        ],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
@@ -205,7 +249,8 @@ class IntroPanel extends StatelessWidget {
               Text(
                 eyebrow,
                 style: TextStyle(
-                  color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: .8),
+                  color: Theme.of(context).colorScheme.onPrimary
+                      .withValues(alpha: .8),
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.1,
@@ -226,7 +271,8 @@ class IntroPanel extends StatelessWidget {
               Text(
                 subtitle,
                 style: TextStyle(
-                  color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: .88),
+                  color: Theme.of(context).colorScheme.onPrimary
+                      .withValues(alpha: .88),
                   fontSize: 12,
                   height: 1.4,
                 ),
@@ -274,7 +320,10 @@ class SectionHeading extends StatelessWidget {
       const SizedBox(height: 3),
       Text(
         subtitle,
-        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontSize: 13,
+        ),
       ),
     ],
   );
@@ -312,10 +361,11 @@ class StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = switch (status.toLowerCase()) {
-      'accepted' || 'confirmed' => const Color(0xff247453),
+      'accepted' || 'confirmed' => Theme.of(context).colorScheme.primary,
       'rejected' || 'declined' => Theme.of(context).colorScheme.error,
-      'revoked' || 'cancelled' => Theme.of(context).colorScheme.onSurfaceVariant,
-      _ => const Color(0xff956517),
+      'revoked' ||
+      'cancelled' => Theme.of(context).colorScheme.onSurfaceVariant,
+      _ => Theme.of(context).colorScheme.tertiary,
     };
     final label = switch (status.toLowerCase()) {
       'pending' => 'Pending',
@@ -349,7 +399,12 @@ class StatusChip extends StatelessWidget {
 }
 
 class EmptyCard extends StatelessWidget {
-  const EmptyCard({required this.icon, required this.title, required this.subtitle, super.key});
+  const EmptyCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    super.key,
+  });
   final IconData icon;
   final String title;
   final String subtitle;
@@ -363,20 +418,40 @@ class EmptyCard extends StatelessWidget {
         Container(
           width: 56,
           height: 56,
-          decoration: BoxDecoration(color: Theme.of(context).colorScheme.primaryContainer, borderRadius: BorderRadius.circular(20)),
-          child: Icon(icon, size: 29, color: Theme.of(context).colorScheme.primary),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Icon(
+            icon,
+            size: 29,
+            color: Theme.of(context).colorScheme.primary,
+          ),
         ),
         const SizedBox(height: 14),
-        Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
         const SizedBox(height: 5),
-        Text(subtitle, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
+        Text(
+          subtitle,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
       ],
     ),
   );
 }
 
 class StatusCard extends StatelessWidget {
-  const StatusCard({required this.icon, required this.title, required this.subtitle, super.key});
+  const StatusCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    super.key,
+  });
   final IconData icon;
   final String title;
   final String subtitle;
@@ -392,7 +467,10 @@ class StatusCard extends StatelessWidget {
         Container(
           width: 42,
           height: 42,
-          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(14),
+          ),
           child: Icon(icon, color: Theme.of(context).colorScheme.primary),
         ),
         const SizedBox(width: 14),
@@ -539,13 +617,13 @@ class Notice extends StatelessWidget {
     final foreground = isError
         ? Theme.of(context).colorScheme.error
         : isWarning
-        ? const Color(0xff815b18)
-        : const Color(0xff31514f);
+        ? Theme.of(context).colorScheme.onTertiaryContainer
+        : Theme.of(context).colorScheme.onPrimaryContainer;
     final background = isError
         ? Theme.of(context).colorScheme.errorContainer
         : isWarning
-        ? const Color(0xfffff4dd)
-        : const Color(0xffe9f6f3);
+        ? Theme.of(context).colorScheme.tertiaryContainer
+        : Theme.of(context).colorScheme.primaryContainer;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),

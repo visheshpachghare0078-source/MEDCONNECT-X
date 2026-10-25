@@ -190,7 +190,7 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isError ? const Color(0xffa33a40) : null,
+        backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
       ),
     );
   }
@@ -224,7 +224,7 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
                     color: Theme.of(context).colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(15),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.description_outlined,
                     color: Theme.of(context).colorScheme.primary,
                   ),
@@ -250,12 +250,14 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primaryContainer,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer,
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
                               category,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: Theme.of(context).colorScheme.primary,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
@@ -273,7 +275,11 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
                         Text(
                           notes!,
                           style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
                         ),
                       ],
                     ],

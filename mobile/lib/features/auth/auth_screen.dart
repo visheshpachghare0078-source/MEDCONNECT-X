@@ -227,11 +227,15 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xffedf7f6), Color(0xfff6f9fa), Color(0xffeef3f7)],
+            colors: [
+              Theme.of(context).colorScheme.primaryContainer,
+              Theme.of(context).colorScheme.surface,
+              Theme.of(context).colorScheme.surfaceContainerHighest,
+            ],
             stops: [0, .48, 1],
           ),
         ),
@@ -243,10 +247,13 @@ class _AuthScreenState extends State<AuthScreen> {
                 constraints: const BoxConstraints(maxWidth: 440),
                 child: Card(
                   elevation: 8,
-                  shadowColor: const Color(0xff173b52).withValues(alpha: .10),
+                  shadowColor: Theme.of(context).colorScheme.shadow
+                      .withValues(alpha: .10),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(26),
-                    side: const BorderSide(color: Color(0xffe3ecee)),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(26),
@@ -258,8 +265,11 @@ class _AuthScreenState extends State<AuthScreen> {
                           Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xff087e78), Color(0xff116b70)],
+                              gradient: LinearGradient(
+                                colors: [
+                                  Theme.of(context).colorScheme.primary,
+                                  Theme.of(context).colorScheme.secondary,
+                                ],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
@@ -274,7 +284,9 @@ class _AuthScreenState extends State<AuthScreen> {
                                     vertical: 5,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .surface,
                                     borderRadius: BorderRadius.circular(13),
                                   ),
                                   child: Image.asset(
@@ -285,11 +297,13 @@ class _AuthScreenState extends State<AuthScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 10),
-                                const Text(
+                                Text(
                                   'Care, connected.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    color: Color(0xffe0f1ee),
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSecondary,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     letterSpacing: .2,
@@ -307,22 +321,28 @@ class _AuthScreenState extends State<AuthScreen> {
                                 vertical: 6,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xffe9f5f2),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primaryContainer,
                                 borderRadius: BorderRadius.circular(30),
                               ),
-                              child: const Row(
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
                                     Icons.verified_user_outlined,
                                     size: 14,
-                                    color: Color(0xff087e78),
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
                                   ),
                                   SizedBox(width: 6),
                                   Text(
                                     'SECURE CARE ACCESS',
                                     style: TextStyle(
-                                      color: Color(0xff087e78),
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary,
                                       fontSize: 10,
                                       letterSpacing: .8,
                                       fontWeight: FontWeight.w800,
@@ -337,7 +357,9 @@ class _AuthScreenState extends State<AuthScreen> {
                             _register ? 'Create your account' : 'Welcome back',
                             style: Theme.of(context).textTheme.headlineSmall
                                 ?.copyWith(
-                                  color: const Color(0xff173b52),
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: -.5,
                                 ),
@@ -346,7 +368,9 @@ class _AuthScreenState extends State<AuthScreen> {
                           Text(
                             'Secure care coordination for patients and doctors.',
                             style: TextStyle(
-                              color: Colors.blueGrey.shade700,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                               height: 1.45,
                             ),
                           ),

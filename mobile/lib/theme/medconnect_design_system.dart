@@ -9,6 +9,8 @@ abstract final class MedConnectTokens {
   static const outline = Color(0xffdce7e9);
   static const canvas = Color(0xffedf4f5);
   static const surface = Color(0xfff8fbfc);
+  static const videoBackground = Color(0xff10212b);
+  static const videoSurface = Color(0xff243a45);
   static const radiusSmall = 12.0;
   static const radiusMedium = 18.0;
   static const radiusLarge = 24.0;
@@ -29,30 +31,50 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
   final ink = isDark ? const Color(0xffe8f1f3) : MedConnectTokens.ink;
   final muted = isDark ? const Color(0xffb1c5ca) : MedConnectTokens.muted;
   final outline = isDark ? const Color(0xff47616c) : MedConnectTokens.outline;
-  final canvas = isDark ? const Color(0xff0e1d27) : MedConnectTokens.canvas;
   final surface = isDark ? const Color(0xff142834) : MedConnectTokens.surface;
-  final scheme = ColorScheme.fromSeed(
-    seedColor: MedConnectTokens.brand,
-    brightness: brightness,
-    surface: surface,
-  ).copyWith(
-    primary: isDark ? const Color(0xff69c9bf) : MedConnectTokens.brand,
-    onPrimary: isDark ? const Color(0xff052f2d) : Colors.white,
-    secondary: isDark ? const Color(0xffb4cbd5) : MedConnectTokens.ink,
-    onSecondary: isDark ? const Color(0xff10232b) : Colors.white,
-    onSurface: ink,
-    outline: outline,
-    error: const Color(0xffb54745),
-  );
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: MedConnectTokens.brand,
+        brightness: brightness,
+        surface: surface,
+      ).copyWith(
+        primary: isDark ? const Color(0xff69c9bf) : MedConnectTokens.brand,
+        onPrimary: isDark ? const Color(0xff052f2d) : Colors.white,
+        secondary: isDark ? const Color(0xffb4cbd5) : MedConnectTokens.ink,
+        onSecondary: isDark ? const Color(0xff10232b) : Colors.white,
+        onSurface: ink,
+        outline: outline,
+        error: const Color(0xffb54745),
+      );
   return ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
     scaffoldBackgroundColor: Colors.transparent,
     textTheme: TextTheme(
-      headlineSmall: TextStyle(color: ink, fontSize: 25, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -.55),
-      titleLarge: TextStyle(color: ink, fontSize: 21, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: -.35),
-      titleMedium: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w700),
-      titleSmall: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w700),
+      headlineSmall: TextStyle(
+        color: ink,
+        fontSize: 25,
+        height: 1.15,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -.55,
+      ),
+      titleLarge: TextStyle(
+        color: ink,
+        fontSize: 21,
+        height: 1.2,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -.35,
+      ),
+      titleMedium: TextStyle(
+        color: ink,
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+      ),
+      titleSmall: TextStyle(
+        color: ink,
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+      ),
       bodyLarge: TextStyle(color: ink, height: 1.4),
       bodyMedium: TextStyle(color: ink, height: 1.35),
       bodySmall: TextStyle(color: muted, height: 1.35),
@@ -94,39 +116,58 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(48, 52),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(MedConnectTokens.radiusMedium)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MedConnectTokens.radiusMedium),
+        ),
         textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(48, 48), foregroundColor: ink,
+        minimumSize: const Size(48, 48),
+        foregroundColor: ink,
         side: BorderSide(color: outline),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(MedConnectTokens.radiusMedium)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MedConnectTokens.radiusMedium),
+        ),
         textStyle: const TextStyle(fontWeight: FontWeight.w700),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: scheme.primary, minimumSize: const Size(48, 48)),
+      style: TextButton.styleFrom(
+        foregroundColor: scheme.primary,
+        minimumSize: const Size(48, 48),
+      ),
     ),
     tabBarTheme: TabBarThemeData(
       labelColor: scheme.primary,
       unselectedLabelColor: muted,
       dividerColor: Colors.transparent,
-      indicator: BoxDecoration(color: scheme.primary.withValues(alpha: .12), borderRadius: BorderRadius.circular(MedConnectTokens.radiusSmall)),
+      indicator: BoxDecoration(
+        color: scheme.primary.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(MedConnectTokens.radiusSmall),
+      ),
       labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-      unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+      unselectedLabelStyle: const TextStyle(
+        fontWeight: FontWeight.w600,
+        fontSize: 12,
+      ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: isDark ? const Color(0xffe5f1f1) : MedConnectTokens.ink,
-      contentTextStyle: TextStyle(color: isDark ? MedConnectTokens.ink : Colors.white),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(MedConnectTokens.radiusMedium)),
+      contentTextStyle: TextStyle(
+        color: isDark ? MedConnectTokens.ink : Colors.white,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MedConnectTokens.radiusMedium),
+      ),
     ),
   );
 }
 
-OutlineInputBorder _inputBorder(Color color, {double width = 1}) => OutlineInputBorder(
-  borderRadius: BorderRadius.circular(MedConnectTokens.radiusMedium),
-  borderSide: BorderSide(color: color, width: width),
-);
+OutlineInputBorder _inputBorder(Color color, {double width = 1}) =>
+    OutlineInputBorder(
+      borderRadius: BorderRadius.circular(MedConnectTokens.radiusMedium),
+      borderSide: BorderSide(color: color, width: width),
+    );

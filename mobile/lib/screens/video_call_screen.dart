@@ -4,6 +4,7 @@ import 'package:daily_flutter/daily_flutter.dart';
 import 'package:flutter/material.dart';
 
 import '../services/medconnect_api.dart';
+import '../theme/medconnect_design_system.dart';
 
 class VideoCallScreen extends StatefulWidget {
   const VideoCallScreen({
@@ -121,13 +122,16 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
       await _client?.setInputsEnabled(microphone: next);
       if (mounted) setState(() => _microphoneEnabled = next);
     } catch (_) {
-      _showControlError('Microphone could not be changed. Check app permissions.');
+      _showControlError(
+        'Microphone could not be changed. Check app permissions.',
+      );
     }
   }
 
   void _showControlError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _endCall() async {
@@ -169,9 +173,9 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xff10212b),
+      backgroundColor: MedConnectTokens.videoBackground,
       appBar: AppBar(
-        backgroundColor: const Color(0xff10212b),
+        backgroundColor: MedConnectTokens.videoBackground,
         foregroundColor: Colors.white,
         title: Text(widget.peerName),
         actions: [
@@ -291,7 +295,7 @@ class _VideoTile extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Container(color: const Color(0xff243a45)),
+          Container(color: MedConnectTokens.videoSurface),
           if (hasTrack)
             VideoView(controller: controller, fit: VideoViewFit.cover),
           if (!hasTrack)

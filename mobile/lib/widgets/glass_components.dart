@@ -35,7 +35,8 @@ class _GlassCardState extends State<GlassCard> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final reduceEffects = MediaQuery.highContrastOf(context) ||
+    final reduceEffects =
+        MediaQuery.highContrastOf(context) ||
         MediaQuery.disableAnimationsOf(context);
     final useBlur = widget.blur && !reduceEffects;
     final radius = BorderRadius.circular(widget.borderRadius);
@@ -47,63 +48,75 @@ class _GlassCardState extends State<GlassCard> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Colors.white.withValues(alpha: .88), scheme.outline.withValues(alpha: .18)],
+            colors: [
+              Colors.white.withValues(alpha: .88),
+              scheme.outline.withValues(alpha: .18),
+            ],
           ),
           boxShadow: const [
-            BoxShadow(color: MedConnectTokens.shadow, blurRadius: 18, offset: Offset(0, 7)),
+            BoxShadow(
+              color: MedConnectTokens.shadow,
+              blurRadius: 18,
+              offset: Offset(0, 7),
+            ),
           ],
         ),
         padding: const EdgeInsets.all(1),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular((widget.borderRadius - 1).clamp(0.0, widget.borderRadius).toDouble()),
+          borderRadius: BorderRadius.circular(
+            (widget.borderRadius - 1)
+                .clamp(0.0, widget.borderRadius)
+                .toDouble(),
+          ),
           child: Stack(
-          children: [
-            if (useBlur)
+            children: [
+              if (useBlur)
+                Positioned.fill(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(
+                      sigmaX: MedConnectTokens.blurSoft,
+                      sigmaY: MedConnectTokens.blurSoft,
+                    ),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
               Positioned.fill(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(
-                    sigmaX: MedConnectTokens.blurSoft,
-                    sigmaY: MedConnectTokens.blurSoft,
-                  ),
-                  child: const SizedBox.expand(),
-                ),
-              ),
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      tint.withValues(alpha: reduceEffects ? 1 : .93),
-                      tint.withValues(alpha: reduceEffects ? 1 : .76),
-                    ],
-                  ),
-                  borderRadius: radius,
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: radius,
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
-                        Colors.white.withValues(alpha: .30),
-                        Colors.white.withValues(alpha: .05),
-                        Colors.transparent,
+                        tint.withValues(alpha: reduceEffects ? 1 : .93),
+                        tint.withValues(alpha: reduceEffects ? 1 : .76),
                       ],
-                      stops: const [0, .25, 1],
+                    ),
+                    borderRadius: radius,
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: radius,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Colors.white.withValues(alpha: .30),
+                          Colors.white.withValues(alpha: .05),
+                          Colors.transparent,
+                        ],
+                        stops: const [0, .25, 1],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            Padding(padding: widget.padding, child: widget.child),
-          ],
+              Padding(padding: widget.padding, child: widget.child),
+            ],
+          ),
         ),
       ),
     );
@@ -134,7 +147,12 @@ class _GlassCardState extends State<GlassCard> {
 }
 
 class GlassButton extends StatelessWidget {
-  const GlassButton({required this.label, required this.onPressed, this.icon, super.key});
+  const GlassButton({
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    super.key,
+  });
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
@@ -146,7 +164,8 @@ class GlassButton extends StatelessWidget {
     label: Text(label),
     style: FilledButton.styleFrom(
       elevation: 0,
-      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: .92),
+      backgroundColor: Theme.of(context).colorScheme.primary
+          .withValues(alpha: .92),
       shape: const StadiumBorder(),
     ),
   );
@@ -170,7 +189,12 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface.withValues(alpha: .78),
-            border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outline.withValues(alpha: .45))),
+            border: Border(
+              bottom: BorderSide(
+                color: Theme.of(context).colorScheme.outline
+                    .withValues(alpha: .45),
+              ),
+            ),
           ),
           child: child,
         ),
@@ -180,21 +204,28 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
 }
 
 class GlassSheet extends StatelessWidget {
-  const GlassSheet({required this.child, this.padding = const EdgeInsets.all(20), super.key});
+  const GlassSheet({
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+    super.key,
+  });
   final Widget child;
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) => GlassCard(
-    blur: true,
-    borderRadius: 28,
-    padding: padding,
-    child: child,
-  );
+  Widget build(BuildContext context) =>
+      GlassCard(blur: true, borderRadius: 28, padding: padding, child: child);
 }
 
 class GlassTextField extends StatelessWidget {
-  const GlassTextField({required this.controller, this.label, this.hint, this.keyboardType, this.obscureText = false, super.key});
+  const GlassTextField({
+    required this.controller,
+    this.label,
+    this.hint,
+    this.keyboardType,
+    this.obscureText = false,
+    super.key,
+  });
   final TextEditingController controller;
   final String? label;
   final String? hint;
@@ -211,7 +242,12 @@ class GlassTextField extends StatelessWidget {
 }
 
 class GlassChip extends StatelessWidget {
-  const GlassChip({required this.label, this.selected = false, this.onSelected, super.key});
+  const GlassChip({
+    required this.label,
+    this.selected = false,
+    this.onSelected,
+    super.key,
+  });
   final String label;
   final bool selected;
   final ValueChanged<bool>? onSelected;
@@ -223,7 +259,8 @@ class GlassChip extends StatelessWidget {
     onSelected: onSelected,
     showCheckmark: false,
     selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: .17),
-    backgroundColor: Theme.of(context).colorScheme.surface.withValues(alpha: .75),
+    backgroundColor: Theme.of(context).colorScheme.surface
+        .withValues(alpha: .75),
     shape: const StadiumBorder(),
   );
 }
@@ -253,7 +290,8 @@ class _WellnessBackdropState extends State<WellnessBackdrop>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final reduceEffects = MediaQuery.highContrastOf(context) ||
+    final reduceEffects =
+        MediaQuery.highContrastOf(context) ||
         MediaQuery.disableAnimationsOf(context);
     if (reduceEffects) {
       return ColoredBox(color: scheme.surface, child: widget.child);
@@ -271,12 +309,18 @@ class _WellnessBackdropState extends State<WellnessBackdrop>
                 Positioned(
                   left: -90 + 38 * (1 + _sin(t)),
                   top: 35 + 50 * _cos(t),
-                  child: _GlowBlob(color: scheme.primary.withValues(alpha: .10), size: 240),
+                  child: _GlowBlob(
+                    color: scheme.primary.withValues(alpha: .10),
+                    size: 240,
+                  ),
                 ),
                 Positioned(
                   right: -110 + 34 * _cos(t * .8),
                   bottom: 50 + 45 * _sin(t * .8),
-                  child: _GlowBlob(color: scheme.secondary.withValues(alpha: .08), size: 270),
+                  child: _GlowBlob(
+                    color: scheme.secondary.withValues(alpha: .08),
+                    size: 270,
+                  ),
                 ),
                 widget.child,
               ],

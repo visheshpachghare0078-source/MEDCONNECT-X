@@ -5,8 +5,6 @@ from __future__ import annotations
 from datetime import date, datetime
 from uuid import uuid4
 
-from sqlalchemy.orm import Session
-
 from app.db.session import SessionLocal, init_db
 from app.models.care_connection import CareConnection
 from app.models.medical_record import MedicalRecord

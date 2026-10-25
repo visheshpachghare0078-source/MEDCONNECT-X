@@ -571,25 +571,47 @@ class _PatientDashboardState extends State<PatientDashboard> {
   }
 
   Future<void> _rescheduleAppointment(Map<String, dynamic> appointment) async {
-    final current = DateTime.parse(appointment['starts_at'] as String).toLocal();
+    final current = DateTime.parse(appointment['starts_at'] as String)
+        .toLocal();
     final end = DateTime.parse(appointment['ends_at'] as String).toLocal();
-    final slot = await chooseRescheduleTime(context, current, end.difference(current));
+    final slot = await chooseRescheduleTime(
+      context,
+      current,
+      end.difference(current),
+    );
     if (slot == null) return;
     try {
-      await widget.api.post('appointments/${appointment['id']}/reschedule', token: widget.token, body: {
-        'starts_at': slot.start.toUtc().toIso8601String(), 'ends_at': slot.end.toUtc().toIso8601String(),
-      });
+      await widget.api.post(
+        'appointments/${appointment['id']}/reschedule',
+        token: widget.token,
+        body: {
+          'starts_at': slot.start.toUtc().toIso8601String(),
+          'ends_at': slot.end.toUtc().toIso8601String(),
+        },
+      );
       _showMessage('Reschedule request sent.');
       await _load();
-    } on ApiException catch (error) { _showMessage(error.message, isError: true); }
+    } on ApiException catch (error) {
+      _showMessage(error.message, isError: true);
+    }
   }
 
   Future<void> _answerReschedule(String id, String decision) async {
     try {
-      await widget.api.patch('appointments/$id/reschedule', token: widget.token, body: {'decision': decision});
-      _showMessage(decision == 'accepted' ? 'New appointment time confirmed.' : 'Reschedule request declined.');
+      await widget.api.patch(
+        'appointments/$id/reschedule',
+        token: widget.token,
+        body: {'decision': decision},
+      );
+      _showMessage(
+        decision == 'accepted'
+            ? 'New appointment time confirmed.'
+            : 'Reschedule request declined.',
+      );
       await _load();
-    } on ApiException catch (error) { _showMessage(error.message, isError: true); }
+    } on ApiException catch (error) {
+      _showMessage(error.message, isError: true);
+    }
   }
 
   Future<void> _joinVideoCall(Map<String, dynamic> appointment) async {
@@ -760,9 +782,13 @@ class _PatientDashboardState extends State<PatientDashboard> {
           onRefresh: _loading ? null : _load,
           onSignOut: widget.onSignOut,
           onSettings: () async {
-            final updated = await Navigator.of(context).push<Map<String, dynamic>>(
-              MaterialPageRoute(builder: (_) => PreferencesScreen(api: widget.api, token: widget.token)),
-            );
+            final updated = await Navigator.of(context)
+                .push<Map<String, dynamic>>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        PreferencesScreen(api: widget.api, token: widget.token),
+                  ),
+                );
             if (updated != null) widget.onPreferencesChanged(updated);
           },
         ),
@@ -835,7 +861,9 @@ class _PatientDashboardState extends State<PatientDashboard> {
           const SizedBox(height: 8),
           DropdownButtonFormField<String?>(
             initialValue: _availableAt,
-            decoration: const InputDecoration(labelText: 'Open at this local time'),
+            decoration: const InputDecoration(
+              labelText: 'Open at this local time',
+            ),
             items: const [
               DropdownMenuItem<String?>(value: null, child: Text('Any time')),
               DropdownMenuItem<String?>(value: '09:00', child: Text('09:00')),
@@ -895,7 +923,9 @@ class _PatientDashboardState extends State<PatientDashboard> {
                     children: [
                       CircleAvatar(
                         radius: 25,
-                        backgroundColor: const Color(0xffe7f4f1),
+                        backgroundColor: Theme.of(context)
+                            .colorScheme
+                            .primaryContainer,
                         foregroundColor: Theme.of(context).colorScheme.primary,
                         child: Text(
                           firstCharacter(doctor['name'] as String),
@@ -1031,8 +1061,21 @@ class _PatientDashboardState extends State<PatientDashboard> {
   );
 
   Map<String, dynamic>? get _nextConfirmedAppointment {
-    final upcoming = _appointments.where((item) => item['status'] == 'confirmed' && DateTime.tryParse(item['starts_at'] as String)?.isAfter(DateTime.now()) == true).toList()
-      ..sort((a, b) => DateTime.parse(a['starts_at'] as String).compareTo(DateTime.parse(b['starts_at'] as String)));
+    final upcoming =
+        _appointments
+            .where(
+              (item) =>
+                  item['status'] == 'confirmed' &&
+                  DateTime.tryParse(item['starts_at'] as String)
+                          ?.isAfter(DateTime.now()) ==
+                      true,
+            )
+            .toList()
+          ..sort(
+            (a, b) =>
+                DateTime.parse(a['starts_at'] as String)
+                    .compareTo(DateTime.parse(b['starts_at'] as String)),
+          );
     return upcoming.isEmpty ? null : upcoming.first;
   }
 
@@ -1116,11 +1159,16 @@ class _PatientDashboardState extends State<PatientDashboard> {
         ),
         const SizedBox(height: 16),
         if (_nextConfirmedAppointment != null)
-          Card(color: const Color(0xffeaf5f2), child: ListTile(
-            leading: const Icon(Icons.notifications_active_outlined),
-            title: const Text('Your next visit'),
-            subtitle: Text('${formatAppointmentTime(_nextConfirmedAppointment!['starts_at'] as String)} · ${_nextConfirmedAppointment!['doctor_name']}'),
-          )),
+          Card(
+            color: Theme.of(context).colorScheme.primaryContainer,
+            child: ListTile(
+              leading: const Icon(Icons.notifications_active_outlined),
+              title: const Text('Your next visit'),
+              subtitle: Text(
+                '${formatAppointmentTime(_nextConfirmedAppointment!['starts_at'] as String)} · ${_nextConfirmedAppointment!['doctor_name']}',
+              ),
+            ),
+          ),
         if (_appointments.isEmpty)
           const EmptyCard(
             icon: Icons.calendar_month_outlined,
@@ -1154,24 +1202,58 @@ class _PatientDashboardState extends State<PatientDashboard> {
                         label: const Text('Join video call'),
                       ),
                     ),
-                  if (appointment['proposed_starts_at'] != null && appointment['reschedule_requested_by_user_id'] != widget.user['id'])
+                  if (appointment['proposed_starts_at'] != null &&
+                      appointment['reschedule_requested_by_user_id'] !=
+                          widget.user['id'])
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Proposed time: ${formatAppointmentTime(appointment['proposed_starts_at'] as String)}'),
-                        Wrap(alignment: WrapAlignment.end, children: [
-                          TextButton(onPressed: () => _answerReschedule(appointment['id'] as String, 'declined'), child: const Text('Decline change')),
-                          FilledButton(onPressed: () => _answerReschedule(appointment['id'] as String, 'accepted'), child: const Text('Accept change')),
-                        ]),
-                      ]),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Proposed time: ${formatAppointmentTime(appointment['proposed_starts_at'] as String)}',
+                          ),
+                          Wrap(
+                            alignment: WrapAlignment.end,
+                            children: [
+                              TextButton(
+                                onPressed: () => _answerReschedule(
+                                  appointment['id'] as String,
+                                  'declined',
+                                ),
+                                child: const Text('Decline change'),
+                              ),
+                              FilledButton(
+                                onPressed: () => _answerReschedule(
+                                  appointment['id'] as String,
+                                  'accepted',
+                                ),
+                                child: const Text('Accept change'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  if (appointment['proposed_starts_at'] != null && appointment['reschedule_requested_by_user_id'] == widget.user['id'])
-                    const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('Waiting for the other participant to respond.')),
-                  if (appointment['status'] == 'confirmed' && appointment['proposed_starts_at'] == null)
-                    Align(alignment: Alignment.centerRight, child: TextButton.icon(
-                      onPressed: () => _rescheduleAppointment(appointment),
-                      icon: const Icon(Icons.edit_calendar_outlined), label: const Text('Request new time'),
-                    )),
+                  if (appointment['proposed_starts_at'] != null &&
+                      appointment['reschedule_requested_by_user_id'] ==
+                          widget.user['id'])
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        'Waiting for the other participant to respond.',
+                      ),
+                    ),
+                  if (appointment['status'] == 'confirmed' &&
+                      appointment['proposed_starts_at'] == null)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => _rescheduleAppointment(appointment),
+                        icon: const Icon(Icons.edit_calendar_outlined),
+                        label: const Text('Request new time'),
+                      ),
+                    ),
                   if (appointment['status'] == 'confirmed' &&
                       DateTime.parse(appointment['ends_at'] as String)
                           .isBefore(DateTime.now()))
@@ -1222,9 +1304,12 @@ class _PatientDashboardState extends State<PatientDashboard> {
           subtitle: 'Keep short notes about visits, tests, and prescriptions',
         ),
         const SizedBox(height: 10),
-        const Text(
+        Text(
           'Doctors can view these records while they are connected to your care.',
-          style: TextStyle(color: Color(0xff687f89), height: 1.4),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            height: 1.4,
+          ),
         ),
         const SizedBox(height: 16),
         FilledButton.icon(
