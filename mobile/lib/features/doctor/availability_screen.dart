@@ -30,6 +30,7 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
   final List<Map<String, dynamic>> _blocks = [];
   bool _loading = true;
   bool _saving = false;
+  String? _error;
 
   @override
   void initState() {
@@ -38,6 +39,12 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
   }
 
   Future<void> _load() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final data = await widget.api.get(
         'doctor/availability',
@@ -45,6 +52,7 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
       );
       if (!mounted) return;
       setState(() {
+        _error = null;
         _blocks
           ..clear()
           ..addAll(
@@ -53,8 +61,13 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
       });
     } on ApiException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
+        setState(() => _error = error.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'Unable to load availability. Please try again.',
+        );
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -182,6 +195,14 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(error.message)));
       }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to save availability. Please try again.'),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -192,6 +213,24 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
     appBar: AppBar(title: const Text('Appointment availability')),
     body: _loading
         ? const Center(child: CircularProgressIndicator())
+        : _error != null
+        ? ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.error_outline),
+                  title: const Text('Availability could not be loaded'),
+                  subtitle: Text(_error!),
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry'),
+              ),
+            ],
+          )
         : ListView(
             padding: const EdgeInsets.all(16),
             children: [

@@ -448,7 +448,13 @@ class _PatientDashboardState extends State<PatientDashboard> {
         return;
       }
     } catch (_) {
-      // The legacy time picker remains available if the optional slots endpoint is unavailable.
+      if (mounted) {
+        _showMessage(
+          'Could not load appointment availability. Please try again.',
+          isError: true,
+        );
+      }
+      return;
     }
     if (!mounted) return;
     if (start == null) {
