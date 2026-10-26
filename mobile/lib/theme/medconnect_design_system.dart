@@ -119,6 +119,30 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
         side: BorderSide(color: outline.withValues(alpha: .65)),
       ),
     ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 10,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MedConnectTokens.radiusHero),
+        side: BorderSide(color: outline.withValues(alpha: .55)),
+      ),
+      titleTextStyle: TextStyle(
+        color: ink,
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+      ),
+      contentTextStyle: TextStyle(color: ink, height: 1.4),
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: surface,
+      surfaceTintColor: Colors.transparent,
+      headerBackgroundColor: scheme.primary,
+      headerForegroundColor: scheme.onPrimary,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MedConnectTokens.radiusHero),
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: isDark ? const Color(0xff1b3441) : const Color(0xdfffffff),

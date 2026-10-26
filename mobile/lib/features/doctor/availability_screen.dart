@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../services/medconnect_api.dart';
+import '../../theme/medconnect_design_system.dart';
+import '../../widgets/glass_components.dart';
+import '../../widgets/shared_widgets.dart';
 import 'availability_time_range.dart';
 
 class DoctorAvailabilityScreen extends StatefulWidget {
@@ -210,14 +213,34 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Appointment availability')),
+    appBar: GlassAppBar(
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Back',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
+          const SizedBox(width: MedConnectTokens.space2),
+          Expanded(
+            child: Text(
+              'Appointment availability',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+        ],
+      ),
+    ),
     body: _loading
-        ? const Center(child: CircularProgressIndicator())
+        ? const LoadingState(message: 'Loading weekly hours')
         : _error != null
         ? ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Card(
+              GlassCard(
+                padding: EdgeInsets.zero,
                 child: ListTile(
                   leading: const Icon(Icons.error_outline),
                   title: const Text('Availability could not be loaded'),
@@ -239,7 +262,8 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
               ),
               const SizedBox(height: 12),
               if (_blocks.isEmpty)
-                const Card(
+                const GlassCard(
+                  padding: EdgeInsets.zero,
                   child: ListTile(
                     title: Text('No weekly hours set'),
                     subtitle: Text(
