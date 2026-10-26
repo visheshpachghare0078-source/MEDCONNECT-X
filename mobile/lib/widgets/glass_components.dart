@@ -366,8 +366,12 @@ class _EntranceAnimationState extends State<EntranceAnimation>
     parent: _controller,
     curve: MedConnectTokens.easeOut,
   );
+  late final Animation<double> _visibility = Tween<double>(
+    begin: .96,
+    end: 1,
+  ).animate(_opacity);
   late final Animation<Offset> _offset = Tween<Offset>(
-    begin: const Offset(0, .045),
+    begin: const Offset(0, .012),
     end: Offset.zero,
   ).animate(_opacity);
 
@@ -377,7 +381,7 @@ class _EntranceAnimationState extends State<EntranceAnimation>
     if (MediaQuery.disableAnimationsOf(context)) {
       _controller.value = 1;
     } else if (!_controller.isAnimating && !_controller.isCompleted) {
-      final delay = Duration(milliseconds: widget.index.clamp(0, 8) * 35);
+      final delay = Duration(milliseconds: widget.index.clamp(0, 8) * 20);
       Future<void>.delayed(delay, () {
         if (mounted && !_controller.isCompleted) _controller.forward();
       });
@@ -392,7 +396,7 @@ class _EntranceAnimationState extends State<EntranceAnimation>
 
   @override
   Widget build(BuildContext context) => FadeTransition(
-    opacity: _opacity,
+    opacity: _visibility,
     child: SlideTransition(position: _offset, child: widget.child),
   );
 }
@@ -542,35 +546,40 @@ class _WellnessBackdropState extends State<WellnessBackdrop>
     }
     return ColoredBox(
       color: scheme.surface,
-      child: RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            final t = _controller.value * 2 * 3.141592653589793;
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                Positioned(
-                  left: -90 + 38 * (1 + _sin(t)),
-                  top: 35 + 50 * _cos(t),
-                  child: _GlowBlob(
-                    color: scheme.primary.withValues(alpha: .10),
-                    size: 240,
-                  ),
-                ),
-                Positioned(
-                  right: -110 + 34 * _cos(t * .8),
-                  bottom: 50 + 45 * _sin(t * .8),
-                  child: _GlowBlob(
-                    color: scheme.secondary.withValues(alpha: .08),
-                    size: 270,
-                  ),
-                ),
-                widget.child,
-              ],
-            );
-          },
-        ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final t = _controller.value * 2 * 3.141592653589793;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Positioned(
+                      left: -90 + 38 * (1 + _sin(t)),
+                      top: 35 + 50 * _cos(t),
+                      child: _GlowBlob(
+                        color: scheme.primary.withValues(alpha: .10),
+                        size: 240,
+                      ),
+                    ),
+                    Positioned(
+                      right: -110 + 34 * _cos(t * .8),
+                      bottom: 50 + 45 * _sin(t * .8),
+                      child: _GlowBlob(
+                        color: scheme.secondary.withValues(alpha: .08),
+                        size: 270,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          widget.child,
+        ],
       ),
     );
   }

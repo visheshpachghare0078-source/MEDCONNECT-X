@@ -1,0 +1,140 @@
+import 'package:dio/dio.dart' show CancelToken;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:medconnect_mobile/features/patient/patient_dashboard.dart';
+import 'package:medconnect_mobile/services/medconnect_api.dart';
+import 'package:medconnect_mobile/theme/medconnect_design_system.dart';
+
+void main() {
+  testWidgets('discovery cards render synthetic doctors with glass theme', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final api = _SyntheticPatientApi();
+    await tester.pumpWidget(_dashboard(api));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Dr. Demo Cardiologist'),
+      260,
+      scrollable: find
+          .descendant(
+            of: find.byType(RefreshIndicator),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+
+    expect(find.text('Verified doctors'), findsOneWidget);
+    expect(find.text('Dr. Demo Cardiologist'), findsOneWidget);
+    expect(find.text('Cardiology'), findsOneWidget);
+    final layoutException = tester.takeException();
+    expect(layoutException, isNull, reason: '$layoutException');
+  });
+
+  testWidgets(
+    'synthetic appointment booking remains reachable and responsive',
+    (tester) async {
+      final api = _SyntheticPatientApi(includeConnection: true);
+      await tester.pumpWidget(_dashboard(api));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Connected').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Request appointment'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Select date'), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.ancestor(
+          of: find.byIcon(Icons.schedule_outlined).last,
+          matching: find.byType(ListTile),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(api.postedPaths, contains('appointments'));
+      expect(find.text('Appointment request sent.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+Widget _dashboard(_SyntheticPatientApi api) => MaterialApp(
+  theme: buildMedConnectTheme(brightness: Brightness.light),
+  home: PatientDashboard(
+    api: api,
+    token: 'synthetic-token',
+    user: const {
+      'id': 'synthetic-patient-id',
+      'full_name': 'Synthetic Patient',
+      'role': 'patient',
+    },
+    onSignOut: () {},
+    onPreferencesChanged: (_) {},
+  ),
+);
+
+class _SyntheticPatientApi extends MedConnectApi {
+  _SyntheticPatientApi({this.includeConnection = false})
+    : super(baseUrl: 'https://test.invalid/api/v1');
+
+  final bool includeConnection;
+  final postedPaths = <String>[];
+
+  @override
+  Future<dynamic> get(
+    String path, {
+    String? token,
+    Map<String, dynamic>? query,
+    CancelToken? cancelToken,
+  }) async {
+    if (path == 'doctors') {
+      return [
+        {
+          'doctor_id': 'synthetic-doctor-id',
+          'name': 'Dr. Demo Cardiologist',
+          'specialty': 'Cardiology',
+          'bio': 'Synthetic profile for visual testing.',
+          'average_rating': null,
+          'review_count': 0,
+        },
+      ];
+    }
+    if (path == 'connections' && includeConnection) {
+      return [
+        {
+          'id': 'synthetic-connection-id',
+          'patient_id': 'synthetic-patient-id',
+          'doctor_id': 'synthetic-doctor-id',
+          'status': 'accepted',
+          'requested_at': '2026-10-01T10:00:00Z',
+          'responded_at': null,
+          'doctor_name': 'Dr. Demo Cardiologist',
+          'patient_name': 'Synthetic Patient',
+          'specialty': 'Cardiology',
+        },
+      ];
+    }
+    if (path.startsWith('doctors/') && path.endsWith('/availability')) {
+      final date = query!['from_date'] as String;
+      final start = DateTime.parse('${date}T10:00:00').toUtc();
+      return [
+        {'starts_at': start.toIso8601String()},
+      ];
+    }
+    return <dynamic>[];
+  }
+
+  @override
+  Future<dynamic> post(String path, {String? token, Object? body}) async {
+    postedPaths.add(path);
+    return <String, dynamic>{};
+  }
+}

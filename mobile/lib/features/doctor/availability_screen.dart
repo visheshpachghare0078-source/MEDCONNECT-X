@@ -274,16 +274,25 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
               ..._blocks.asMap().entries.map((entry) {
                 final i = entry.key;
                 final block = entry.value;
-                return Card(
-                  child: ListTile(
-                    title: Text(_days[block['weekday'] as int]),
-                    subtitle: Text(
-                      '${block['starts_at']}–${block['ends_at']} · ${block['timezone']}',
+                return EntranceAnimation(
+                  index: i,
+                  child: Padding(
+                    padding: const EdgeInsets.only(
+                      bottom: MedConnectTokens.space2,
                     ),
-                    trailing: IconButton(
-                      tooltip: 'Remove hours',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => setState(() => _blocks.removeAt(i)),
+                    child: GlassCard(
+                      padding: EdgeInsets.zero,
+                      child: ListTile(
+                        title: Text(_days[block['weekday'] as int]),
+                        subtitle: Text(
+                          '${block['starts_at']}–${block['ends_at']} · ${block['timezone']}',
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'Remove hours',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => setState(() => _blocks.removeAt(i)),
+                        ),
+                      ),
                     ),
                   ),
                 );

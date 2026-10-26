@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../theme/medconnect_design_system.dart';
@@ -58,17 +56,7 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
     );
     return AppBar(
-      flexibleSpace: reduceEffects
-          ? surface
-          : ClipRect(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(
-                  sigmaX: MedConnectTokens.blurSoft,
-                  sigmaY: MedConnectTokens.blurSoft,
-                ),
-                child: surface,
-              ),
-            ),
+      flexibleSpace: surface,
       titleSpacing: 18,
       title: Row(
         children: [
@@ -195,15 +183,7 @@ class DashboardTabs extends StatelessWidget {
       child: RepaintBoundary(
         child: ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-          child: reduceEffects
-              ? surface
-              : BackdropFilter(
-                  filter: ImageFilter.blur(
-                    sigmaX: MedConnectTokens.blurSoft,
-                    sigmaY: MedConnectTokens.blurSoft,
-                  ),
-                  child: surface,
-                ),
+          child: surface,
         ),
       ),
     );
@@ -326,24 +306,31 @@ class VerifiedLabel extends StatelessWidget {
   const VerifiedLabel({super.key});
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(
-        Icons.verified_rounded,
-        size: 14,
-        color: Theme.of(context).colorScheme.primary,
-      ),
-      const SizedBox(width: 4),
-      Text(
-        'Verified doctor',
-        style: TextStyle(
+  Widget build(BuildContext context) => Semantics(
+    label: 'Verified doctor',
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.verified_rounded,
+          size: 14,
           color: Theme.of(context).colorScheme.primary,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
         ),
-      ),
-    ],
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            'Verified',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.primary,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    ),
   );
 }
 
