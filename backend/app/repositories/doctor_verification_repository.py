@@ -14,8 +14,13 @@ class DoctorVerificationRepository:
     def __init__(self, session: Session):
         self.session = session
 
-    def get_by_id(self, request_id: str) -> DoctorVerification | None:
-        return self.session.query(DoctorVerification).filter(DoctorVerification.id == request_id).first()
+    def get_by_id(
+        self, request_id: str, *, for_update: bool = False
+    ) -> DoctorVerification | None:
+        query = self.session.query(DoctorVerification)
+        if for_update:
+            query = query.populate_existing().with_for_update()
+        return query.filter(DoctorVerification.id == request_id).first()
 
     def get_latest_for_doctor(self, doctor_id: str) -> DoctorVerification | None:
         return (

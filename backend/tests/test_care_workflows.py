@@ -18,6 +18,7 @@ from app.models.medical_record import MedicalRecord
 from app.models.prescription import Prescription
 from app.models.rate_limit_bucket import RateLimitBucket
 from app.models.user import User
+from app.repositories.doctor_verification_repository import DoctorVerificationRepository
 from app.services.notification_service import NotificationService
 from app.services.appointment_service import AppointmentService
 
@@ -97,6 +98,18 @@ def test_doctor_schedule_lock_compiles_to_postgresql_for_update() -> None:
     assert "FOR UPDATE" in str(statement.compile(dialect=postgresql.dialect()))
 
 
+def test_doctor_verification_repository_supports_review_row_lock() -> None:
+    session = Mock()
+    base_query = session.query.return_value
+    locked_query = base_query.populate_existing.return_value.with_for_update.return_value
+    locked_query.filter.return_value.first.return_value = None
+
+    DoctorVerificationRepository(session).get_by_id("synthetic-request", for_update=True)
+
+    base_query.populate_existing.assert_called_once_with()
+    base_query.populate_existing.return_value.with_for_update.assert_called_once_with()
+
+
 def test_connection_and_appointment_lifecycle_enforces_doctor_conflicts(monkeypatch) -> None:
     monkeypatch.setattr(NotificationService, "send_to_user", lambda *args, **kwargs: None)
     doctor_id, doctor_headers = _create_user("doctor")
@@ -169,6 +182,9 @@ def test_connection_and_appointment_lifecycle_enforces_doctor_conflicts(monkeypa
     )
     assert first_appointment.status_code == 201
     appointment_id = first_appointment.json()["id"]
+    assert client.get(
+        "/api/v1/appointments", headers=second_patient_headers
+    ).json() == []
 
     wrong_doctor = _create_user("doctor")[1]
     assert client.patch(
@@ -273,3 +289,19 @@ def test_directory_ranking_switch_enables_name_ranker(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert [doctor["doctor_id"] for doctor in response.json()] == [doctor_id]
+
+
+def test_appointment_cursor_requires_timezone_aware_timestamps() -> None:
+    _, patient_headers = _create_user("patient")
+    response = client.get(
+        "/api/v1/appointments",
+        headers=patient_headers,
+        params={
+            "after_starts_at": "2030-01-01T09:00:00",
+            "after_created_at": "2030-01-01T08:00:00",
+            "after_appointment_id": "cursor-id",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Appointment cursor timestamps must include a timezone."

@@ -63,6 +63,14 @@ def list_appointments(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="after_starts_at, after_created_at, and after_appointment_id must be provided together.",
         )
+    if any(
+        value is not None and (value.tzinfo is None or value.utcoffset() is None)
+        for value in (after_starts_at, after_created_at)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Appointment cursor timestamps must include a timezone.",
+        )
     return AppointmentService.list_for_user(
         user,
         limit=limit,

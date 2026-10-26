@@ -306,6 +306,9 @@ class AppointmentService:
                 raise ConflictError("Only pending or confirmed appointments can be cancelled.")
             appointment.status = "cancelled"
             appointment.cancelled_at = datetime.now(timezone.utc)
+            appointment.proposed_starts_at = None
+            appointment.proposed_ends_at = None
+            appointment.reschedule_requested_by_user_id = None
             AuditService.record(
                 session,
                 actor_user_id=user.id,

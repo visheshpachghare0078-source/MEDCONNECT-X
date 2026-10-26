@@ -136,7 +136,7 @@ class DoctorVerificationService:
         cls.initialize()
         with SessionLocal() as session:
             repository = DoctorVerificationRepository(session)
-            request = repository.get_by_id(request_id)
+            request = repository.get_by_id(request_id, for_update=True)
             if request is None:
                 raise ResourceNotFoundError("Doctor verification request not found.")
             if request.status != "pending":
