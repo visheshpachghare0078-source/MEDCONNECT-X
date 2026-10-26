@@ -4,11 +4,17 @@ import 'package:flutter/material.dart';
 abstract final class MedConnectTokens {
   static const brand = Color(0xff087e78);
   static const brandDeep = Color(0xff075e5a);
+  static const accentBlue = Color(0xff3976a8);
+  static const success = Color(0xff227653);
+  static const warning = Color(0xff9b6416);
+  static const error = Color(0xffb54745);
   static const ink = Color(0xff173b52);
   static const muted = Color(0xff526970);
   static const outline = Color(0xffdce7e9);
   static const canvas = Color(0xffedf4f5);
   static const surface = Color(0xfff8fbfc);
+  static const darkCanvas = Color(0xff0b1e28);
+  static const darkSurface = Color(0xff142834);
   static const videoBackground = Color(0xff10212b);
   static const videoSurface = Color(0xff243a45);
   static const radiusSmall = 12.0;
@@ -17,13 +23,25 @@ abstract final class MedConnectTokens {
   static const radiusHero = 30.0;
   static const blurSoft = 14.0;
   static const blurStrong = 22.0;
+  static const blurList = 0.0;
   static const space1 = 4.0;
   static const space2 = 8.0;
   static const space3 = 12.0;
   static const space4 = 16.0;
   static const space5 = 20.0;
   static const space6 = 24.0;
+  static const space7 = 32.0;
+  static const touchTarget = 48.0;
+  static const elevationCard = 18.0;
+  static const elevationRaised = 26.0;
   static const shadow = Color(0x17173b52);
+
+  static const fast = Duration(milliseconds: 150);
+  static const normal = Duration(milliseconds: 300);
+  static const slow = Duration(milliseconds: 500);
+  static const backgroundDrift = Duration(seconds: 28);
+  static const easeOut = Curves.easeOutCubic;
+  static const easeInOut = Curves.easeInOutCubic;
 }
 
 ThemeData buildMedConnectTheme({required Brightness brightness}) {
@@ -31,7 +49,9 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
   final ink = isDark ? const Color(0xffe8f1f3) : MedConnectTokens.ink;
   final muted = isDark ? const Color(0xffb1c5ca) : MedConnectTokens.muted;
   final outline = isDark ? const Color(0xff47616c) : MedConnectTokens.outline;
-  final surface = isDark ? const Color(0xff142834) : MedConnectTokens.surface;
+  final surface = isDark
+      ? MedConnectTokens.darkSurface
+      : MedConnectTokens.surface;
   final scheme =
       ColorScheme.fromSeed(
         seedColor: MedConnectTokens.brand,
@@ -44,7 +64,7 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
         onSecondary: isDark ? const Color(0xff10232b) : Colors.white,
         onSurface: ink,
         outline: outline,
-        error: const Color(0xffb54745),
+        error: MedConnectTokens.error,
       );
   return ThemeData(
     colorScheme: scheme,
@@ -152,6 +172,15 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
         fontWeight: FontWeight.w600,
         fontSize: 12,
       ),
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+        TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+        TargetPlatform.macOS: FadeUpwardsPageTransitionsBuilder(),
+        TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+        TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+      },
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

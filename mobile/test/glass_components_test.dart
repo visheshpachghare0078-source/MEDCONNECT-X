@@ -38,4 +38,91 @@ void main() {
 
     expect(find.byType(BackdropFilter), findsNWidgets(2));
   });
+
+  testWidgets('glass navigation keeps labels visible and uses one blur', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildMedConnectTheme(brightness: Brightness.light),
+        home: Scaffold(
+          bottomNavigationBar: GlassBottomNav(
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                label: 'Home',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.event_outlined),
+                label: 'Visits',
+              ),
+            ],
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Visits'), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsOneWidget);
+  });
+
+  testWidgets('glass navigation falls back to opaque under high contrast', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(highContrast: true),
+        child: MaterialApp(
+          theme: buildMedConnectTheme(brightness: Brightness.dark),
+          home: Scaffold(
+            bottomNavigationBar: GlassBottomNav(
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  label: 'Home',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.event_outlined),
+                  label: 'Visits',
+                ),
+              ],
+              selectedIndex: 0,
+              onDestinationSelected: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+  });
+
+  testWidgets('shared glass sheet, tilt card and shimmer support both themes', (
+    tester,
+  ) async {
+    for (final brightness in Brightness.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildMedConnectTheme(brightness: brightness),
+          home: const Scaffold(
+            body: Column(
+              children: [
+                ShimmerSkeleton(width: 120),
+                TiltCard(child: Text('Card')),
+                GlassBottomSheet(child: Text('Sheet')),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Card'), findsOneWidget);
+      expect(find.text('Sheet'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
 }
