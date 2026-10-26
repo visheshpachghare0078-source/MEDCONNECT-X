@@ -531,30 +531,34 @@ class LoadingState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       liveRegion: true,
       child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: 30,
-              height: 30,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                value: reduceMotion ? 0.28 : null,
-              ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: GlassCard(
+            padding: const EdgeInsets.all(MedConnectTokens.space5),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ShimmerSkeleton(
+                  width: 72,
+                  height: 72,
+                  borderRadius: MedConnectTokens.radiusLarge,
+                ),
+                const SizedBox(height: MedConnectTokens.space4),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: MedConnectTokens.space3),
+                const ShimmerSkeleton(width: 190, height: 12),
+                const SizedBox(height: MedConnectTokens.space2),
+                const ShimmerSkeleton(width: 132, height: 12),
+              ],
             ),
-            const SizedBox(height: 14),
-            Text(
-              message,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.secondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

@@ -125,4 +125,25 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  testWidgets('entrance motion is skipped when motion is disabled', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: MaterialApp(
+          home: const Scaffold(body: EntranceAnimation(child: Text('Ready'))),
+        ),
+      ),
+    );
+
+    final fade = tester.widget<FadeTransition>(
+      find.descendant(
+        of: find.byType(EntranceAnimation),
+        matching: find.byType(FadeTransition),
+      ),
+    );
+    expect(fade.opacity.value, 1);
+  });
 }

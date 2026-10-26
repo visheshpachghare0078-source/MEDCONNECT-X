@@ -4,6 +4,7 @@ import '../../models/care_models.dart';
 import '../../repositories/care_repository.dart';
 import '../../screens/video_call_screen.dart';
 import '../../services/medconnect_api.dart';
+import '../../widgets/glass_components.dart';
 import '../../widgets/shared_widgets.dart';
 import '../chat/chat_screen.dart';
 import '../appointments/reschedule_time_picker.dart';
@@ -952,127 +953,131 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
               subtitle: 'Patient appointment requests will appear here.',
             )
           else
-            ..._appointments.map(
-              (appointment) => Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: Column(
-                  children: [
-                    ListTile(
-                      title: Text(appointment['patient_name'] as String),
-                      subtitle: Text(
-                        formatAppointmentTime(
-                          appointment['starts_at'] as String,
+            ..._appointments.asMap().entries.map((entry) {
+              final appointment = entry.value;
+              return EntranceAnimation(
+                index: entry.key,
+                child: Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                    children: [
+                      ListTile(
+                        title: Text(appointment['patient_name'] as String),
+                        subtitle: Text(
+                          formatAppointmentTime(
+                            appointment['starts_at'] as String,
+                          ),
+                        ),
+                        leading: const CircleAvatar(
+                          child: Icon(Icons.person_outline),
+                        ),
+                        trailing: StatusChip(
+                          status: appointment['status'] as String,
                         ),
                       ),
-                      leading: const CircleAvatar(
-                        child: Icon(Icons.person_outline),
-                      ),
-                      trailing: StatusChip(
-                        status: appointment['status'] as String,
-                      ),
-                    ),
-                    if (appointment['status'] == 'pending' ||
-                        appointment['status'] == 'confirmed')
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          left: 12,
-                          right: 12,
-                          bottom: 8,
-                        ),
-                        child: Wrap(
-                          alignment: WrapAlignment.end,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            if (appointment['status'] == 'pending') ...[
-                              TextButton(
-                                onPressed: _busyId == appointment['id']
-                                    ? null
-                                    : () => _respondToAppointment(
-                                        appointment['id'] as String,
-                                        'declined',
-                                      ),
-                                child: const Text('Decline'),
-                              ),
-                              const SizedBox(width: 8),
-                              FilledButton(
-                                onPressed: _busyId == appointment['id']
-                                    ? null
-                                    : () => _respondToAppointment(
-                                        appointment['id'] as String,
-                                        'confirmed',
-                                      ),
-                                child: Text(
-                                  _busyId == appointment['id']
-                                      ? 'Saving…'
-                                      : 'Confirm',
-                                ),
-                              ),
-                            ] else ...[
-                              if (appointment['proposed_starts_at'] != null &&
-                                  appointment['reschedule_requested_by_user_id'] !=
-                                      widget.user['id']) ...[
-                                Text(
-                                  'Proposed: ${formatAppointmentTime(appointment['proposed_starts_at'] as String)}',
-                                ),
+                      if (appointment['status'] == 'pending' ||
+                          appointment['status'] == 'confirmed')
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            left: 12,
+                            right: 12,
+                            bottom: 8,
+                          ),
+                          child: Wrap(
+                            alignment: WrapAlignment.end,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (appointment['status'] == 'pending') ...[
                                 TextButton(
-                                  onPressed: () => _answerReschedule(
-                                    appointment['id'] as String,
-                                    'declined',
-                                  ),
-                                  child: const Text('Decline change'),
+                                  onPressed: _busyId == appointment['id']
+                                      ? null
+                                      : () => _respondToAppointment(
+                                          appointment['id'] as String,
+                                          'declined',
+                                        ),
+                                  child: const Text('Decline'),
                                 ),
+                                const SizedBox(width: 8),
                                 FilledButton(
-                                  onPressed: () => _answerReschedule(
-                                    appointment['id'] as String,
-                                    'accepted',
-                                  ),
-                                  child: const Text('Accept change'),
-                                ),
-                              ] else if (appointment['proposed_starts_at'] ==
-                                  null)
-                                TextButton.icon(
-                                  onPressed: () =>
-                                      _rescheduleAppointment(appointment),
-                                  icon: const Icon(
-                                    Icons.edit_calendar_outlined,
-                                  ),
-                                  label: const Text('Request new time'),
-                                ),
-                              if (appointment['proposed_starts_at'] != null &&
-                                  appointment['reschedule_requested_by_user_id'] ==
-                                      widget.user['id'])
-                                const Padding(
-                                  padding: EdgeInsets.all(8),
+                                  onPressed: _busyId == appointment['id']
+                                      ? null
+                                      : () => _respondToAppointment(
+                                          appointment['id'] as String,
+                                          'confirmed',
+                                        ),
                                   child: Text(
-                                    'Waiting for the other participant to respond.',
+                                    _busyId == appointment['id']
+                                        ? 'Saving…'
+                                        : 'Confirm',
                                   ),
                                 ),
-                              FilledButton.icon(
-                                onPressed: () => _joinVideoCall(appointment),
-                                icon: const Icon(Icons.video_call_outlined),
-                                label: const Text('Join video call'),
-                              ),
-                              const SizedBox(width: 8),
-                              TextButton(
-                                onPressed: _busyId == appointment['id']
-                                    ? null
-                                    : () => _cancelAppointment(
-                                        appointment['id'] as String,
-                                      ),
-                                child: Text(
-                                  _busyId == appointment['id']
-                                      ? 'Saving…'
-                                      : 'Cancel appointment',
+                              ] else ...[
+                                if (appointment['proposed_starts_at'] != null &&
+                                    appointment['reschedule_requested_by_user_id'] !=
+                                        widget.user['id']) ...[
+                                  Text(
+                                    'Proposed: ${formatAppointmentTime(appointment['proposed_starts_at'] as String)}',
+                                  ),
+                                  TextButton(
+                                    onPressed: () => _answerReschedule(
+                                      appointment['id'] as String,
+                                      'declined',
+                                    ),
+                                    child: const Text('Decline change'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () => _answerReschedule(
+                                      appointment['id'] as String,
+                                      'accepted',
+                                    ),
+                                    child: const Text('Accept change'),
+                                  ),
+                                ] else if (appointment['proposed_starts_at'] ==
+                                    null)
+                                  TextButton.icon(
+                                    onPressed: () =>
+                                        _rescheduleAppointment(appointment),
+                                    icon: const Icon(
+                                      Icons.edit_calendar_outlined,
+                                    ),
+                                    label: const Text('Request new time'),
+                                  ),
+                                if (appointment['proposed_starts_at'] != null &&
+                                    appointment['reschedule_requested_by_user_id'] ==
+                                        widget.user['id'])
+                                  const Padding(
+                                    padding: EdgeInsets.all(8),
+                                    child: Text(
+                                      'Waiting for the other participant to respond.',
+                                    ),
+                                  ),
+                                FilledButton.icon(
+                                  onPressed: () => _joinVideoCall(appointment),
+                                  icon: const Icon(Icons.video_call_outlined),
+                                  label: const Text('Join video call'),
                                 ),
-                              ),
+                                const SizedBox(width: 8),
+                                TextButton(
+                                  onPressed: _busyId == appointment['id']
+                                      ? null
+                                      : () => _cancelAppointment(
+                                          appointment['id'] as String,
+                                        ),
+                                  child: Text(
+                                    _busyId == appointment['id']
+                                        ? 'Saving…'
+                                        : 'Cancel appointment',
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            }),
           if (_hasMoreAppointments)
             _loadOlderButton(_loadingMoreAppointments, _loadMoreAppointments),
         ],

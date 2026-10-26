@@ -344,6 +344,59 @@ class _TiltCardState extends State<TiltCard> {
   }
 }
 
+/// Gentle fade and rise for small, finite lists. Motion is skipped for access
+/// preferences; callers should use this only around lightweight card contents.
+class EntranceAnimation extends StatefulWidget {
+  const EntranceAnimation({required this.child, this.index = 0, super.key});
+
+  final Widget child;
+  final int index;
+
+  @override
+  State<EntranceAnimation> createState() => _EntranceAnimationState();
+}
+
+class _EntranceAnimationState extends State<EntranceAnimation>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: MedConnectTokens.normal,
+  );
+  late final Animation<double> _opacity = CurvedAnimation(
+    parent: _controller,
+    curve: MedConnectTokens.easeOut,
+  );
+  late final Animation<Offset> _offset = Tween<Offset>(
+    begin: const Offset(0, .045),
+    end: Offset.zero,
+  ).animate(_opacity);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+    } else if (!_controller.isAnimating && !_controller.isCompleted) {
+      final delay = Duration(milliseconds: widget.index.clamp(0, 8) * 35);
+      Future<void>.delayed(delay, () {
+        if (mounted && !_controller.isCompleted) _controller.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _opacity,
+    child: SlideTransition(position: _offset, child: widget.child),
+  );
+}
+
 /// Low-cost animated placeholder for content that is loading.
 class ShimmerSkeleton extends StatefulWidget {
   const ShimmerSkeleton({
