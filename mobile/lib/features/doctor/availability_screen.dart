@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/medconnect_api.dart';
+import 'availability_time_range.dart';
 
 class DoctorAvailabilityScreen extends StatefulWidget {
   const DoctorAvailabilityScreen({
@@ -132,12 +133,10 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
             ),
             FilledButton(
               onPressed: () {
-                final startMinutes = start.hour * 60 + start.minute;
-                final endMinutes = end.hour * 60 + end.minute;
-                if (endMinutes <= startMinutes) {
+                if (!isValidAvailabilityTimeRange(start, end)) {
                   refresh(
-                    () => validationError =
-                        'End time must be after start time.',
+                    () =>
+                        validationError = 'End time must be after start time.',
                   );
                   return;
                 }
