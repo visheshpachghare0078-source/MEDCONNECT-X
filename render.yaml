@@ -21,3 +21,15 @@ services:
         sync: false
       - key: DATABASE_URL
         sync: false
+  - type: web
+    name: medconnect-x-staging-admin
+    runtime: static
+    buildCommand: cd admin && npm ci && npm run build
+    staticPublishPath: ./admin/dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://medconnect-x-staging-api.onrender.com/api/v1
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
