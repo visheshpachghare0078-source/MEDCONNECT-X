@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../services/medconnect_api.dart';
 import '../theme/medconnect_design_system.dart';
+import '../widgets/glass_components.dart';
 
 class VideoCallScreen extends StatefulWidget {
   const VideoCallScreen({
@@ -183,10 +184,16 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 16),
               child: Center(
-                child: Text(
-                  _remoteParticipant == null
-                      ? 'Waiting for participant'
-                      : 'Connected',
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : MedConnectTokens.normal,
+                  child: Text(
+                    _remoteParticipant == null
+                        ? 'Waiting for participant'
+                        : 'Connected',
+                    key: ValueKey(_remoteParticipant != null),
+                  ),
                 ),
               ),
             ),
@@ -203,7 +210,7 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
               children: [
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(MedConnectTokens.space4),
                     child: Column(
                       children: [
                         Expanded(
@@ -217,7 +224,7 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
                                 _remoteParticipant?.media?.camera.track != null,
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: MedConnectTokens.space3),
                         Expanded(
                           flex: 2,
                           child: _VideoTile(
@@ -242,30 +249,40 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
                   top: false,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _CallControl(
-                          icon: _microphoneEnabled ? Icons.mic : Icons.mic_off,
-                          label: _microphoneEnabled ? 'Mute' : 'Unmute',
-                          onPressed: _toggleMicrophone,
-                        ),
-                        const SizedBox(width: 20),
-                        _CallControl(
-                          icon: _cameraEnabled
-                              ? Icons.videocam
-                              : Icons.videocam_off,
-                          label: _cameraEnabled ? 'Camera off' : 'Camera on',
-                          onPressed: _toggleCamera,
-                        ),
-                        const SizedBox(width: 20),
-                        _CallControl(
-                          icon: Icons.call_end,
-                          label: 'End call',
-                          color: Colors.red,
-                          onPressed: _endCall,
-                        ),
-                      ],
+                    child: GlassCard(
+                      tint: MedConnectTokens.videoSurface,
+                      borderRadius: MedConnectTokens.radiusHero,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: MedConnectTokens.space5,
+                        vertical: MedConnectTokens.space3,
+                      ),
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: MedConnectTokens.space5,
+                        children: [
+                          _CallControl(
+                            icon: _microphoneEnabled
+                                ? Icons.mic
+                                : Icons.mic_off,
+                            label: _microphoneEnabled ? 'Mute' : 'Unmute',
+                            onPressed: _toggleMicrophone,
+                          ),
+                          _CallControl(
+                            icon: _cameraEnabled
+                                ? Icons.videocam
+                                : Icons.videocam_off,
+                            label: _cameraEnabled ? 'Camera off' : 'Camera on',
+                            onPressed: _toggleCamera,
+                          ),
+                          _CallControl(
+                            icon: Icons.call_end,
+                            label: 'End call',
+                            color: Theme.of(context).colorScheme.error,
+                            onPressed: _endCall,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -290,50 +307,76 @@ class _VideoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Container(color: MedConnectTokens.videoSurface),
-          if (hasTrack)
-            VideoView(controller: controller, fit: VideoViewFit.cover),
-          if (!hasTrack)
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.person_outline,
-                    color: Colors.white54,
-                    size: 48,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    emptyMessage,
-                    style: const TextStyle(color: Colors.white70),
-                  ),
-                ],
-              ),
-            ),
-          Positioned(
-            left: 12,
-            bottom: 12,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.black54,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                child: Text(label, style: const TextStyle(color: Colors.white)),
-              ),
-            ),
+    return RepaintBoundary(
+      child: Container(
+        padding: const EdgeInsets.all(1),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(MedConnectTokens.radiusLarge),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Theme.of(context).colorScheme.primary.withValues(alpha: .72),
+              Colors.white.withValues(alpha: .12),
+            ],
           ),
-        ],
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x33000000),
+              blurRadius: MedConnectTokens.elevationCard,
+              offset: Offset(0, 8),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(MedConnectTokens.radiusLarge - 1),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Container(color: MedConnectTokens.videoSurface),
+              if (hasTrack)
+                VideoView(controller: controller, fit: VideoViewFit.cover),
+              if (!hasTrack)
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.person_outline,
+                        color: Colors.white54,
+                        size: 48,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        emptyMessage,
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ),
+              Positioned(
+                left: 12,
+                bottom: 12,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    child: Text(
+                      label,
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -360,6 +403,10 @@ class _CallControl extends StatelessWidget {
         IconButton.filled(
           onPressed: () => unawaited(onPressed()),
           style: IconButton.styleFrom(
+            minimumSize: const Size(
+              MedConnectTokens.touchTarget,
+              MedConnectTokens.touchTarget,
+            ),
             backgroundColor: color ?? Colors.white24,
             foregroundColor: Colors.white,
           ),
@@ -394,13 +441,13 @@ class _ErrorView extends StatelessWidget {
               size: 64,
               color: Colors.white54,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: MedConnectTokens.space4),
             Text(
               message,
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white, fontSize: 16),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: MedConnectTokens.space6),
             FilledButton.tonal(onPressed: onBack, child: const Text('Go back')),
           ],
         ),

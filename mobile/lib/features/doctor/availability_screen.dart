@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../services/medconnect_api.dart';
+import '../../theme/medconnect_design_system.dart';
+import '../../widgets/glass_components.dart';
+import '../../widgets/shared_widgets.dart';
+import 'availability_time_range.dart';
 
 class DoctorAvailabilityScreen extends StatefulWidget {
   const DoctorAvailabilityScreen({
@@ -29,6 +33,7 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
   final List<Map<String, dynamic>> _blocks = [];
   bool _loading = true;
   bool _saving = false;
+  String? _error;
 
   @override
   void initState() {
@@ -37,6 +42,12 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
   }
 
   Future<void> _load() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final data = await widget.api.get(
         'doctor/availability',
@@ -44,6 +55,7 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
       );
       if (!mounted) return;
       setState(() {
+        _error = null;
         _blocks
           ..clear()
           ..addAll(
@@ -52,8 +64,13 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
       });
     } on ApiException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
+        setState(() => _error = error.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'Unable to load availability. Please try again.',
+        );
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -132,12 +149,10 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
             ),
             FilledButton(
               onPressed: () {
-                final startMinutes = start.hour * 60 + start.minute;
-                final endMinutes = end.hour * 60 + end.minute;
-                if (endMinutes <= startMinutes) {
+                if (!isValidAvailabilityTimeRange(start, end)) {
                   refresh(
-                    () => validationError =
-                        'End time must be after start time.',
+                    () =>
+                        validationError = 'End time must be after start time.',
                   );
                   return;
                 }
@@ -183,6 +198,14 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(error.message)));
       }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to save availability. Please try again.'),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -190,9 +213,47 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Appointment availability')),
+    appBar: GlassAppBar(
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Back',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
+          const SizedBox(width: MedConnectTokens.space2),
+          Expanded(
+            child: Text(
+              'Appointment availability',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+        ],
+      ),
+    ),
     body: _loading
-        ? const Center(child: CircularProgressIndicator())
+        ? const LoadingState(message: 'Loading weekly hours')
+        : _error != null
+        ? ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              GlassCard(
+                padding: EdgeInsets.zero,
+                child: ListTile(
+                  leading: const Icon(Icons.error_outline),
+                  title: const Text('Availability could not be loaded'),
+                  subtitle: Text(_error!),
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry'),
+              ),
+            ],
+          )
         : ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -201,7 +262,8 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
               ),
               const SizedBox(height: 12),
               if (_blocks.isEmpty)
-                const Card(
+                const GlassCard(
+                  padding: EdgeInsets.zero,
                   child: ListTile(
                     title: Text('No weekly hours set'),
                     subtitle: Text(
@@ -212,16 +274,25 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
               ..._blocks.asMap().entries.map((entry) {
                 final i = entry.key;
                 final block = entry.value;
-                return Card(
-                  child: ListTile(
-                    title: Text(_days[block['weekday'] as int]),
-                    subtitle: Text(
-                      '${block['starts_at']}–${block['ends_at']} · ${block['timezone']}',
+                return EntranceAnimation(
+                  index: i,
+                  child: Padding(
+                    padding: const EdgeInsets.only(
+                      bottom: MedConnectTokens.space2,
                     ),
-                    trailing: IconButton(
-                      tooltip: 'Remove hours',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => setState(() => _blocks.removeAt(i)),
+                    child: GlassCard(
+                      padding: EdgeInsets.zero,
+                      child: ListTile(
+                        title: Text(_days[block['weekday'] as int]),
+                        subtitle: Text(
+                          '${block['starts_at']}–${block['ends_at']} · ${block['timezone']}',
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'Remove hours',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => setState(() => _blocks.removeAt(i)),
+                        ),
+                      ),
                     ),
                   ),
                 );

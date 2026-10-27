@@ -31,7 +31,7 @@ def get_current_user(token: str = Depends(get_bearer_token)) -> User:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token.")
         user_id = payload["sub"]
         user = UserRepository(session).get_by_id(user_id)
-        if user is None:
+        if user is None or user.deleted_at is not None:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found.")
         if user.role == "admin" and not user.mfa_secret_encrypted:
             raise HTTPException(

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../services/medconnect_api.dart';
+import '../../theme/medconnect_design_system.dart';
+import '../../widgets/glass_components.dart';
+import '../../widgets/shared_widgets.dart';
 
 class PreferencesScreen extends StatefulWidget {
   const PreferencesScreen({required this.api, required this.token, super.key});
@@ -71,41 +74,75 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Preferences')),
+    appBar: GlassAppBar(
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Back',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
+          const SizedBox(width: MedConnectTokens.space2),
+          Text('Preferences', style: Theme.of(context).textTheme.titleLarge),
+        ],
+      ),
+    ),
     body: _loading
-        ? const Center(child: CircularProgressIndicator())
+        ? const LoadingState(message: 'Loading your preferences')
         : ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(MedConnectTokens.space5),
             children: [
-              _toggle(
-                'Larger text',
-                'large_text',
-                'Increase text size throughout the app.',
+              GlassCard(
+                blur: true,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: MedConnectTokens.space4,
+                  vertical: MedConnectTokens.space2,
+                ),
+                child: Column(
+                  children: [
+                    _toggle(
+                      'Larger text',
+                      'large_text',
+                      'Increase text size throughout the app.',
+                    ),
+                    _toggle(
+                      'High contrast',
+                      'high_contrast',
+                      'Use stronger contrast for readability.',
+                    ),
+                  ],
+                ),
               ),
-              _toggle(
-                'High contrast',
-                'high_contrast',
-                'Use stronger contrast for readability.',
-              ),
-              const Divider(height: 30),
-              _toggle(
-                'Appointment reminders',
-                'appointment_reminders_enabled',
-                'Allow reminders for upcoming visits.',
-              ),
-              _toggle(
-                'Message notifications',
-                'message_notifications_enabled',
-                'Notify me when a care-team message arrives.',
-              ),
-              _toggle(
-                'Push notifications',
-                'push_notifications_enabled',
-                'Allow push notifications on this device.',
+              const SizedBox(height: MedConnectTokens.space4),
+              GlassCard(
+                blur: true,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: MedConnectTokens.space4,
+                  vertical: MedConnectTokens.space2,
+                ),
+                child: Column(
+                  children: [
+                    _toggle(
+                      'Appointment reminders',
+                      'appointment_reminders_enabled',
+                      'Allow reminders for upcoming visits.',
+                    ),
+                    _toggle(
+                      'Message notifications',
+                      'message_notifications_enabled',
+                      'Notify me when a care-team message arrives.',
+                    ),
+                    _toggle(
+                      'Push notifications',
+                      'push_notifications_enabled',
+                      'Allow push notifications on this device.',
+                    ),
+                  ],
+                ),
               ),
               if (_error != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 12),
+                  padding: const EdgeInsets.only(top: MedConnectTokens.space3),
                   child: Text(
                     _error!,
                     style: TextStyle(
@@ -113,7 +150,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                     ),
                   ),
                 ),
-              const SizedBox(height: 18),
+              const SizedBox(height: MedConnectTokens.space4),
               FilledButton(
                 onPressed: _saving ? null : _save,
                 child: Text(_saving ? 'Saving…' : 'Save preferences'),

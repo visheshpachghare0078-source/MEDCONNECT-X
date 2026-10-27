@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -21,6 +22,7 @@ class MedConnectApi {
           connectTimeout: const Duration(seconds: 45),
           receiveTimeout: const Duration(seconds: 45),
           headers: const {'Accept': 'application/json'},
+          responseType: ResponseType.plain,
         ),
       );
 
@@ -111,12 +113,24 @@ class MedConnectApi {
           headers: token == null ? null : {'Authorization': 'Bearer $token'},
         ),
       );
-      return response.data;
+      return _parseResponseData(response.data);
     } on DioException catch (error) {
       if (CancelToken.isCancel(error)) rethrow;
       final response = error.response;
-      final message = _errorMessage(response?.data, response?.statusCode);
+      final message = _errorMessage(
+        _parseResponseData(response?.data),
+        response?.statusCode,
+      );
       throw ApiException(message, statusCode: error.response?.statusCode);
+    }
+  }
+
+  dynamic _parseResponseData(dynamic data) {
+    if (data is! String || data.trim().isEmpty) return data;
+    try {
+      return jsonDecode(data);
+    } on FormatException {
+      return data;
     }
   }
 

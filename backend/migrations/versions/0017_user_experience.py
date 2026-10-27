@@ -10,14 +10,15 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("appointments", sa.Column("proposed_starts_at", sa.DateTime(timezone=True), nullable=True))
-    op.add_column("appointments", sa.Column("proposed_ends_at", sa.DateTime(timezone=True), nullable=True))
-    op.add_column("appointments", sa.Column("reschedule_requested_by_user_id", sa.String(64), nullable=True))
-    with op.batch_alter_table("appointments") as batch:
-        batch.create_foreign_key(
-            "fk_appointments_reschedule_requester", "users",
-            ["reschedule_requested_by_user_id"], ["id"], ondelete="SET NULL",
-        )
+    op.add_column(
+        "appointments",
+        sa.Column("proposed_starts_at", sa.DateTime(timezone=True), nullable=True),
+    )
+    op.add_column(
+        "appointments",
+        sa.Column("proposed_ends_at", sa.DateTime(timezone=True), nullable=True),
+    )
+    _ensure_reschedule_requester()
     op.add_column("appointments", sa.Column("schedule_version", sa.Integer(), nullable=False, server_default="0"))
     with op.batch_alter_table("appointment_reminders") as batch:
         batch.add_column(sa.Column("schedule_version", sa.Integer(), nullable=False, server_default="0"))
@@ -64,6 +65,48 @@ def upgrade() -> None:
         op.execute("ALTER TABLE public.notification_deliveries ENABLE ROW LEVEL SECURITY")
         op.execute("REVOKE ALL ON TABLE public.user_preferences FROM anon, authenticated")
         op.execute("REVOKE ALL ON TABLE public.notification_deliveries FROM anon, authenticated")
+
+
+def _ensure_reschedule_requester() -> None:
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    columns = {
+        column["name"] for column in inspector.get_columns("appointments")
+    }
+    requester_foreign_key = next(
+        (
+            foreign_key
+            for foreign_key in inspector.get_foreign_keys("appointments")
+            if foreign_key.get("name") == "fk_appointments_reschedule_requester"
+        ),
+        None,
+    )
+    if requester_foreign_key is not None and not (
+        requester_foreign_key.get("constrained_columns")
+        == ["reschedule_requested_by_user_id"]
+        and requester_foreign_key.get("referred_table") == "users"
+        and requester_foreign_key.get("referred_columns") == ["id"]
+        and requester_foreign_key.get("options", {}).get("ondelete") == "SET NULL"
+    ):
+        raise RuntimeError(
+            "Existing reschedule requester foreign key has an unexpected definition."
+        )
+
+    with op.batch_alter_table("appointments") as batch:
+        if "reschedule_requested_by_user_id" not in columns:
+            batch.add_column(
+                sa.Column(
+                    "reschedule_requested_by_user_id", sa.String(64), nullable=True
+                )
+            )
+        if requester_foreign_key is None:
+            batch.create_foreign_key(
+                "fk_appointments_reschedule_requester",
+                "users",
+                ["reschedule_requested_by_user_id"],
+                ["id"],
+                ondelete="SET NULL",
+            )
 
 
 def downgrade() -> None:

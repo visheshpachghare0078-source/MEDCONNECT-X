@@ -77,6 +77,39 @@ def rotate_admin_mfa(email: str) -> None:
     _print_mfa_enrollment(normalized_email, secret)
 
 
+def reset_admin_password(email: str) -> None:
+    """Reset an administrator password from a trusted operator shell."""
+    normalized_email = email.strip().lower()
+    if "@" not in normalized_email:
+        raise ValueError("Enter a valid email address.")
+
+    password = getpass("New admin password (minimum 12 characters): ")
+    if len(password) < 12:
+        raise ValueError("Password must be at least 12 characters.")
+    confirmation = getpass("Confirm new admin password: ")
+    if password != confirmation:
+        raise ValueError("Passwords do not match.")
+
+    init_db()
+    with SessionLocal() as session:
+        user = UserRepository(session).get_by_email(normalized_email)
+        if user is None or user.role != "admin" or user.deleted_at is not None:
+            raise ValueError("No active administrator account exists for this email.")
+
+        user.password_hash = hash_password(password)
+        user.auth_token_version += 1
+        AuditService.record(
+            session,
+            actor_user_id=None,
+            action="auth.admin_password_reset",
+            resource_type="user",
+            resource_id=user.id,
+        )
+        session.commit()
+
+    print("Administrator password updated; existing access tokens are invalidated.")
+
+
 def _print_mfa_enrollment(email: str, secret: str) -> None:
     """Print a one-time authenticator enrollment URI for the operator."""
     label = quote(f"MEDCONNECT X:{email}", safe="")
@@ -100,6 +133,10 @@ def main() -> None:
         "rotate-admin-mfa", help="replace an admin authenticator secret from this trusted shell"
     )
     mfa_parser.add_argument("--email", required=True)
+    password_parser = subparsers.add_parser(
+        "reset-admin-password", help="reset an admin password from this trusted shell"
+    )
+    password_parser.add_argument("--email", required=True)
     purge_parser = subparsers.add_parser(
         "purge-expired-medical-documents",
         help="remove expired document objects from private storage",
@@ -112,6 +149,8 @@ def main() -> None:
         print("Administrator account created.")
     elif args.command == "rotate-admin-mfa":
         rotate_admin_mfa(args.email)
+    elif args.command == "reset-admin-password":
+        reset_admin_password(args.email)
     elif args.command == "purge-expired-medical-documents":
         try:
             removed = MedicalDocumentService.purge_expired(limit=args.limit)

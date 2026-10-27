@@ -5,6 +5,8 @@ import '../../models/care_models.dart';
 import '../../repositories/care_repository.dart';
 import '../../screens/video_call_screen.dart';
 import '../../services/medconnect_api.dart';
+import '../../theme/medconnect_design_system.dart';
+import '../../widgets/glass_components.dart';
 import '../../widgets/medical_record_card.dart';
 import '../../widgets/prescription_card.dart';
 import '../../widgets/shared_widgets.dart';
@@ -448,7 +450,13 @@ class _PatientDashboardState extends State<PatientDashboard> {
         return;
       }
     } catch (_) {
-      // The legacy time picker remains available if the optional slots endpoint is unavailable.
+      if (mounted) {
+        _showMessage(
+          'Could not load appointment availability. Please try again.',
+          isError: true,
+        );
+      }
+      return;
     }
     if (!mounted) return;
     if (start == null) {
@@ -911,99 +919,119 @@ class _PatientDashboardState extends State<PatientDashboard> {
               subtitle: 'Try another name or check back later.',
             )
           else
-            ..._doctors.map((doctor) {
+            ..._doctors.asMap().entries.map((entry) {
+              final doctor = entry.value;
               final id = doctor['doctor_id'] as String;
               final status = latest[id]?['status'] as String?;
               final hasActive = status == 'pending' || status == 'accepted';
-              return Card(
-                margin: const EdgeInsets.only(bottom: 11),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 25,
-                        backgroundColor: Theme.of(context)
-                            .colorScheme
-                            .primaryContainer,
-                        foregroundColor: Theme.of(context).colorScheme.primary,
-                        child: Text(
-                          firstCharacter(doctor['name'] as String),
-                          style: const TextStyle(fontWeight: FontWeight.w800),
+              return EntranceAnimation(
+                index: entry.key,
+                child: Card(
+                  margin: const EdgeInsets.only(bottom: 11),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 25,
+                          backgroundColor: Theme.of(context)
+                              .colorScheme
+                              .primaryContainer,
+                          foregroundColor: Theme.of(context)
+                              .colorScheme
+                              .primary,
+                          child: Text(
+                            firstCharacter(doctor['name'] as String),
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              doctor['name'] as String,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              doctor['specialty'] as String,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.blueGrey.shade600,
-                                fontSize: 13,
-                              ),
-                            ),
-                            if ((doctor['bio'] as String?)?.trim().isNotEmpty ==
-                                true) ...[
-                              const SizedBox(height: 6),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               Text(
-                                doctor['bio'] as String,
-                                maxLines: 2,
+                                doctor['name'] as String,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                doctor['specialty'] as String,
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: Colors.blueGrey.shade700,
-                                  fontSize: 12,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                  fontSize: 13,
                                 ),
                               ),
-                            ],
-                            const SizedBox(height: 6),
-                            const VerifiedLabel(),
-                            if ((doctor['review_count'] as int? ?? 0) > 0) ...[
-                              const SizedBox(height: 5),
-                              Text(
-                                '★ ${(doctor['average_rating'] as num).toStringAsFixed(1)} · ${doctor['review_count']} reviews',
-                                style: TextStyle(
-                                  color: Colors.blueGrey.shade700,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+                              if ((doctor['bio'] as String?)
+                                      ?.trim()
+                                      .isNotEmpty ==
+                                  true) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  doctor['bio'] as String,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                    fontSize: 12,
+                                  ),
                                 ),
-                              ),
+                              ],
+                              const SizedBox(height: 6),
+                              const VerifiedLabel(),
+                              if ((doctor['review_count'] as int? ?? 0) >
+                                  0) ...[
+                                const SizedBox(height: 5),
+                                Text(
+                                  '★ ${(doctor['average_rating'] as num).toStringAsFixed(1)} · ${doctor['review_count']} reviews',
+                                  style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      if (hasActive)
-                        StatusChip(status: status!)
-                      else
-                        FilledButton.tonal(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 42),
-                            padding: const EdgeInsets.symmetric(horizontal: 13),
-                          ),
-                          onPressed: _busyId == id
-                              ? null
-                              : () => _requestConnection(id),
-                          child: ButtonLabel(
-                            label: status == null ? 'Request' : 'Again',
-                            busy: _busyId == id,
-                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
-                    ],
+                        const SizedBox(width: 10),
+                        if (hasActive)
+                          StatusChip(status: status!)
+                        else
+                          FilledButton.tonal(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(
+                                MedConnectTokens.touchTarget,
+                                MedConnectTokens.touchTarget,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 13,
+                              ),
+                            ),
+                            onPressed: _busyId == id
+                                ? null
+                                : () => _requestConnection(id),
+                            child: ButtonLabel(
+                              label: status == null ? 'Request' : 'Again',
+                              busy: _busyId == id,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -1176,118 +1204,122 @@ class _PatientDashboardState extends State<PatientDashboard> {
             subtitle: 'Request a 60-minute visit from a connected doctor.',
           )
         else
-          ..._appointments.map(
-            (appointment) => Card(
-              margin: const EdgeInsets.only(bottom: 10),
-              child: Column(
-                children: [
-                  ListTile(
-                    title: Text(appointment['doctor_name'] as String),
-                    subtitle: Text(
-                      '${formatAppointmentTime(appointment['starts_at'] as String)} · ${appointment['specialty']}',
-                    ),
-                    leading: const CircleAvatar(
-                      child: Icon(Icons.medical_services_outlined),
-                    ),
-                    trailing: StatusChip(
-                      status: appointment['status'] as String,
-                    ),
-                  ),
-                  if (appointment['status'] == 'confirmed')
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: () => _joinVideoCall(appointment),
-                        icon: const Icon(Icons.video_call_outlined),
-                        label: const Text('Join video call'),
+          ..._appointments.asMap().entries.map((entry) {
+            final appointment = entry.value;
+            return EntranceAnimation(
+              index: entry.key,
+              child: Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: Column(
+                  children: [
+                    ListTile(
+                      title: Text(appointment['doctor_name'] as String),
+                      subtitle: Text(
+                        '${formatAppointmentTime(appointment['starts_at'] as String)} · ${appointment['specialty']}',
+                      ),
+                      leading: const CircleAvatar(
+                        child: Icon(Icons.medical_services_outlined),
+                      ),
+                      trailing: StatusChip(
+                        status: appointment['status'] as String,
                       ),
                     ),
-                  if (appointment['proposed_starts_at'] != null &&
-                      appointment['reschedule_requested_by_user_id'] !=
-                          widget.user['id'])
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Proposed time: ${formatAppointmentTime(appointment['proposed_starts_at'] as String)}',
-                          ),
-                          Wrap(
-                            alignment: WrapAlignment.end,
-                            children: [
-                              TextButton(
-                                onPressed: () => _answerReschedule(
-                                  appointment['id'] as String,
-                                  'declined',
-                                ),
-                                child: const Text('Decline change'),
-                              ),
-                              FilledButton(
-                                onPressed: () => _answerReschedule(
-                                  appointment['id'] as String,
-                                  'accepted',
-                                ),
-                                child: const Text('Accept change'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (appointment['proposed_starts_at'] != null &&
-                      appointment['reschedule_requested_by_user_id'] ==
-                          widget.user['id'])
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 10),
-                      child: Text(
-                        'Waiting for the other participant to respond.',
-                      ),
-                    ),
-                  if (appointment['status'] == 'confirmed' &&
-                      appointment['proposed_starts_at'] == null)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: () => _rescheduleAppointment(appointment),
-                        icon: const Icon(Icons.edit_calendar_outlined),
-                        label: const Text('Request new time'),
-                      ),
-                    ),
-                  if (appointment['status'] == 'confirmed' &&
-                      DateTime.parse(appointment['ends_at'] as String)
-                          .isBefore(DateTime.now()))
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: () => _leaveAppointmentFeedback(
-                          appointment['id'] as String,
+                    if (appointment['status'] == 'confirmed')
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () => _joinVideoCall(appointment),
+                          icon: const Icon(Icons.video_call_outlined),
+                          label: const Text('Join video call'),
                         ),
-                        icon: const Icon(Icons.star_outline),
-                        label: const Text('Leave feedback'),
                       ),
-                    ),
-                  if (appointment['status'] == 'pending' ||
-                      appointment['status'] == 'confirmed')
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: _busyId == appointment['id']
-                            ? null
-                            : () => _cancelAppointment(
-                                appointment['id'] as String,
-                              ),
+                    if (appointment['proposed_starts_at'] != null &&
+                        appointment['reschedule_requested_by_user_id'] !=
+                            widget.user['id'])
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Proposed time: ${formatAppointmentTime(appointment['proposed_starts_at'] as String)}',
+                            ),
+                            Wrap(
+                              alignment: WrapAlignment.end,
+                              children: [
+                                TextButton(
+                                  onPressed: () => _answerReschedule(
+                                    appointment['id'] as String,
+                                    'declined',
+                                  ),
+                                  child: const Text('Decline change'),
+                                ),
+                                FilledButton(
+                                  onPressed: () => _answerReschedule(
+                                    appointment['id'] as String,
+                                    'accepted',
+                                  ),
+                                  child: const Text('Accept change'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (appointment['proposed_starts_at'] != null &&
+                        appointment['reschedule_requested_by_user_id'] ==
+                            widget.user['id'])
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 10),
                         child: Text(
-                          _busyId == appointment['id']
-                              ? 'Saving…'
-                              : 'Cancel appointment',
+                          'Waiting for the other participant to respond.',
                         ),
                       ),
-                    ),
-                ],
+                    if (appointment['status'] == 'confirmed' &&
+                        appointment['proposed_starts_at'] == null)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () => _rescheduleAppointment(appointment),
+                          icon: const Icon(Icons.edit_calendar_outlined),
+                          label: const Text('Request new time'),
+                        ),
+                      ),
+                    if (appointment['status'] == 'confirmed' &&
+                        DateTime.parse(appointment['ends_at'] as String)
+                            .isBefore(DateTime.now()))
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () => _leaveAppointmentFeedback(
+                            appointment['id'] as String,
+                          ),
+                          icon: const Icon(Icons.star_outline),
+                          label: const Text('Leave feedback'),
+                        ),
+                      ),
+                    if (appointment['status'] == 'pending' ||
+                        appointment['status'] == 'confirmed')
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: _busyId == appointment['id']
+                              ? null
+                              : () => _cancelAppointment(
+                                  appointment['id'] as String,
+                                ),
+                          child: Text(
+                            _busyId == appointment['id']
+                                ? 'Saving…'
+                                : 'Cancel appointment',
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ),
+            );
+          }),
         if (_hasMoreAppointments)
           _loadOlderButton(_loadingMoreAppointments, _loadMoreAppointments),
       ],

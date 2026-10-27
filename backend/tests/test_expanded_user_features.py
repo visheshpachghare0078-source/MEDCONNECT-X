@@ -141,6 +141,50 @@ def test_rescheduling_requires_other_participant_and_refreshes_reminders(monkeyp
     assert reminder_versions == {0, 1}
 
 
+def test_cancelled_appointment_clears_pending_reschedule(monkeypatch) -> None:
+    monkeypatch.setattr(NotificationService, "send_to_user", lambda *args, **kwargs: None)
+    patient_id, patient_headers = _user("patient")
+    doctor_id, doctor_headers = _user("doctor")
+    connection_id = _active_connection(patient_id, doctor_id)
+    starts_at = datetime.now(timezone.utc) + timedelta(days=4)
+    ends_at = starts_at + timedelta(minutes=30)
+
+    created = client.post("/api/v1/appointments", headers=patient_headers, json={
+        "connection_id": connection_id,
+        "starts_at": starts_at.isoformat(),
+        "ends_at": ends_at.isoformat(),
+    })
+    assert created.status_code == 201
+    appointment_id = created.json()["id"]
+    assert client.patch(
+        f"/api/v1/appointments/{appointment_id}",
+        headers=doctor_headers,
+        json={"decision": "confirmed"},
+    ).status_code == 200
+
+    proposed_start = starts_at + timedelta(days=1)
+    proposal = client.post(
+        f"/api/v1/appointments/{appointment_id}/reschedule",
+        headers=patient_headers,
+        json={
+            "starts_at": proposed_start.isoformat(),
+            "ends_at": (proposed_start + timedelta(minutes=30)).isoformat(),
+        },
+    )
+    assert proposal.status_code == 200
+    assert proposal.json()["reschedule_requested_by_user_id"] == patient_id
+
+    cancelled = client.delete(
+        f"/api/v1/appointments/{appointment_id}", headers=patient_headers
+    )
+
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+    assert cancelled.json()["proposed_starts_at"] is None
+    assert cancelled.json()["proposed_ends_at"] is None
+    assert cancelled.json()["reschedule_requested_by_user_id"] is None
+
+
 def test_weekday_and_local_time_filter_matches_published_hours(monkeypatch) -> None:
     monkeypatch.setattr(settings, "doctor_discovery_ranking_enabled", False)
     _, patient_headers = _user("patient")
@@ -162,6 +206,28 @@ def test_weekday_and_local_time_filter_matches_published_hours(monkeypatch) -> N
                              params={"available_weekday": 2, "available_at": "17:00"})
     assert doctor_id in {item["doctor_id"] for item in available.json()}
     assert doctor_id not in {item["doctor_id"] for item in unavailable.json()}
+
+
+def test_availability_rejects_unknown_timezone() -> None:
+    _, doctor_headers = _user("doctor")
+    response = client.put(
+        "/api/v1/doctor/availability",
+        headers=doctor_headers,
+        json={
+            "blocks": [
+                {
+                    "weekday": 0,
+                    "starts_at": "09:00",
+                    "ends_at": "10:00",
+                    "timezone": "Not/A_Real_Zone",
+                }
+            ]
+        },
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == (
+        "Each availability block must use a valid IANA timezone."
+    )
 
 
 def test_chat_read_receipts_and_private_document_sharing(monkeypatch) -> None:

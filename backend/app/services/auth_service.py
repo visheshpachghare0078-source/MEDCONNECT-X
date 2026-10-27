@@ -36,13 +36,19 @@ class AuthService:
             if repository.get_by_email(email):
                 raise ValueError("A user with this email already exists.")
 
-            user = repository.create(
-                user_id=str(uuid4()),
-                email=email,
-                full_name=payload.full_name or email.split("@")[0],
-                role=payload.role,
-                password_hash=hash_password(payload.password),
-            )
+            try:
+                user = repository.create(
+                    user_id=str(uuid4()),
+                    email=email,
+                    full_name=payload.full_name or email.split("@")[0],
+                    role=payload.role,
+                    password_hash=hash_password(payload.password),
+                )
+            except IntegrityError as exc:
+                session.rollback()
+                if repository.get_by_email(email) is not None:
+                    raise ValueError("A user with this email already exists.") from exc
+                raise
             return cls._build_token_response(user)
 
     @classmethod
@@ -53,7 +59,11 @@ class AuthService:
             repository = UserRepository(session)
             email = payload.email.lower()
             user = repository.get_by_email(email)
-            if user is None or not verify_password(payload.password, user.password_hash):
+            if (
+                user is None
+                or user.deleted_at is not None
+                or not verify_password(payload.password, user.password_hash)
+            ):
                 raise ValueError("Invalid email or password.")
 
             changed = False

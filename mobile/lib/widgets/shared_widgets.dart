@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../theme/medconnect_design_system.dart';
@@ -58,17 +56,7 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
     );
     return AppBar(
-      flexibleSpace: reduceEffects
-          ? surface
-          : ClipRect(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(
-                  sigmaX: MedConnectTokens.blurSoft,
-                  sigmaY: MedConnectTokens.blurSoft,
-                ),
-                child: surface,
-              ),
-            ),
+      flexibleSpace: surface,
       titleSpacing: 18,
       title: Row(
         children: [
@@ -195,15 +183,7 @@ class DashboardTabs extends StatelessWidget {
       child: RepaintBoundary(
         child: ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-          child: reduceEffects
-              ? surface
-              : BackdropFilter(
-                  filter: ImageFilter.blur(
-                    sigmaX: MedConnectTokens.blurSoft,
-                    sigmaY: MedConnectTokens.blurSoft,
-                  ),
-                  child: surface,
-                ),
+          child: surface,
         ),
       ),
     );
@@ -326,24 +306,31 @@ class VerifiedLabel extends StatelessWidget {
   const VerifiedLabel({super.key});
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(
-        Icons.verified_rounded,
-        size: 14,
-        color: Theme.of(context).colorScheme.primary,
-      ),
-      const SizedBox(width: 4),
-      Text(
-        'Verified doctor',
-        style: TextStyle(
+  Widget build(BuildContext context) => Semantics(
+    label: 'Verified doctor',
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.verified_rounded,
+          size: 14,
           color: Theme.of(context).colorScheme.primary,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
         ),
-      ),
-    ],
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            'Verified',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.primary,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    ),
   );
 }
 
@@ -531,30 +518,34 @@ class LoadingState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       liveRegion: true,
       child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: 30,
-              height: 30,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                value: reduceMotion ? 0.28 : null,
-              ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: GlassCard(
+            padding: const EdgeInsets.all(MedConnectTokens.space5),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ShimmerSkeleton(
+                  width: 72,
+                  height: 72,
+                  borderRadius: MedConnectTokens.radiusLarge,
+                ),
+                const SizedBox(height: MedConnectTokens.space4),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: MedConnectTokens.space3),
+                const ShimmerSkeleton(width: 190, height: 12),
+                const SizedBox(height: MedConnectTokens.space2),
+                const ShimmerSkeleton(width: 132, height: 12),
+              ],
             ),
-            const SizedBox(height: 14),
-            Text(
-              message,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.secondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
