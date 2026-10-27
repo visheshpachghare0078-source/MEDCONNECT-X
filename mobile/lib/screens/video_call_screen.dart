@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:daily_flutter/daily_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../services/medconnect_api.dart';
 import '../theme/medconnect_design_system.dart';
@@ -46,8 +47,26 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
   }
 
   Future<void> _startCall() async {
+    var failureStage = 'requesting camera and microphone access';
     try {
+      final permissions = await [
+        Permission.camera,
+        Permission.microphone,
+      ].request();
+      if (permissions.values.any((status) => !status.isGranted)) {
+        final permanentlyDenied = permissions.values.any(
+          (status) => status.isPermanentlyDenied,
+        );
+        _showError(
+          permanentlyDenied
+              ? 'Allow camera and microphone access for MEDCONNECT X in your phone settings, then try again.'
+              : 'Camera and microphone access are needed to start the video call.',
+        );
+        return;
+      }
+
       // This API checks appointment participation, status, and the permitted join window.
+      failureStage = 'checking the appointment video session';
       final response = await widget.api.post(
         'appointments/${widget.appointmentId}/video-session',
         token: widget.token,
@@ -60,6 +79,7 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
         );
       }
 
+      failureStage = 'connecting to the video provider';
       final client = await CallClient.create();
       _client = client;
       _events = client.events.listen((_) {
@@ -79,9 +99,12 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
       });
     } on ApiException catch (error) {
       _showError(error.message);
-    } catch (_) {
+    } catch (error) {
+      debugPrint(
+        'Video call startup failed during $failureStage (${error.runtimeType}).',
+      );
       _showError(
-        'Could not start the video call. Check your connection and try again.',
+        'Could not start the video call while $failureStage. Check your internet connection and try again.',
       );
     }
   }
