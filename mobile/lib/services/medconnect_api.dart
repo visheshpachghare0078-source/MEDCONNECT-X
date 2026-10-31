@@ -85,6 +85,23 @@ class MedConnectApi {
     );
   }
 
+  Future<dynamic> postMultipart({
+    required String path,
+    required String token,
+    required List<int> bytes,
+    required String filename,
+    required String contentType,
+  }) {
+    final form = FormData.fromMap({
+      'file': MultipartFile.fromBytes(
+        bytes,
+        filename: filename,
+        contentType: DioMediaType.parse(contentType),
+      ),
+    });
+    return _send('POST', path, token: token, body: form);
+  }
+
   Future<dynamic> patch(String path, {String? token, Object? body}) =>
       _send('PATCH', path, token: token, body: body);
 

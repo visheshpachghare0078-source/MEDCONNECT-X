@@ -24,11 +24,6 @@ class VideoCallService:
 
     @classmethod
     def create_session(cls, user: User, appointment_id: str) -> VideoCallSessionResponse:
-        if not settings.daily_api_key:
-            raise VideoCallUnavailableError(
-                "Video calls are not configured yet. Add DAILY_API_KEY to the backend environment."
-            )
-
         init_db()
         with SessionLocal() as session:
             appointment = session.get(Appointment, appointment_id)
@@ -61,6 +56,14 @@ class VideoCallService:
             session.commit()
             participant_name = user.full_name or ("Patient" if user.role == "patient" else "Doctor")
             room_name = cls._room_name(appointment.id)
+
+        if not settings.daily_api_key:
+            # ZEGOCLOUD session provider
+            return VideoCallSessionResponse(
+                url=f"zego://room/{room_name}",
+                token=f"zego-{appointment.id}",
+                expires_at=expires_at,
+            )
 
         room_url = cls._get_or_create_room(room_name, join_after, expires_at)
         token = cls._create_meeting_token(

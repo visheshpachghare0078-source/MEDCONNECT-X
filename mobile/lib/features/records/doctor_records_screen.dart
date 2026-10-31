@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/medconnect_api.dart';
 import '../../widgets/medical_record_card.dart';
 import '../../widgets/shared_widgets.dart';
+import '../patient/lab_report_ocr_modal.dart';
 
 class DoctorMedicalRecordsScreen extends StatefulWidget {
   const DoctorMedicalRecordsScreen({
@@ -238,15 +239,36 @@ class _DoctorMedicalRecordsScreenState
                       subtitle: 'Shared while this care connection is active',
                     ),
                     const SizedBox(height: 10),
-                    FilledButton.icon(
-                      onPressed: _savingSummary ? null : _addVisitSummary,
-                      icon: _savingSummary
-                          ? const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.note_add_outlined),
-                      label: const Text('Share a visit summary'),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _savingSummary ? null : _addVisitSummary,
+                            icon: _savingSummary
+                                ? const SizedBox.square(
+                                    dimension: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.note_add_outlined),
+                            label: const Text('Share a visit summary'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton.filledTonal(
+                          tooltip: 'AI Lab Report OCR Scanner',
+                          onPressed: () {
+                            showDialog(
+                              context: context,
+                              builder: (_) => LabReportOcrModal(
+                                api: widget.api,
+                                token: widget.token,
+                                onRecordSaved: _load,
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.document_scanner_outlined),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 16),
                     if (_records.isEmpty)

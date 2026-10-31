@@ -14,6 +14,7 @@ import '../chat/chat_screen.dart';
 import '../appointments/reschedule_time_picker.dart';
 import '../privacy/privacy_request_screen.dart';
 import '../settings/preferences_screen.dart';
+import 'lab_report_ocr_modal.dart';
 import 'medical_timeline_modal.dart';
 import 'smart_intake_modal.dart';
 import 'vitals_tracker_card.dart';
@@ -1395,6 +1396,21 @@ class _PatientDashboardState extends State<PatientDashboard> {
                 );
               },
               icon: const Icon(Icons.timeline, color: MedConnectTokens.brand),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              tooltip: 'AI Lab Report OCR Scanner',
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => LabReportOcrModal(
+                    api: widget.api,
+                    token: widget.token,
+                    onRecordSaved: _load,
+                  ),
+                );
+              },
+              icon: const Icon(Icons.document_scanner_outlined, color: MedConnectTokens.brand),
             ),
           ],
         ),
