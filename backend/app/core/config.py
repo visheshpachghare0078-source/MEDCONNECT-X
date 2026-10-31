@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     # AI / LLM configuration
     llm_api_key: str | None = None
     llm_base_url: str | None = None
-    llm_model_name: str = "gpt-4o-mini"
+    llm_model_name: str = "gemini-3.1-flash-lite"
 
     # ZEGOCLOUD video calling
     zego_app_id: int | None = None
