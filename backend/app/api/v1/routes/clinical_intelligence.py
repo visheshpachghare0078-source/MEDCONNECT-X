@@ -20,6 +20,7 @@ from app.db.session import SessionLocal, init_db
 from app.ml.clinical_ml_pipeline import ClinicalMLPipeline
 from app.ml.deep_learning_engine import DeepLearningEngine
 from app.ml.predictive_analytics import HealthcareAnalyticsEngine
+from app.models.appointment import Appointment
 from app.models.clinical_intelligence import ClinicalAlert, ClinicalSummary, PatientVital
 from app.models.user import User
 from app.safety.safety_engine import HealthcareSafetyEngine
@@ -463,4 +464,104 @@ def evaluate_vitals_sequence_lstm(
     if not result.get("success"):
         raise HTTPException(status_code=400, detail=result.get("error", "LSTM evaluation failed."))
     return result
+
+
+# -------------------------------------------------------------
+# 10. Patient Unified Medical Timeline
+# -------------------------------------------------------------
+@router.get("/patients/{patient_id}/timeline", tags=["clinical ai"])
+def get_patient_medical_timeline(
+    patient_id: str,
+    limit: int = Query(default=50, ge=5, le=200),
+    current_user: User = Depends(require_roles("patient", "doctor")),
+) -> dict[str, Any]:
+    """Assemble chronological patient medical timeline across vitals, clinical summaries, alerts, and visits."""
+    if current_user.role == "patient" and patient_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Cannot access medical timeline for another patient.")
+
+    init_db()
+    with SessionLocal() as session:
+        events: list[dict[str, Any]] = []
+
+        # 1. Vitals
+        vitals = session.scalars(
+            select(PatientVital)
+            .where(PatientVital.patient_id == patient_id)
+            .order_by(desc(PatientVital.recorded_at))
+            .limit(limit)
+        ).all()
+        for v in vitals:
+            events.append({
+                "type": "vital",
+                "id": v.id,
+                "timestamp": v.recorded_at.isoformat(),
+                "title": f"Vital Log: {v.vital_type.replace('_', ' ').title()}",
+                "value": f"{v.value} {v.unit}",
+                "severity": "urgent" if v.is_abnormal else "normal",
+                "notes": v.notes,
+            })
+
+        # 2. Clinical Summaries
+        summaries = session.scalars(
+            select(ClinicalSummary)
+            .where(ClinicalSummary.patient_id == patient_id)
+            .order_by(desc(ClinicalSummary.created_at))
+            .limit(limit)
+        ).all()
+        for s in summaries:
+            events.append({
+                "type": "summary",
+                "id": s.id,
+                "timestamp": s.created_at.isoformat(),
+                "title": f"Consultation Summary: {s.chief_complaint}",
+                "is_approved": s.is_doctor_approved,
+                "severity": "info",
+                "doctor_notes": s.doctor_notes,
+                "assessment": s.assessment,
+            })
+
+        # 3. Clinical Alerts
+        alerts = session.scalars(
+            select(ClinicalAlert)
+            .where(ClinicalAlert.patient_id == patient_id)
+            .order_by(desc(ClinicalAlert.created_at))
+            .limit(limit)
+        ).all()
+        for a in alerts:
+            events.append({
+                "type": "alert",
+                "id": a.id,
+                "timestamp": a.created_at.isoformat(),
+                "title": f"Safety Alert: {a.title}",
+                "severity": a.severity,
+                "is_acknowledged": a.is_acknowledged,
+                "details": a.details,
+            })
+
+        # 4. Appointments
+        appointments = session.scalars(
+            select(Appointment)
+            .where(Appointment.patient_id == patient_id)
+            .order_by(desc(Appointment.starts_at))
+            .limit(limit)
+        ).all()
+        for apt in appointments:
+            events.append({
+                "type": "appointment",
+                "id": apt.id,
+                "timestamp": apt.starts_at.isoformat(),
+                "title": f"Appointment ({apt.status.capitalize()})",
+                "severity": "info",
+                "status": apt.status,
+            })
+
+        # Sort combined events chronologically descending
+        events.sort(key=lambda e: e["timestamp"], reverse=True)
+
+        return {
+            "patient_id": patient_id,
+            "total_events": len(events),
+            "timeline": events[:limit],
+        }
+
 

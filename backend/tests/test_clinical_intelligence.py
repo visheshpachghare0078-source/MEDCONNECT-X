@@ -203,3 +203,40 @@ def test_deep_learning_sequential_vitals_lstm():
     assert 0.0 <= res["acute_trajectory_risk"] <= 1.0
     assert res["clinical_trend_status"] in ["stable", "subtle_drift", "deteriorating_trajectory"]
 
+
+def test_patient_medical_timeline_endpoint():
+    from uuid import uuid4
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.core.security import create_access_token
+    from app.db.session import SessionLocal, init_db
+    from app.models.user import User
+
+    init_db()
+    doc_id = f"doc-{uuid4().hex[:8]}"
+    pat_id = f"pat-{uuid4().hex[:8]}"
+    with SessionLocal() as session:
+        session.add(
+            User(
+                id=doc_id,
+                email=f"{doc_id}@example.test",
+                full_name="Dr. Test Specialist",
+                role="doctor",
+                password_hash="test-only-hash",
+            )
+        )
+        session.commit()
+
+    client = TestClient(app)
+    doctor_token = create_access_token(doc_id)
+    response = client.get(
+        f"/api/v1/patients/{pat_id}/timeline",
+        headers={"Authorization": f"Bearer {doctor_token}"},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["patient_id"] == pat_id
+    assert "timeline" in data
+    assert isinstance(data["timeline"], list)
+
+
