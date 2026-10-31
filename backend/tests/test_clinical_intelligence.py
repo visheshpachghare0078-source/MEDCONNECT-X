@@ -4,6 +4,8 @@ import pytest
 from app.ai.nlp_engine import NLPEngine
 from app.safety.safety_engine import HealthcareSafetyEngine
 from app.ai.ocr_engine import ClinicalOCREngine
+from app.ml.clinical_ml_pipeline import ClinicalMLPipeline
+from app.ml.deep_learning_engine import DeepLearningEngine
 from app.ml.predictive_analytics import HealthcareAnalyticsEngine
 
 
@@ -104,3 +106,100 @@ def test_predictive_vital_anomaly_detection():
 
     assert result["has_anomaly"] is True
     assert result["z_score"] > 2.5
+
+
+def test_ml_pipeline_supervised_training_and_evaluation():
+    # Synthetic verified clinical features: [age, systolic_bp, diastolic_bp, heart_rate, blood_glucose, bmi, sp_o2]
+    features = [
+        [25.0, 118.0, 78.0, 70.0, 90.0, 22.0, 99.0],
+        [28.0, 120.0, 80.0, 72.0, 95.0, 23.5, 98.0],
+        [32.0, 122.0, 81.0, 75.0, 98.0, 24.0, 98.0],
+        [30.0, 115.0, 76.0, 68.0, 88.0, 21.5, 99.0],
+        [35.0, 121.0, 79.0, 71.0, 92.0, 23.0, 99.0],
+        [62.0, 165.0, 102.0, 92.0, 185.0, 32.5, 93.0],
+        [68.0, 170.0, 105.0, 96.0, 210.0, 34.0, 91.0],
+        [59.0, 158.0, 98.0, 88.0, 160.0, 31.0, 94.0],
+        [71.0, 175.0, 110.0, 98.0, 225.0, 35.5, 90.0],
+        [65.0, 162.0, 100.0, 90.0, 175.0, 33.0, 92.0],
+        [27.0, 119.0, 78.0, 70.0, 91.0, 22.2, 99.0],
+        [64.0, 168.0, 104.0, 94.0, 195.0, 33.8, 91.5],
+    ]
+    labels = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1]
+
+    # Test Random Forest
+    rf_res = ClinicalMLPipeline.train_and_evaluate_risk_model(features, labels, algorithm="random_forest")
+    assert rf_res["success"] is True
+    assert rf_res["algorithm"] == "random_forest"
+    assert "accuracy" in rf_res["metrics"]
+    assert "confusion_matrix" in rf_res["metrics"]
+    assert "feature_importance" in rf_res
+    assert len(rf_res["feature_importance"]) > 0
+
+    # Test Logistic Regression
+    lr_res = ClinicalMLPipeline.train_and_evaluate_risk_model(features, labels, algorithm="logistic_regression")
+    assert lr_res["success"] is True
+    assert lr_res["algorithm"] == "logistic_regression"
+    assert "precision" in lr_res["metrics"]
+    assert "recall" in lr_res["metrics"]
+
+    # Test Gradient Boosting
+    gb_res = ClinicalMLPipeline.train_and_evaluate_risk_model(features, labels, algorithm="gradient_boosting")
+    assert gb_res["success"] is True
+    assert gb_res["algorithm"] == "gradient_boosting"
+
+
+def test_ml_pipeline_unsupervised_clustering_and_pca():
+    features = [
+        [25.0, 118.0, 78.0, 70.0, 90.0, 22.0, 99.0],
+        [28.0, 120.0, 80.0, 72.0, 95.0, 23.5, 98.0],
+        [32.0, 122.0, 81.0, 75.0, 98.0, 24.0, 98.0],
+        [62.0, 165.0, 102.0, 92.0, 185.0, 32.5, 93.0],
+        [68.0, 170.0, 105.0, 96.0, 210.0, 34.0, 91.0],
+        [71.0, 175.0, 110.0, 98.0, 225.0, 35.5, 90.0],
+    ]
+
+    # K-Means clustering
+    kmeans_res = ClinicalMLPipeline.cluster_patient_cohort(features, n_clusters=2, algorithm="kmeans")
+    assert kmeans_res["success"] is True
+    assert kmeans_res["clusters_identified"] == 2
+    assert len(kmeans_res["patient_points"]) == 6
+    assert "pca_explained_variance_ratio" in kmeans_res
+    # Coordinates check
+    assert "x" in kmeans_res["patient_points"][0]
+    assert "y" in kmeans_res["patient_points"][0]
+    assert "cluster" in kmeans_res["patient_points"][0]
+
+    # DBSCAN clustering
+    dbscan_res = ClinicalMLPipeline.cluster_patient_cohort(features, algorithm="dbscan")
+    assert dbscan_res["success"] is True
+    assert len(dbscan_res["patient_points"]) == 6
+
+
+def test_deep_learning_ann_biomarker_evaluation():
+    # Single patient feature vector [age, sys, dia, hr, glucose, bmi, spo2]
+    patient_biomarkers = [55.0, 142.0, 90.0, 82.0, 130.0, 28.5, 96.0]
+    res = DeepLearningEngine.evaluate_tabular_risk_ann(patient_biomarkers)
+
+    assert res["model_architecture"] == "PyTorch-ClinicalANN"
+    assert 0.0 <= res["risk_probability"] <= 1.0
+    assert res["risk_tier"] in ["low", "moderate", "high"]
+    assert "clinical_disclaimer" in res
+
+
+def test_deep_learning_sequential_vitals_lstm():
+    # Sequence of 5 consecutive vital sets: [heart_rate, systolic_bp, diastolic_bp, sp_o2]
+    trajectory = [
+        [72.0, 120.0, 80.0, 98.0],
+        [75.0, 124.0, 82.0, 97.0],
+        [82.0, 132.0, 86.0, 96.0],
+        [90.0, 145.0, 92.0, 94.0],
+        [105.0, 160.0, 98.0, 91.0],
+    ]
+    res = DeepLearningEngine.evaluate_sequential_vitals_lstm(trajectory)
+
+    assert res["success"] is True
+    assert res["model_architecture"] == "PyTorch-BiLSTM"
+    assert res["sequence_length"] == 5
+    assert 0.0 <= res["acute_trajectory_risk"] <= 1.0
+    assert res["clinical_trend_status"] in ["stable", "subtle_drift", "deteriorating_trajectory"]
+

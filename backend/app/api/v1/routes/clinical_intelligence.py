@@ -17,6 +17,8 @@ from app.ai.ocr_engine import ClinicalOCREngine
 from app.ai.rag_engine import MedicalRAGEngine
 from app.core.deps import require_roles
 from app.db.session import SessionLocal, init_db
+from app.ml.clinical_ml_pipeline import ClinicalMLPipeline
+from app.ml.deep_learning_engine import DeepLearningEngine
 from app.ml.predictive_analytics import HealthcareAnalyticsEngine
 from app.models.clinical_intelligence import ClinicalAlert, ClinicalSummary, PatientVital
 from app.models.user import User
@@ -382,3 +384,83 @@ def check_vital_trajectory_anomalies(
         ).all()
 
         return HealthcareAnalyticsEngine.detect_vital_anomalies(list(records))
+
+
+# -------------------------------------------------------------
+# 8. Supervised Clinical ML Training & Evaluation Pipeline
+# -------------------------------------------------------------
+class MLTrainRequest(BaseModel):
+    features: list[list[float]] = Field(..., min_length=10)
+    labels: list[int] = Field(..., min_length=10)
+    algorithm: str = Field(default="random_forest")
+
+
+class MLClusterRequest(BaseModel):
+    features: list[list[float]] = Field(..., min_length=3)
+    n_clusters: int = Field(default=3, ge=2, le=10)
+    algorithm: str = Field(default="kmeans")
+
+
+class DLEvaluateANNRequest(BaseModel):
+    features: list[float] = Field(..., min_length=1)
+
+
+class DLEvaluateLSTMRequest(BaseModel):
+    vital_sequences: list[list[float]] = Field(..., min_length=2)
+
+
+@router.post("/ml/train-and-evaluate", tags=["analytics & ml"])
+def train_and_evaluate_ml_model(
+    payload: MLTrainRequest,
+    current_user: User = Depends(require_roles("doctor", "admin")),
+) -> dict[str, Any]:
+    """Train and evaluate supervised classification algorithm on clinical feature vectors."""
+    result = ClinicalMLPipeline.train_and_evaluate_risk_model(
+        features=payload.features,
+        labels=payload.labels,
+        algorithm=payload.algorithm,
+    )
+    if not result.get("success"):
+        raise HTTPException(status_code=400, detail=result.get("error", "ML training failed."))
+    return result
+
+
+@router.post("/ml/cluster-cohort", tags=["analytics & ml"])
+def cluster_patient_cohort(
+    payload: MLClusterRequest,
+    current_user: User = Depends(require_roles("doctor", "admin")),
+) -> dict[str, Any]:
+    """Cluster patient cohort via unsupervised learning (KMeans/DBSCAN) with 2D PCA projection."""
+    result = ClinicalMLPipeline.cluster_patient_cohort(
+        features=payload.features,
+        n_clusters=payload.n_clusters,
+        algorithm=payload.algorithm,
+    )
+    if not result.get("success"):
+        raise HTTPException(status_code=400, detail=result.get("error", "Cohort clustering failed."))
+    return result
+
+
+# -------------------------------------------------------------
+# 9. PyTorch Deep Learning Inferences (ANN & LSTM)
+# -------------------------------------------------------------
+@router.post("/dl/evaluate-risk-ann", tags=["analytics & ml"])
+def evaluate_risk_ann(
+    payload: DLEvaluateANNRequest,
+    current_user: User = Depends(require_roles("doctor", "admin")),
+) -> dict[str, Any]:
+    """Evaluate multidimensional biomarkers via PyTorch Artificial Neural Network."""
+    return DeepLearningEngine.evaluate_tabular_risk_ann(patient_features=payload.features)
+
+
+@router.post("/dl/evaluate-vitals-sequence-lstm", tags=["analytics & ml"])
+def evaluate_vitals_sequence_lstm(
+    payload: DLEvaluateLSTMRequest,
+    current_user: User = Depends(require_roles("doctor", "admin")),
+) -> dict[str, Any]:
+    """Evaluate sequential time-series vitals trend via Bidirectional LSTM."""
+    result = DeepLearningEngine.evaluate_sequential_vitals_lstm(vital_sequences=payload.vital_sequences)
+    if not result.get("success"):
+        raise HTTPException(status_code=400, detail=result.get("error", "LSTM evaluation failed."))
+    return result
+
