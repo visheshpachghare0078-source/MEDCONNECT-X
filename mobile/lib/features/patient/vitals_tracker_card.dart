@@ -1,0 +1,240 @@
+import 'package:flutter/material.dart';
+import '../../services/medconnect_api.dart';
+import '../../theme/medconnect_design_system.dart';
+import '../../widgets/glass_components.dart';
+
+class VitalsTrackerCard extends StatefulWidget {
+  const VitalsTrackerCard({
+    required this.api,
+    required this.token,
+    required this.patientId,
+    super.key,
+  });
+
+  final MedConnectApi api;
+  final String token;
+  final String patientId;
+
+  @override
+  State<VitalsTrackerCard> createState() => _VitalsTrackerCardState();
+}
+
+class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
+  List<Map<String, dynamic>> _vitals = [];
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadVitals();
+  }
+
+  Future<void> _loadVitals() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final res = await widget.api.get(
+        'patients/${widget.patientId}/vitals',
+        token: widget.token,
+        query: {'limit': 6},
+      );
+      if (mounted) {
+        setState(() {
+          _vitals = (res as List)
+              .map((item) => Map<String, dynamic>.from(item as Map))
+              .toList();
+          _loading = false;
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to load vitals');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _recordVitalDialog() async {
+    final valueController = TextEditingController();
+    String vitalType = 'heart_rate';
+    String unit = 'bpm';
+
+    await showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Record Vital Sign'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                value: vitalType,
+                decoration: const InputDecoration(labelText: 'Measurement Type'),
+                items: const [
+                  DropdownMenuItem(value: 'heart_rate', child: Text('Heart Rate (bpm)')),
+                  DropdownMenuItem(value: 'bp_systolic', child: Text('Systolic BP (mmHg)')),
+                  DropdownMenuItem(value: 'bp_diastolic', child: Text('Diastolic BP (mmHg)')),
+                  DropdownMenuItem(value: 'sp_o2', child: Text('Oxygen Saturation (%)')),
+                  DropdownMenuItem(value: 'blood_glucose', child: Text('Blood Glucose (mg/dL)')),
+                  DropdownMenuItem(value: 'temperature', child: Text('Temperature (°F)')),
+                ],
+                onChanged: (val) {
+                  if (val != null) {
+                    setDialogState(() {
+                      vitalType = val;
+                      unit = switch (val) {
+                        'heart_rate' => 'bpm',
+                        'bp_systolic' || 'bp_diastolic' => 'mmHg',
+                        'sp_o2' => '%',
+                        'blood_glucose' => 'mg/dL',
+                        'temperature' => '°F',
+                        _ => '',
+                      };
+                    });
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: valueController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: 'Value ($unit)',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final doubleVal = double.tryParse(valueController.text.trim());
+                if (doubleVal == null) return;
+                Navigator.of(dialogCtx).pop();
+
+                try {
+                  await widget.api.post(
+                    'patients/vitals',
+                    token: widget.token,
+                    body: {
+                      'patient_id': widget.patientId,
+                      'vital_type': vitalType,
+                      'value': doubleVal,
+                      'unit': unit,
+                    },
+                  );
+                  _loadVitals();
+                } catch (_) {}
+              },
+              child: const Text('Save & Validate'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      blur: true,
+      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: MedConnectTokens.brand.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.monitor_heart_outlined, color: MedConnectTokens.brand, size: 20),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Physiological Vitals',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                ],
+              ),
+              IconButton(
+                icon: const Icon(Icons.add_circle_outline, color: MedConnectTokens.brand),
+                tooltip: 'Log Vital',
+                onPressed: _recordVitalDialog,
+              ),
+            ],
+          ),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else if (_vitals.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'No recent vitals logged. Tap + to record heart rate, BP, or SpO2.',
+                style: TextStyle(color: Colors.blueGrey, fontSize: 13),
+              ),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _vitals.map((v) {
+                final bool abnormal = v['is_abnormal'] == true;
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: abnormal ? Colors.red.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.8),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: abnormal ? Colors.redAccent : Colors.black12,
+                      width: abnormal ? 1.5 : 1,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (abnormal)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 4),
+                          child: Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 14),
+                        ),
+                      Text(
+                        '${v['vital_type'].toString().replaceAll('_', ' ')}: ',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        '${v['value']} ${v['unit']}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: abnormal ? Colors.redAccent : MedConnectTokens.brand,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+        ],
+      ),
+    );
+  }
+}

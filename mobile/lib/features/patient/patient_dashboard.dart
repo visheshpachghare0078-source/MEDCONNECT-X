@@ -14,6 +14,8 @@ import '../chat/chat_screen.dart';
 import '../appointments/reschedule_time_picker.dart';
 import '../privacy/privacy_request_screen.dart';
 import '../settings/preferences_screen.dart';
+import 'smart_intake_modal.dart';
+import 'vitals_tracker_card.dart';
 
 class PatientDashboard extends StatefulWidget {
   const PatientDashboard({
@@ -1336,6 +1338,11 @@ class _PatientDashboardState extends State<PatientDashboard> {
           subtitle: 'Keep short notes about visits, tests, and prescriptions',
         ),
         const SizedBox(height: 10),
+        VitalsTrackerCard(
+          api: widget.api,
+          token: widget.token,
+          patientId: widget.user['id'] as String,
+        ),
         Text(
           'Doctors can view these records while they are connected to your care.',
           style: TextStyle(
@@ -1344,13 +1351,34 @@ class _PatientDashboardState extends State<PatientDashboard> {
           ),
         ),
         const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: _busyId == 'medical-record' ? null : _addMedicalRecord,
-          icon: const Icon(Icons.add_rounded),
-          label: ButtonLabel(
-            label: 'Add a record',
-            busy: _busyId == 'medical-record',
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _busyId == 'medical-record' ? null : _addMedicalRecord,
+                icon: const Icon(Icons.add_rounded),
+                label: ButtonLabel(
+                  label: 'Add a record',
+                  busy: _busyId == 'medical-record',
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              tooltip: 'AI Smart Intake',
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => SmartIntakeModal(
+                    api: widget.api,
+                    token: widget.token,
+                    onRecordSaved: _load,
+                  ),
+                );
+              },
+              icon: const Icon(Icons.auto_awesome, color: MedConnectTokens.brand),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         if (_medicalRecords.isEmpty)

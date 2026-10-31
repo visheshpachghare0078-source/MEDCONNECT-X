@@ -1,0 +1,384 @@
+"""Clinical intelligence, patient intake NLP, RAG, OCR, and safety alert routes."""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from typing import Any
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from pydantic import BaseModel, Field
+from sqlalchemy import desc, select
+
+from app.ai.llm_client import LLMClient
+from app.ai.nlp_engine import NLPEngine, StructuredIntakeResult
+from app.ai.ocr_engine import ClinicalOCREngine
+from app.ai.rag_engine import MedicalRAGEngine
+from app.core.deps import require_roles
+from app.db.session import SessionLocal, init_db
+from app.ml.predictive_analytics import HealthcareAnalyticsEngine
+from app.models.clinical_intelligence import ClinicalAlert, ClinicalSummary, PatientVital
+from app.models.user import User
+from app.safety.safety_engine import HealthcareSafetyEngine
+
+router = APIRouter()
+rag_engine = MedicalRAGEngine()
+llm_client = LLMClient()
+
+
+# -------------------------------------------------------------
+# Schemas
+# -------------------------------------------------------------
+class NaturalLanguageIntakeRequest(BaseModel):
+    statement: str = Field(min_length=3, max_length=2000)
+
+
+class VitalReadingCreate(BaseModel):
+    patient_id: str
+    vital_type: str  # heart_rate, bp_systolic, bp_diastolic, sp_o2, temperature, blood_glucose, respiratory_rate
+    value: float
+    unit: str
+    notes: str | None = None
+
+
+class VitalReadingResponse(BaseModel):
+    id: str
+    patient_id: str
+    vital_type: str
+    value: float
+    unit: str
+    recorded_at: datetime
+    is_abnormal: bool
+    notes: str | None = None
+
+
+class ClinicalSummaryCreate(BaseModel):
+    patient_id: str
+    appointment_id: str | None = None
+    chief_complaint: str
+    symptoms: list[str] = Field(default_factory=list)
+    medical_history_summary: str | None = None
+    assessment: str | None = None
+    plan: str | None = None
+    missing_information: str | None = None
+
+
+class ClinicalSummaryResponse(BaseModel):
+    id: str
+    patient_id: str
+    doctor_id: str | None = None
+    appointment_id: str | None = None
+    chief_complaint: str
+    symptoms: list[str]
+    medical_history_summary: str | None
+    assessment: str | None
+    plan: str | None
+    missing_information: str | None
+    is_doctor_approved: bool
+    doctor_notes: str | None
+    approved_at: datetime | None
+    created_at: datetime
+
+
+class ClinicalSummaryApproval(BaseModel):
+    doctor_notes: str | None = None
+    revised_assessment: str | None = None
+    revised_plan: str | None = None
+
+
+class SafetyInteractionCheckRequest(BaseModel):
+    medications: list[str]
+    patient_allergies: list[str] = Field(default_factory=list)
+
+
+class KnowledgeSearchRequest(BaseModel):
+    query: str
+    top_k: int = 4
+
+
+# -------------------------------------------------------------
+# 1. Natural Language Smart Intake (NLP Engine)
+# -------------------------------------------------------------
+@router.post("/ai/smart-intake", response_model=StructuredIntakeResult, tags=["clinical ai"])
+def process_smart_intake(
+    payload: NaturalLanguageIntakeRequest,
+    current_user: User = Depends(require_roles("patient", "doctor")),
+) -> StructuredIntakeResult:
+    """Parse unstructured multi-lingual patient complaints into validated clinical structures."""
+    return NLPEngine.extract_structured_intake(payload.statement)
+
+
+# -------------------------------------------------------------
+# 2. Patient Vitals Tracking & Automated Safety Validation
+# -------------------------------------------------------------
+@router.post("/patients/vitals", response_model=VitalReadingResponse, status_code=status.HTTP_201_CREATED, tags=["vitals & safety"])
+def record_patient_vital(
+    payload: VitalReadingCreate,
+    current_user: User = Depends(require_roles("patient", "doctor")),
+) -> VitalReadingResponse:
+    """Record patient physiological vital sign with immediate clinical threshold screening."""
+    # Ensure patient only posts for self unless doctor
+    if current_user.role == "patient" and payload.patient_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Cannot record vitals for another patient.")
+
+    # Evaluate against healthcare safety threshold engine
+    safety_alert = HealthcareSafetyEngine.evaluate_vital(payload.vital_type, payload.value)
+    is_abnormal = safety_alert is not None
+
+    vital_id = str(uuid4())
+    now = datetime.now(timezone.utc)
+
+    init_db()
+    with SessionLocal() as session:
+        vital = PatientVital(
+            id=vital_id,
+            patient_id=payload.patient_id,
+            vital_type=payload.vital_type,
+            value=payload.value,
+            unit=payload.unit,
+            recorded_at=now,
+            is_abnormal=is_abnormal,
+            notes=payload.notes,
+        )
+        session.add(vital)
+
+        # Trigger automatic urgent alert record if physiological threshold violated
+        if safety_alert:
+            alert = ClinicalAlert(
+                id=str(uuid4()),
+                patient_id=payload.patient_id,
+                alert_type="vital_range",
+                severity=safety_alert["severity"],
+                title=safety_alert["title"],
+                description=safety_alert["description"],
+                supporting_data_json=json.dumps(safety_alert),
+                created_at=now,
+            )
+            session.add(alert)
+
+        session.commit()
+
+        return VitalReadingResponse(
+            id=vital.id,
+            patient_id=vital.patient_id,
+            vital_type=vital.vital_type,
+            value=vital.value,
+            unit=vital.unit,
+            recorded_at=vital.recorded_at,
+            is_abnormal=vital.is_abnormal,
+            notes=vital.notes,
+        )
+
+
+@router.get("/patients/{patient_id}/vitals", response_model=list[VitalReadingResponse], tags=["vitals & safety"])
+def list_patient_vitals(
+    patient_id: str,
+    vital_type: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    current_user: User = Depends(require_roles("patient", "doctor")),
+) -> list[VitalReadingResponse]:
+    """Retrieve historical time-series vitals for patient or connected doctor."""
+    init_db()
+    with SessionLocal() as session:
+        query = select(PatientVital).where(PatientVital.patient_id == patient_id)
+        if vital_type:
+            query = query.where(PatientVital.vital_type == vital_type)
+        query = query.order_by(desc(PatientVital.recorded_at)).limit(limit)
+
+        records = session.scalars(query).all()
+        return [
+            VitalReadingResponse(
+                id=r.id,
+                patient_id=r.patient_id,
+                vital_type=r.vital_type,
+                value=r.value,
+                unit=r.unit,
+                recorded_at=r.recorded_at,
+                is_abnormal=r.is_abnormal,
+                notes=r.notes,
+            )
+            for r in records
+        ]
+
+
+# -------------------------------------------------------------
+# 3. Clinical Summary Generation & Doctor Human-In-The-Loop Approval
+# -------------------------------------------------------------
+@router.post("/clinical-summaries", response_model=ClinicalSummaryResponse, status_code=status.HTTP_201_CREATED, tags=["clinical ai"])
+def create_clinical_summary(
+    payload: ClinicalSummaryCreate,
+    current_user: User = Depends(require_roles("doctor")),
+) -> ClinicalSummaryResponse:
+    """Create an AI-assisted clinical consultation summary draft awaiting clinician approval."""
+    summary_id = str(uuid4())
+    now = datetime.now(timezone.utc)
+
+    init_db()
+    with SessionLocal() as session:
+        summary = ClinicalSummary(
+            id=summary_id,
+            patient_id=payload.patient_id,
+            doctor_id=current_user.id,
+            appointment_id=payload.appointment_id,
+            chief_complaint=payload.chief_complaint,
+            symptoms_json=json.dumps(payload.symptoms),
+            medical_history_summary=payload.medical_history_summary,
+            assessment=payload.assessment,
+            plan=payload.plan,
+            missing_information=payload.missing_information,
+            is_doctor_approved=False,
+            created_at=now,
+        )
+        session.add(summary)
+        session.commit()
+
+        return ClinicalSummaryResponse(
+            id=summary.id,
+            patient_id=summary.patient_id,
+            doctor_id=summary.doctor_id,
+            appointment_id=summary.appointment_id,
+            chief_complaint=summary.chief_complaint,
+            symptoms=payload.symptoms,
+            medical_history_summary=summary.medical_history_summary,
+            assessment=summary.assessment,
+            plan=summary.plan,
+            missing_information=summary.missing_information,
+            is_doctor_approved=summary.is_doctor_approved,
+            doctor_notes=summary.doctor_notes,
+            approved_at=summary.approved_at,
+            created_at=summary.created_at,
+        )
+
+
+@router.patch("/clinical-summaries/{summary_id}/approve", response_model=ClinicalSummaryResponse, tags=["clinical ai"])
+def approve_clinical_summary(
+    summary_id: str,
+    payload: ClinicalSummaryApproval,
+    doctor: User = Depends(require_roles("doctor")),
+) -> ClinicalSummaryResponse:
+    """Allow doctor to edit, add professional notes, and approve the clinical summary."""
+    init_db()
+    with SessionLocal() as session:
+        summary = session.get(ClinicalSummary, summary_id)
+        if not summary:
+            raise HTTPException(status_code=404, detail="Clinical summary not found.")
+        if summary.doctor_id and summary.doctor_id != doctor.id:
+            raise HTTPException(status_code=403, detail="Only assigned doctor can approve this summary.")
+
+        now = datetime.now(timezone.utc)
+        summary.is_doctor_approved = True
+        summary.approved_at = now
+        if payload.doctor_notes:
+            summary.doctor_notes = payload.doctor_notes
+        if payload.revised_assessment:
+            summary.assessment = payload.revised_assessment
+        if payload.revised_plan:
+            summary.plan = payload.revised_plan
+
+        session.commit()
+
+        return ClinicalSummaryResponse(
+            id=summary.id,
+            patient_id=summary.patient_id,
+            doctor_id=summary.doctor_id,
+            appointment_id=summary.appointment_id,
+            chief_complaint=summary.chief_complaint,
+            symptoms=json.loads(summary.symptoms_json) if summary.symptoms_json else [],
+            medical_history_summary=summary.medical_history_summary,
+            assessment=summary.assessment,
+            plan=summary.plan,
+            missing_information=summary.missing_information,
+            is_doctor_approved=summary.is_doctor_approved,
+            doctor_notes=summary.doctor_notes,
+            approved_at=summary.approved_at,
+            created_at=summary.created_at,
+        )
+
+
+# -------------------------------------------------------------
+# 4. Medication Safety & Drug-Drug / Allergy Interaction Checks
+# -------------------------------------------------------------
+@router.post("/safety/check-medications", tags=["vitals & safety"])
+def check_medication_safety(
+    payload: SafetyInteractionCheckRequest,
+    current_user: User = Depends(require_roles("patient", "doctor")),
+) -> dict[str, Any]:
+    """Clinically evaluate drug-drug collisions and allergy cross-reactivities."""
+    interactions = HealthcareSafetyEngine.check_medication_interactions(payload.medications)
+    allergy_conflicts: list[dict[str, Any]] = []
+
+    for med in payload.medications:
+        allergy_conflicts.extend(HealthcareSafetyEngine.check_allergies(med, payload.patient_allergies))
+
+    is_safe = len(interactions) == 0 and len(allergy_conflicts) == 0
+    return {
+        "is_safe": is_safe,
+        "drug_interactions": interactions,
+        "allergy_conflicts": allergy_conflicts,
+        "requires_prescriber_acknowledgement": not is_safe,
+    }
+
+
+# -------------------------------------------------------------
+# 5. Medical Knowledge Search (RAG Engine with Patient Isolation)
+# -------------------------------------------------------------
+@router.post("/rag/knowledge-search", tags=["clinical ai"])
+def search_medical_knowledge(
+    payload: KnowledgeSearchRequest,
+    current_user: User = Depends(require_roles("patient", "doctor")),
+) -> dict[str, Any]:
+    """Retrieve trusted medical evidence and isolated patient passages."""
+    patient_context = current_user.id if current_user.role == "patient" else None
+    results = rag_engine.search(payload.query, patient_id=patient_context, top_k=payload.top_k)
+    return {
+        "query": payload.query,
+        "total_hits": len(results),
+        "results": results,
+    }
+
+
+# -------------------------------------------------------------
+# 6. Computer Vision & Lab Report OCR Text Extractor
+# -------------------------------------------------------------
+@router.post("/ocr/analyze-lab-report", tags=["clinical ai"])
+async def analyze_lab_report(
+    file: UploadFile = File(...),
+    current_user: User = Depends(require_roles("patient", "doctor")),
+) -> dict[str, Any]:
+    """Extract and parse laboratory test metrics from uploaded report images."""
+    if file.content_type not in ["image/jpeg", "image/png", "image/jpg", "image/webp"]:
+        raise HTTPException(status_code=400, detail="Only image formats (JPEG/PNG/WEBP) supported for OCR analysis.")
+
+    contents = await file.read()
+    raw_text = ClinicalOCREngine.extract_text_from_bytes(contents)
+    parsed_values = ClinicalOCREngine.parse_lab_values(raw_text)
+
+    return {
+        "filename": file.filename,
+        "extracted_text_snippet": raw_text[:300] if raw_text else "No textual content detected by OCR engine.",
+        "detected_lab_metrics": parsed_values,
+        "verification_notice": "All extracted values must be clinically verified against original document before use in treatment.",
+    }
+
+
+# -------------------------------------------------------------
+# 7. Predictive Analytics & Vital Outlier Detection
+# -------------------------------------------------------------
+@router.get("/patients/{patient_id}/analytics/anomaly-detection", tags=["analytics & ml"])
+def check_vital_trajectory_anomalies(
+    patient_id: str,
+    vital_type: str = Query(default="heart_rate"),
+    current_user: User = Depends(require_roles("patient", "doctor")),
+) -> dict[str, Any]:
+    """Analyze time-series vital history for acute physiological deviation."""
+    init_db()
+    with SessionLocal() as session:
+        records = session.scalars(
+            select(PatientVital.value)
+            .where(PatientVital.patient_id == patient_id, PatientVital.vital_type == vital_type)
+            .order_by(PatientVital.recorded_at)
+            .limit(50)
+        ).all()
+
+        return HealthcareAnalyticsEngine.detect_vital_anomalies(list(records))

@@ -4,6 +4,7 @@ import '../../models/care_models.dart';
 import '../../repositories/care_repository.dart';
 import '../../screens/video_call_screen.dart';
 import '../../services/medconnect_api.dart';
+import '../../theme/medconnect_design_system.dart';
 import '../../widgets/glass_components.dart';
 import '../../widgets/shared_widgets.dart';
 import '../chat/chat_screen.dart';
@@ -13,6 +14,7 @@ import '../prescriptions/doctor_prescriptions_screen.dart';
 import '../records/doctor_records_screen.dart';
 import '../privacy/privacy_request_screen.dart';
 import '../settings/preferences_screen.dart';
+import 'clinical_copilot_modal.dart';
 
 class DoctorDashboard extends StatefulWidget {
   const DoctorDashboard({
@@ -876,6 +878,19 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                             tooltip: 'View patient records',
                             onPressed: () => _openPatientRecords(connection),
                             icon: const Icon(Icons.folder_open_outlined),
+                          ),
+                          IconButton(
+                            tooltip: 'AI Clinical Copilot',
+                            onPressed: () => showDialog(
+                              context: context,
+                              builder: (_) => ClinicalCopilotModal(
+                                api: widget.api,
+                                token: widget.token,
+                                patientId: connection['patient_id'] as String,
+                                patientName: connection['patient_name'] as String,
+                              ),
+                            ),
+                            icon: Icon(Icons.auto_awesome, color: MedConnectTokens.brand),
                           ),
                         ],
                       ),

@@ -15,6 +15,7 @@ from .privacy_requests import router as privacy_requests_router
 from .prescriptions import router as prescriptions_router
 from .system import router as system_router
 from .operations import router as operations_router
+from .clinical_intelligence import router as clinical_intelligence_router
 
 __all__ = [
     "auth_router",
@@ -32,4 +33,5 @@ __all__ = [
     "prescriptions_router",
     "system_router",
     "operations_router",
+    "clinical_intelligence_router",
 ]

@@ -20,6 +20,7 @@ from .rate_limit_bucket import RateLimitBucket
 from .revoked_access_token import RevokedAccessToken
 from .user import User
 from .user_preference import UserPreference
+from .clinical_intelligence import PatientVital, ClinicalSummary, ClinicalAlert
 
 __all__ = [
     "Appointment",
@@ -42,4 +43,7 @@ __all__ = [
     "RevokedAccessToken",
     "User",
     "UserPreference",
+    "PatientVital",
+    "ClinicalSummary",
+    "ClinicalAlert",
 ]
