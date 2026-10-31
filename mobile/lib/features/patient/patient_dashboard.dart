@@ -1355,64 +1355,65 @@ class _PatientDashboardState extends State<PatientDashboard> {
           ),
         ),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: _busyId == 'medical-record' ? null : _addMedicalRecord,
-                icon: const Icon(Icons.add_rounded),
-                label: ButtonLabel(
-                  label: 'Add a record',
-                  busy: _busyId == 'medical-record',
-                ),
+        FilledButton.icon(
+          onPressed: _busyId == 'medical-record' ? null : _addMedicalRecord,
+          icon: const Icon(Icons.add_rounded),
+          label: ButtonLabel(
+            label: 'Add a record',
+            busy: _busyId == 'medical-record',
+          ),
+        ),
+        const SizedBox(height: 10),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              ActionChip(
+                avatar: const Icon(Icons.auto_awesome, size: 16, color: MedConnectTokens.brand),
+                label: const Text('AI Smart Intake'),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => SmartIntakeModal(
+                      api: widget.api,
+                      token: widget.token,
+                      onRecordSaved: _load,
+                    ),
+                  );
+                },
               ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filledTonal(
-              tooltip: 'AI Smart Intake',
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (_) => SmartIntakeModal(
-                    api: widget.api,
-                    token: widget.token,
-                    onRecordSaved: _load,
-                  ),
-                );
-              },
-              icon: const Icon(Icons.auto_awesome, color: MedConnectTokens.brand),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filledTonal(
-              tooltip: 'Medical Timeline',
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (_) => MedicalTimelineModal(
-                    api: widget.api,
-                    token: widget.token,
-                    patientId: widget.user['id'] as String? ?? '',
-                  ),
-                );
-              },
-              icon: const Icon(Icons.timeline, color: MedConnectTokens.brand),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filledTonal(
-              tooltip: 'AI Lab Report OCR Scanner',
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (_) => LabReportOcrModal(
-                    api: widget.api,
-                    token: widget.token,
-                    onRecordSaved: _load,
-                  ),
-                );
-              },
-              icon: const Icon(Icons.document_scanner_outlined, color: MedConnectTokens.brand),
-            ),
-          ],
+              const SizedBox(width: 8),
+              ActionChip(
+                avatar: const Icon(Icons.timeline, size: 16, color: MedConnectTokens.brand),
+                label: const Text('Medical Timeline'),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => MedicalTimelineModal(
+                      api: widget.api,
+                      token: widget.token,
+                      patientId: widget.user['id'] as String? ?? '',
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: 8),
+              ActionChip(
+                avatar: const Icon(Icons.document_scanner_outlined, size: 16, color: MedConnectTokens.brand),
+                label: const Text('Lab Report OCR'),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => LabReportOcrModal(
+                      api: widget.api,
+                      token: widget.token,
+                      onRecordSaved: _load,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
         if (_medicalRecords.isEmpty)
