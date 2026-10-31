@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -26,43 +29,75 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
   bool _saving = false;
   String? _error;
   String? _selectedFileName;
+  String? _selectedFilePath;
+  Uint8List? _selectedBytes;
+  String? _mimeType;
   List<Map<String, dynamic>> _detectedMetrics = [];
   String? _textSnippet;
 
-  Future<void> _pickAndAnalyzeImage() async {
+  Future<void> _pickImage() async {
     setState(() {
       _error = null;
     });
 
-    final picked = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
-      withData: true,
-    );
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
+        withData: true,
+      );
 
-    if (picked == null || picked.files.isEmpty) return;
-    final file = picked.files.first;
-    final bytes = file.bytes;
-    if (bytes == null) {
-      setState(() => _error = 'Could not read file data.');
+      if (picked == null || picked.files.isEmpty) return;
+      final file = picked.files.first;
+
+      Uint8List? bytes = file.bytes;
+      if (bytes == null && file.path != null) {
+        try {
+          bytes = await File(file.path!).readAsBytes();
+        } catch (_) {
+          bytes = null;
+        }
+      }
+
+      if (bytes == null) {
+        setState(() => _error = 'Could not read image data. Please try another file.');
+        return;
+      }
+
+      final ext = file.extension?.toLowerCase() ?? 'png';
+      final mime = ext == 'png' ? 'image/png' : 'image/jpeg';
+
+      setState(() {
+        _selectedBytes = bytes;
+        _selectedFileName = file.name;
+        _selectedFilePath = file.path;
+        _mimeType = mime;
+        _detectedMetrics = [];
+        _textSnippet = null;
+      });
+    } catch (e) {
+      setState(() => _error = 'Failed to select image: $e');
+    }
+  }
+
+  Future<void> _extractLabValues() async {
+    if (_selectedBytes == null || _selectedFileName == null) {
+      setState(() => _error = 'Please select a report image first.');
       return;
     }
 
-    final ext = file.extension?.toLowerCase() ?? 'png';
-    final mime = ext == 'png' ? 'image/png' : 'image/jpeg';
-
     setState(() {
       _scanning = true;
-      _selectedFileName = file.name;
+      _error = null;
     });
 
     try {
       final res = await widget.api.postMultipart(
         path: 'ocr/analyze-lab-report',
         token: widget.token,
-        bytes: bytes,
-        filename: file.name,
-        contentType: mime,
+        bytes: _selectedBytes!,
+        filename: _selectedFileName!,
+        contentType: _mimeType ?? 'image/jpeg',
       );
 
       if (res is Map<String, dynamic>) {
@@ -78,6 +113,12 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
           }
           _scanning = false;
         });
+
+        if (_detectedMetrics.isEmpty) {
+          setState(() {
+            _error = 'No standard blood test metrics recognized. Showing raw text snippet below.';
+          });
+        }
       }
     } catch (e) {
       setState(() {
@@ -88,7 +129,7 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
   }
 
   Future<void> _saveAsMedicalRecord() async {
-    if (_detectedMetrics.isEmpty) return;
+    if (_detectedMetrics.isEmpty && (_textSnippet == null || _textSnippet!.isEmpty)) return;
     setState(() => _saving = true);
 
     try {
@@ -96,8 +137,10 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
         return '- ${m['test_name']}: ${m['measured_value']} ${m['unit']} (Ref: ${m['reference_range'] ?? 'N/A'})';
       }).join('\n');
 
-      final notes = 'AI-Extracted Lab Metrics from $_selectedFileName:\n\n$metricsDescription\n\n'
-          'Status: Requires Clinician Verification.\n\nRaw Text Snippet:\n$_textSnippet';
+      final notes = 'AI-Extracted Lab Metrics from ${_selectedFileName ?? 'Uploaded Document'}:\n\n'
+          '${metricsDescription.isNotEmpty ? metricsDescription : 'No structured metrics recognized.'}\n\n'
+          'Status: Requires Clinician Verification.\n\n'
+          'Raw OCR Snippet:\n${_textSnippet ?? 'N/A'}';
 
       await widget.api.post(
         'medical-records',
@@ -166,10 +209,38 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
               ),
               const SizedBox(height: 16),
               OutlinedButton.icon(
-                onPressed: _scanning ? null : _pickAndAnalyzeImage,
+                onPressed: _scanning ? null : _pickImage,
                 icon: const Icon(Icons.upload_file),
                 label: Text(_selectedFileName != null ? 'Change: $_selectedFileName' : 'Select Report Image (PNG/JPG)'),
               ),
+              if (_selectedBytes != null) ...[
+                const SizedBox(height: 14),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    height: 140,
+                    width: double.infinity,
+                    color: Colors.black12,
+                    child: Image.memory(
+                      _selectedBytes!,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Center(
+                        child: Icon(Icons.image, size: 48, color: Colors.grey),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  onPressed: _scanning ? null : _extractLabValues,
+                  icon: const Icon(Icons.analytics_outlined),
+                  label: const Text('Extract Lab Values'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: MedConnectTokens.brand,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ],
               if (_scanning) ...[
                 const SizedBox(height: 24),
                 const Center(
