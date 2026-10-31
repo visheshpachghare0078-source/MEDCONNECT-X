@@ -15,6 +15,7 @@ import '../records/doctor_records_screen.dart';
 import '../privacy/privacy_request_screen.dart';
 import '../settings/preferences_screen.dart';
 import 'clinical_copilot_modal.dart';
+import '../patient/medical_timeline_modal.dart';
 
 class DoctorDashboard extends StatefulWidget {
   const DoctorDashboard({
@@ -891,6 +892,18 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                               ),
                             ),
                             icon: Icon(Icons.auto_awesome, color: MedConnectTokens.brand),
+                          ),
+                          IconButton(
+                            tooltip: 'Patient Medical Timeline',
+                            onPressed: () => showDialog(
+                              context: context,
+                              builder: (_) => MedicalTimelineModal(
+                                api: widget.api,
+                                token: widget.token,
+                                patientId: connection['patient_id'] as String,
+                              ),
+                            ),
+                            icon: const Icon(Icons.timeline, color: MedConnectTokens.brand),
                           ),
                         ],
                       ),
