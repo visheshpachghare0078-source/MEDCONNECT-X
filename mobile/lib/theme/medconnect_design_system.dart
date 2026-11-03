@@ -166,6 +166,24 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
         textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
       ),
     ),
+    chipTheme: ChipThemeData(
+      backgroundColor: isDark
+          ? const Color(0xff1b3441)
+          : const Color(0xffe6f4f2),
+      selectedColor: scheme.primary.withValues(alpha: .16),
+      disabledColor: outline.withValues(alpha: .35),
+      side: BorderSide(color: outline.withValues(alpha: .7)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MedConnectTokens.radiusMedium),
+      ),
+      labelStyle: TextStyle(
+        color: ink,
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+      ),
+      secondaryLabelStyle: TextStyle(color: muted),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+    ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(48, 48),

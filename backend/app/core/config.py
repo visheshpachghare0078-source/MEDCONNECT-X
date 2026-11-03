@@ -37,8 +37,6 @@ class Settings(BaseSettings):
     firebase_project_id: str | None = None
     firebase_client_email: str | None = None
     firebase_private_key: str | None = None
-    daily_api_key: str | None = None
-
     # AI / LLM configuration
     llm_api_key: str | None = None
     llm_base_url: str | None = None

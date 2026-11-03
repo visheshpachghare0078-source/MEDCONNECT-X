@@ -22,7 +22,7 @@ android {
         applicationId = "com.example.medconnect_mobile"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        // Daily's Android SDK supports API 24 and later.
+        // ZEGOCLOUD's Android SDK supports API 24 and later.
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION

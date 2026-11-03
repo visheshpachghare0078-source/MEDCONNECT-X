@@ -29,7 +29,6 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
   bool _saving = false;
   String? _error;
   String? _selectedFileName;
-  String? _selectedFilePath;
   Uint8List? _selectedBytes;
   String? _mimeType;
   List<Map<String, dynamic>> _detectedMetrics = [];
@@ -60,7 +59,9 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
       }
 
       if (bytes == null) {
-        setState(() => _error = 'Could not read image data. Please try another file.');
+        setState(
+          () => _error = 'Could not read image data. Please try another file.',
+        );
         return;
       }
 
@@ -70,7 +71,6 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
       setState(() {
         _selectedBytes = bytes;
         _selectedFileName = file.name;
-        _selectedFilePath = file.path;
         _mimeType = mime;
         _detectedMetrics = [];
         _textSnippet = null;
@@ -129,15 +129,21 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
   }
 
   Future<void> _saveAsMedicalRecord() async {
-    if (_detectedMetrics.isEmpty && (_textSnippet == null || _textSnippet!.isEmpty)) return;
+    if (_detectedMetrics.isEmpty &&
+        (_textSnippet == null || _textSnippet!.isEmpty)) {
+      return;
+    }
     setState(() => _saving = true);
 
     try {
-      final metricsDescription = _detectedMetrics.map((m) {
-        return '- ${m['test_name']}: ${m['measured_value']} ${m['unit']} (Ref: ${m['reference_range'] ?? 'N/A'})';
-      }).join('\n');
+      final metricsDescription = _detectedMetrics
+          .map((m) {
+            return '- ${m['test_name']}: ${m['measured_value']} ${m['unit']} (Ref: ${m['reference_range'] ?? 'N/A'})';
+          })
+          .join('\n');
 
-      final notes = 'AI-Extracted Lab Metrics from ${_selectedFileName ?? 'Uploaded Document'}:\n\n'
+      final notes =
+          'AI-Extracted Lab Metrics from ${_selectedFileName ?? 'Uploaded Document'}:\n\n'
           '${metricsDescription.isNotEmpty ? metricsDescription : 'No structured metrics recognized.'}\n\n'
           'Status: Requires Clinician Verification.\n\n'
           'Raw OCR Snippet:\n${_textSnippet ?? 'N/A'}';
@@ -183,7 +189,10 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.document_scanner_outlined, color: MedConnectTokens.brand),
+                  const Icon(
+                    Icons.document_scanner_outlined,
+                    color: MedConnectTokens.brand,
+                  ),
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
@@ -211,7 +220,13 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
               OutlinedButton.icon(
                 onPressed: _scanning ? null : _pickImage,
                 icon: const Icon(Icons.upload_file),
-                label: Text(_selectedFileName != null ? 'Change: $_selectedFileName' : 'Select Report Image (PNG/JPG)'),
+                label: Text(
+                  _selectedFileName != null
+                      ? 'Change: $_selectedFileName'
+                      : 'Select Report Image (PNG/JPG)',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               if (_selectedBytes != null) ...[
                 const SizedBox(height: 14),
@@ -224,7 +239,7 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
                     child: Image.memory(
                       _selectedBytes!,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Center(
+                      errorBuilder: (_, _, _) => const Center(
                         child: Icon(Icons.image, size: 48, color: Colors.grey),
                       ),
                     ),
@@ -248,7 +263,10 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
                     children: [
                       CircularProgressIndicator(),
                       SizedBox(height: 12),
-                      Text('Running OCR & parsing lab values...', style: TextStyle(fontSize: 13)),
+                      Text(
+                        'Running OCR & parsing lab values...',
+                        style: TextStyle(fontSize: 13),
+                      ),
                     ],
                   ),
                 ),
@@ -260,20 +278,35 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
                   decoration: BoxDecoration(
                     color: Colors.red.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.redAccent.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: Colors.redAccent.withValues(alpha: 0.3),
+                    ),
                   ),
-                  child: Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
               ],
               if (_detectedMetrics.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 Row(
                   children: [
-                    const Icon(Icons.check_circle_outline, color: Colors.teal, size: 20),
+                    const Icon(
+                      Icons.check_circle_outline,
+                      color: Colors.teal,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       'Detected Metrics (${_detectedMetrics.length})',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
                     ),
                   ],
                 ),
@@ -285,7 +318,9 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.05),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: MedConnectTokens.brand.withValues(alpha: 0.2)),
+                      border: Border.all(
+                        color: MedConnectTokens.brand.withValues(alpha: 0.2),
+                      ),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -296,20 +331,31 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
                             children: [
                               Text(
                                 m['test_name'] as String? ?? 'Test',
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
                               ),
                               if (m['reference_range'] != null)
                                 Text(
                                   'Ref: ${m['reference_range']}',
-                                  style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.grey[600],
+                                  ),
                                 ),
                             ],
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
-                            color: MedConnectTokens.brand.withValues(alpha: 0.15),
+                            color: MedConnectTokens.brand.withValues(
+                              alpha: 0.15,
+                            ),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -331,7 +377,9 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
                   decoration: BoxDecoration(
                     color: Colors.amber.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: Colors.amber.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: const Row(
                     children: [
@@ -350,7 +398,10 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
                 ElevatedButton.icon(
                   onPressed: _saving ? null : _saveAsMedicalRecord,
                   icon: _saving
-                      ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
                       : const Icon(Icons.save_outlined),
                   label: const Text('Save to My Medical Records'),
                   style: ElevatedButton.styleFrom(

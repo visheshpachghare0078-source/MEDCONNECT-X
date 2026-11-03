@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../services/medconnect_api.dart';
 import '../../theme/medconnect_design_system.dart';
 import '../../widgets/glass_components.dart';
@@ -73,15 +74,35 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
-                value: vitalType,
-                decoration: const InputDecoration(labelText: 'Measurement Type'),
+                initialValue: vitalType,
+                decoration: const InputDecoration(
+                  labelText: 'Measurement Type',
+                ),
                 items: const [
-                  DropdownMenuItem(value: 'heart_rate', child: Text('Heart Rate (bpm)')),
-                  DropdownMenuItem(value: 'bp_systolic', child: Text('Systolic BP (mmHg)')),
-                  DropdownMenuItem(value: 'bp_diastolic', child: Text('Diastolic BP (mmHg)')),
-                  DropdownMenuItem(value: 'sp_o2', child: Text('Oxygen Saturation (%)')),
-                  DropdownMenuItem(value: 'blood_glucose', child: Text('Blood Glucose (mg/dL)')),
-                  DropdownMenuItem(value: 'temperature', child: Text('Temperature (°F)')),
+                  DropdownMenuItem(
+                    value: 'heart_rate',
+                    child: Text('Heart Rate (bpm)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'bp_systolic',
+                    child: Text('Systolic BP (mmHg)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'bp_diastolic',
+                    child: Text('Diastolic BP (mmHg)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'sp_o2',
+                    child: Text('Oxygen Saturation (%)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'blood_glucose',
+                    child: Text('Blood Glucose (mg/dL)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'temperature',
+                    child: Text('Temperature (°F)'),
+                  ),
                 ],
                 onChanged: (val) {
                   if (val != null) {
@@ -102,7 +123,9 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
               const SizedBox(height: 12),
               TextField(
                 controller: valueController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: InputDecoration(
                   labelText: 'Value ($unit)',
                   border: const OutlineInputBorder(),
@@ -155,25 +178,39 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: MedConnectTokens.brand.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: MedConnectTokens.brand.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.monitor_heart_outlined,
+                        color: MedConnectTokens.brand,
+                        size: 20,
+                      ),
                     ),
-                    child: const Icon(Icons.monitor_heart_outlined, color: MedConnectTokens.brand, size: 20),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Physiological Vitals',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Physiological Vitals',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               IconButton(
-                icon: const Icon(Icons.add_circle_outline, color: MedConnectTokens.brand),
+                icon: const Icon(
+                  Icons.add_circle_outline,
+                  color: MedConnectTokens.brand,
+                ),
                 tooltip: 'Log Vital',
                 onPressed: _recordVitalDialog,
               ),
@@ -183,6 +220,12 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else if (_error != null)
+            TextButton.icon(
+              onPressed: _loadVitals,
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(_error!),
             )
           else if (_vitals.isEmpty)
             const Padding(
@@ -199,9 +242,14 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
               children: _vitals.map((v) {
                 final bool abnormal = v['is_abnormal'] == true;
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
-                    color: abnormal ? Colors.red.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.8),
+                    color: abnormal
+                        ? Colors.red.withValues(alpha: 0.1)
+                        : Colors.white.withValues(alpha: 0.8),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: abnormal ? Colors.redAccent : Colors.black12,
@@ -214,18 +262,27 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
                       if (abnormal)
                         const Padding(
                           padding: EdgeInsets.only(right: 4),
-                          child: Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 14),
+                          child: Icon(
+                            Icons.warning_amber_rounded,
+                            color: Colors.redAccent,
+                            size: 14,
+                          ),
                         ),
                       Text(
                         '${v['vital_type'].toString().replaceAll('_', ' ')}: ',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       Text(
                         '${v['value']} ${v['unit']}',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: abnormal ? Colors.redAccent : MedConnectTokens.brand,
+                          color: abnormal
+                              ? Colors.redAccent
+                              : MedConnectTokens.brand,
                         ),
                       ),
                     ],

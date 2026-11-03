@@ -16,7 +16,7 @@ are completed and approved.
 | Audit trail | Verify append-only triggers, runtime privileges, retention/export, and alerts. | Staging has update/delete/truncate triggers and the trigger function pins `search_path=pg_catalog`; runtime identity, retention/export, and alerting remain unverified. |
 | Backups and recovery | Verify backup settings and permissions, then record a staging restore with approved RPO/RTO. | Local synthetic recovery rehearsal is documented; hosted staging recovery and targets remain pending. |
 | Logs and monitoring | Verify deployed log redaction, access, retention, alert routing, and on-call ownership. | Repository controls exist; hosted configuration and rehearsal remain pending. |
-| External providers | Review Firebase, Daily, SMTP, and Supabase data handling and account access for the approved pilot. | Pending owner review. |
+| External providers | Review Firebase, ZEGOCLOUD, SMTP, and Supabase data handling and account access for the approved pilot. | Pending owner review. |
 | Administrator access | Review named admin accounts, MFA enrollment/recovery, operator access, and review cadence. | Repository MFA controls exist; hosted account review remains pending. |
 
 ## Decision record

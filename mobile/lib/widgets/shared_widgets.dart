@@ -46,8 +46,14 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
         MediaQuery.disableAnimationsOf(context);
     final surface = Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface
-            .withValues(alpha: reduceEffects ? 1 : .82),
+        gradient: LinearGradient(
+          colors: [
+            Theme.of(context).colorScheme.surface
+                .withValues(alpha: reduceEffects ? 1 : .96),
+            Theme.of(context).colorScheme.primaryContainer
+                .withValues(alpha: reduceEffects ? 1 : .24),
+          ],
+        ),
         border: Border(
           bottom: BorderSide(
             color: Theme.of(context).colorScheme.outline.withValues(alpha: .4),
@@ -60,7 +66,15 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
       titleSpacing: 18,
       title: Row(
         children: [
-          const BrandMark(size: 42),
+          Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface
+                  .withValues(alpha: .7),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: const BrandMark(size: 40),
+          ),
           const SizedBox(width: 11),
           Expanded(
             child: Column(
@@ -140,14 +154,14 @@ class DashboardTabs extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            colors.surface.withValues(alpha: reduceEffects ? 1 : .97),
+            colors.surface.withValues(alpha: reduceEffects ? 1 : .98),
             Color.alphaBlend(
               colors.primaryContainer.withValues(alpha: .18),
               colors.surface,
             ).withValues(alpha: reduceEffects ? 1 : .92),
           ],
         ),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         border: Border(
           top: BorderSide(
             color: colors.outline.withValues(alpha: .55),
@@ -164,16 +178,20 @@ class DashboardTabs extends StatelessWidget {
       ),
       child: TabBar(
         tabs: tabs,
-        isScrollable: true,
+        isScrollable: false,
         indicatorSize: TabBarIndicatorSize.tab,
-        splashBorderRadius: BorderRadius.circular(14),
-        padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
-        labelPadding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
+        indicator: BoxDecoration(
+          color: colors.primary.withValues(alpha: .14),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        splashBorderRadius: BorderRadius.circular(16),
+        padding: const EdgeInsets.fromLTRB(5, 5, 5, 4),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 5),
         labelColor: colors.primary,
         unselectedLabelColor: colors.onSurfaceVariant,
-        labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        labelStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
         unselectedLabelStyle: const TextStyle(
-          fontSize: 12,
+          fontSize: 10,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -300,6 +318,74 @@ class SectionHeading extends StatelessWidget {
       ),
     ],
   );
+}
+
+class RecordsHero extends StatelessWidget {
+  const RecordsHero({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return GlassCard(
+      blur: true,
+      tint: colors.primaryContainer,
+      padding: const EdgeInsets.fromLTRB(20, 18, 18, 18),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'YOUR HEALTH JOURNEY',
+                  style: TextStyle(
+                    color: colors.onPrimaryContainer.withValues(alpha: .72),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.15,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  'Everything important,\nin one place.',
+                  style: TextStyle(
+                    color: colors.onPrimaryContainer,
+                    fontSize: 21,
+                    height: 1.12,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.4,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  'Track visits, vitals, tests, and prescriptions securely.',
+                  style: TextStyle(
+                    color: colors.onPrimaryContainer.withValues(alpha: .82),
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 14),
+          Container(
+            width: 62,
+            height: 62,
+            decoration: BoxDecoration(
+              color: colors.surface.withValues(alpha: .58),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.folder_shared_outlined,
+              color: colors.primary,
+              size: 31,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class VerifiedLabel extends StatelessWidget {

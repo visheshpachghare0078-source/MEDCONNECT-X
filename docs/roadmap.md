@@ -14,7 +14,7 @@ before adding more clinical or predictive features.
 
 The repository contains a Flutter patient/doctor app, a FastAPI modular-monolith
 backend, a React administrator dashboard, PostgreSQL migrations, Firebase
-notifications, Daily video calls, and an isolated ML area. Implemented workflows
+notifications, ZEGOCLOUD video calls, and an isolated ML area. Implemented workflows
 include account registration and login, doctor verification, doctor discovery,
 patient-doctor connections, appointments, text chat, medical-record summaries,
 prescription records, notifications, video sessions, privacy-minimized audit

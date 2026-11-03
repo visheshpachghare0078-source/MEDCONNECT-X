@@ -10,7 +10,7 @@ Copy the appropriate template to an access-controlled location outside the
 repository, replace every placeholder through that environment's secret manager,
 and mount or inject values into the API runtime. Do not commit populated files.
 The placeholders deliberately do not select a database host, proxy range,
-retention period, SMTP account, Daily project, or storage/scanner project for the
+retention period, SMTP account, ZEGOCLOUD project, or storage/scanner project for the
 service owner.
 
 Before starting with `ENVIRONMENT=staging` or `production`, configure a private
@@ -21,6 +21,13 @@ positive `MEDICAL_DOCUMENT_RETENTION_DAYS`, and a reachable private malware
 scanner. The application fails readiness closed for missing production database
 or scanner configuration. Leave document storage disabled until the retention
 choice and provider controls are approved.
+
+The Render blueprint declares the document-storage variables as secret-manager
+or service settings, but intentionally leaves `SUPABASE_URL`,
+`SUPABASE_SERVICE_ROLE_KEY`, and `MEDICAL_DOCUMENT_SCANNER_HOST` unset. Populate
+them only after the private bucket and scanner are provisioned. Keep
+`MEDICAL_DOCUMENT_RETENTION_DAYS=0` to leave the workflow disabled until the
+retention period has been reviewed; set a positive value when enabling it.
 
 Use a separate project, database, storage bucket, credentials, and admin origin
 for staging and production. Do not promote staging secrets or patient data into

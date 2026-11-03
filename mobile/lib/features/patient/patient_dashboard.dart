@@ -1337,6 +1337,8 @@ class _PatientDashboardState extends State<PatientDashboard> {
     child: ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
       children: [
+        const RecordsHero(),
+        const SizedBox(height: 18),
         const SectionHeading(
           title: 'Your health records',
           subtitle: 'Keep short notes about visits, tests, and prescriptions',
@@ -1369,7 +1371,11 @@ class _PatientDashboardState extends State<PatientDashboard> {
           child: Row(
             children: [
               ActionChip(
-                avatar: const Icon(Icons.auto_awesome, size: 16, color: MedConnectTokens.brand),
+                avatar: const Icon(
+                  Icons.auto_awesome,
+                  size: 16,
+                  color: MedConnectTokens.brand,
+                ),
                 label: const Text('AI Smart Intake'),
                 onPressed: () {
                   showDialog(
@@ -1384,7 +1390,11 @@ class _PatientDashboardState extends State<PatientDashboard> {
               ),
               const SizedBox(width: 8),
               ActionChip(
-                avatar: const Icon(Icons.timeline, size: 16, color: MedConnectTokens.brand),
+                avatar: const Icon(
+                  Icons.timeline,
+                  size: 16,
+                  color: MedConnectTokens.brand,
+                ),
                 label: const Text('Medical Timeline'),
                 onPressed: () {
                   showDialog(
@@ -1399,7 +1409,11 @@ class _PatientDashboardState extends State<PatientDashboard> {
               ),
               const SizedBox(width: 8),
               ActionChip(
-                avatar: const Icon(Icons.document_scanner_outlined, size: 16, color: MedConnectTokens.brand),
+                avatar: const Icon(
+                  Icons.document_scanner_outlined,
+                  size: 16,
+                  color: MedConnectTokens.brand,
+                ),
                 label: const Text('Lab Report OCR'),
                 onPressed: () {
                   showDialog(

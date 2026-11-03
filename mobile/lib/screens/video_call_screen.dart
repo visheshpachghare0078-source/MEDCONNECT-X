@@ -3,7 +3,7 @@ import 'package:zego_uikit_prebuilt_call/zego_uikit_prebuilt_call.dart';
 
 import '../services/medconnect_api.dart';
 
-class VideoCallScreen extends StatelessWidget {
+class VideoCallScreen extends StatefulWidget {
   const VideoCallScreen({
     required this.api,
     required this.token,
@@ -21,31 +21,125 @@ class VideoCallScreen extends StatelessWidget {
   final String userId;
   final String userName;
 
-  // ZEGOCLOUD production credentials
-  static const int appID = 2014896243;
-  static const String appSign =
-      'ff75d9c49967c0a634b277d4769b02bf824b5fa11d24dbca09aa47acd16dd719';
+  @override
+  State<VideoCallScreen> createState() => _VideoCallScreenState();
+}
+
+class _VideoCallScreenState extends State<VideoCallScreen> {
+  static const int _zegoAppId = int.fromEnvironment('ZEGO_APP_ID');
+  static const String _zegoAppSign = String.fromEnvironment('ZEGO_APP_SIGN');
+
+  bool _loading = true;
+  String? _error;
+  String? _callId;
+  String? _sessionToken;
+
+  @override
+  void initState() {
+    super.initState();
+    _createSession();
+  }
+
+  Future<void> _createSession() async {
+    try {
+      final response = await widget.api.post(
+        'appointments/${Uri.encodeComponent(widget.appointmentId)}/video-session',
+        token: widget.token,
+      );
+      final payload = Map<String, dynamic>.from(response as Map);
+      final uri = Uri.tryParse(payload['url'] as String? ?? '');
+      final callId = uri?.scheme == 'zego' && uri?.host == 'room'
+          ? uri!.pathSegments.firstOrNull
+          : null;
+      if (callId == null || callId.isEmpty) {
+        throw const ApiException(
+          'This video provider is not supported by the mobile app.',
+        );
+      }
+      if (_zegoAppId <= 0 || _zegoAppSign.isEmpty) {
+        throw const ApiException(
+          'Video calling is not configured in this app build.',
+        );
+      }
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _callId = callId;
+        _sessionToken = payload['token'] as String?;
+        _loading = false;
+      });
+    } on ApiException catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = error.message;
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error = 'Unable to start the video call. Please try again.';
+          _loading = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Generate clean alphanumeric user identifiers compliant with WebRTC signaling
-    final sanitizedUserId = userId.isNotEmpty
-        ? userId.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_')
-        : 'user_${appointmentId.hashCode.abs() % 10000}';
-    final effectiveUserName = userName.isNotEmpty ? userName : 'Participant';
-    final sanitizedCallId = appointmentId.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_');
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_error != null || _callId == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Video consultation')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.videocam_off_outlined, size: 48),
+                const SizedBox(height: 16),
+                Text(_error ?? 'Unable to start the video call.'),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _loading = true;
+                      _error = null;
+                    });
+                    _createSession();
+                  },
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Try again'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
+    final sanitizedUserId = widget.userId.isNotEmpty
+        ? widget.userId.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_')
+        : 'user_${widget.appointmentId.hashCode.abs() % 10000}';
+    final effectiveUserName = widget.userName.isNotEmpty
+        ? widget.userName
+        : 'Participant';
     final config = ZegoUIKitPrebuiltCallConfig.oneOnOneVideoCall();
-    config.topMenuBar.title = 'Consultation with $peerName';
+    config.topMenuBar.title = 'Consultation with ${widget.peerName}';
 
     return SafeArea(
       child: Scaffold(
         body: ZegoUIKitPrebuiltCall(
-          appID: appID,
-          appSign: appSign,
+          appID: _zegoAppId,
+          appSign: _zegoAppSign,
+          token: _sessionToken ?? '',
           userID: sanitizedUserId,
           userName: effectiveUserName,
-          callID: sanitizedCallId,
+          callID: _callId!,
           config: config,
         ),
       ),

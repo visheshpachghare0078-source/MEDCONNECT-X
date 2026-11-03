@@ -17,7 +17,9 @@ Connected doctors can record medication instructions for a patient, and patients
 can review prescriptions from current and past care connections. The app does not
 send prescriptions to pharmacies or provide medication guidance.
 Confirmed appointments include a video-call action for the patient and doctor.
-Calls use Daily's Flutter SDK and private appointment-scoped rooms with short-lived join tokens issued by the backend. The Daily API key stays on the backend. Android 7 (API 24) or later is required for video calls.
+Calls use the ZEGOCLOUD Flutter SDK with appointment-scoped room IDs issued by
+the backend. Provide the app credentials at build time; never commit them.
+Android 7 (API 24) or later is required for video calls.
 Access tokens are kept in memory for the current session; sign in again after
 closing the app. Push notifications cover connection, appointment, chat, and
 prescription events. Foreground alerts appear in-app; tapping a notification
@@ -28,7 +30,10 @@ Run the API first, then start the Android emulator app with:
 
 ```sh
 flutter pub get
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+flutter run \
+  --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1 \
+  --dart-define=ZEGO_APP_ID=YOUR_ZEGO_APP_ID \
+  --dart-define=ZEGO_APP_SIGN=YOUR_ZEGO_APP_SIGN
 ```
 
 For the iOS simulator use `http://127.0.0.1:8000/api/v1`. For a physical device, use

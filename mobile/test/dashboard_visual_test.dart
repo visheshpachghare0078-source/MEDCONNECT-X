@@ -2,8 +2,11 @@ import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:medconnect_mobile/features/patient/patient_dashboard.dart';
+import 'package:medconnect_mobile/features/patient/lab_report_ocr_modal.dart';
+import 'package:medconnect_mobile/features/patient/vitals_tracker_card.dart';
 import 'package:medconnect_mobile/services/medconnect_api.dart';
 import 'package:medconnect_mobile/theme/medconnect_design_system.dart';
+import 'package:medconnect_mobile/widgets/shared_widgets.dart';
 
 void main() {
   testWidgets('discovery cards render synthetic doctors with glass theme', (
@@ -64,9 +67,86 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('vitals card fits a narrow screen at large text size', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildMedConnectTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: VitalsTrackerCard(
+            api: _SyntheticPatientApi(),
+            token: 'synthetic-token',
+            patientId: 'synthetic-patient-id',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Physiological Vitals'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('records screen fits a narrow screen at large text size', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildMedConnectTheme(brightness: Brightness.light),
+        home: const Scaffold(body: RecordsHero()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Everything important,\nin one place.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('lab report dialog fits a narrow screen at large text size', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildMedConnectTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: LabReportOcrModal(
+            api: _SyntheticPatientApi(),
+            token: 'synthetic-token',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('AI Lab Report OCR Scanner'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
 
-Widget _dashboard(_SyntheticPatientApi api) => MaterialApp(
+Widget _dashboard(_SyntheticPatientApi api, {int initialTab = 0}) => MaterialApp(
   theme: buildMedConnectTheme(brightness: Brightness.light),
   home: PatientDashboard(
     api: api,
@@ -76,6 +156,7 @@ Widget _dashboard(_SyntheticPatientApi api) => MaterialApp(
       'full_name': 'Synthetic Patient',
       'role': 'patient',
     },
+    initialTab: initialTab,
     onSignOut: () {},
     onPreferencesChanged: (_) {},
   ),
