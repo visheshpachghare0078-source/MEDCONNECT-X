@@ -72,7 +72,7 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
     } on ApiException catch (error) {
       if (mounted) {
         setState(() {
-          _error = error.message;
+          _error = _formatApiError(error);
           _loading = false;
         });
       }
@@ -84,6 +84,19 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
         });
       }
     }
+  }
+
+  String _formatApiError(ApiException error) {
+    final retryAfter = error.retryAfter;
+    if (error.statusCode != 429 || retryAfter == null) {
+      return error.message;
+    }
+    final minutes = retryAfter.inMinutes;
+    final seconds = retryAfter.inSeconds % 60;
+    final wait = minutes > 0
+        ? '$minutes minute${minutes == 1 ? '' : 's'}'
+        : '$seconds second${seconds == 1 ? '' : 's'}';
+    return 'Too many video requests. Please wait about $wait before trying again.';
   }
 
   @override
@@ -105,13 +118,16 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
                 Text(_error ?? 'Unable to start the video call.'),
                 const SizedBox(height: 16),
                 FilledButton.icon(
-                  onPressed: () {
-                    setState(() {
-                      _loading = true;
-                      _error = null;
-                    });
-                    _createSession();
-                  },
+                  onPressed:
+                      _error?.startsWith('Too many video requests.') == true
+                      ? null
+                      : () {
+                          setState(() {
+                            _loading = true;
+                            _error = null;
+                          });
+                          _createSession();
+                        },
                   icon: const Icon(Icons.refresh_rounded),
                   label: const Text('Try again'),
                 ),

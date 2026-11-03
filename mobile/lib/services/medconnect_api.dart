@@ -4,10 +4,11 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 
 class ApiException implements Exception {
-  const ApiException(this.message, {this.statusCode});
+  const ApiException(this.message, {this.statusCode, this.retryAfter});
 
   final String message;
   final int? statusCode;
+  final Duration? retryAfter;
 
   @override
   String toString() => message;
@@ -138,7 +139,16 @@ class MedConnectApi {
         _parseResponseData(response?.data),
         response?.statusCode,
       );
-      throw ApiException(message, statusCode: error.response?.statusCode);
+      final retryAfterSeconds = int.tryParse(
+        error.response?.headers.value('retry-after') ?? '',
+      );
+      throw ApiException(
+        message,
+        statusCode: error.response?.statusCode,
+        retryAfter: retryAfterSeconds == null
+            ? null
+            : Duration(seconds: retryAfterSeconds),
+      );
     }
   }
 
