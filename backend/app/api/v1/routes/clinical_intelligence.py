@@ -534,8 +534,8 @@ def get_patient_medical_timeline(
                 "timestamp": a.created_at.isoformat(),
                 "title": f"Safety Alert: {a.title}",
                 "severity": a.severity,
-                "is_acknowledged": a.is_acknowledged,
-                "details": a.details,
+                "is_acknowledged": a.acknowledged_at is not None,
+                "details": a.description,
             })
 
         # 4. Appointments
@@ -563,5 +563,3 @@ def get_patient_medical_timeline(
             "total_events": len(events),
             "timeline": events[:limit],
         }
-
-

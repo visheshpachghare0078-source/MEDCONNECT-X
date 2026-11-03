@@ -210,6 +210,7 @@ def test_patient_medical_timeline_endpoint():
     from app.main import app
     from app.core.security import create_access_token
     from app.db.session import SessionLocal, init_db
+    from app.models.clinical_intelligence import ClinicalAlert
     from app.models.user import User
 
     init_db()
@@ -225,6 +226,27 @@ def test_patient_medical_timeline_endpoint():
                 password_hash="test-only-hash",
             )
         )
+        session.add(
+            User(
+                id=pat_id,
+                email=f"{pat_id}@example.test",
+                full_name="Test Patient",
+                role="patient",
+                password_hash="test-only-hash",
+            )
+        )
+        session.commit()
+        session.add(
+            ClinicalAlert(
+                id=f"alert-{uuid4().hex[:8]}",
+                patient_id=pat_id,
+                alert_type="vital_range",
+                severity="urgent",
+                title="High heart rate",
+                description="Heart rate is above the safe range.",
+                supporting_data_json="{}",
+            )
+        )
         session.commit()
 
     client = TestClient(app)
@@ -238,5 +260,5 @@ def test_patient_medical_timeline_endpoint():
     assert data["patient_id"] == pat_id
     assert "timeline" in data
     assert isinstance(data["timeline"], list)
-
-
+    assert data["timeline"][0]["details"] == "Heart rate is above the safe range."
+    assert data["timeline"][0]["is_acknowledged"] is False

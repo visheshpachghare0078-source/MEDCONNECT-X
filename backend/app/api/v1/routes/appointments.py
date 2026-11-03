@@ -1,8 +1,10 @@
 """Patient and doctor appointment endpoints."""
 
+import logging
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
 from app.core.deps import require_roles
@@ -22,6 +24,7 @@ from app.services.errors import (
 from app.services.video_call_service import VideoCallService
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 @router.post(
@@ -163,3 +166,9 @@ def create_video_session(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except VideoCallUnavailableError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        logger.exception("Video session request failed while accessing appointment data.")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Video calling is temporarily unavailable. Please try again.",
+        ) from exc
