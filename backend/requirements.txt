@@ -27,4 +27,4 @@ torch>=2.0.0
 transformers>=4.30.0
 opencv-python-headless>=4.7.0
 Pillow>=9.5.0
-pytesseract>=0.3.10
+pytesseract>=0.3.13
