@@ -22,6 +22,33 @@ as evidence of real-world performance. Keep raw text and identifiers out of mode
 logs. Any future model that processes health information needs an explicitly
 approved use case and dataset before product integration.
 
+The shared LLM client is disabled by default with `AI_FEATURES_ENABLED=false`.
+Enable it only for an approved synthetic or de-identified workflow, configure
+`LLM_TIMEOUT_SECONDS` and `LLM_MAX_INPUT_CHARS`, and keep provider credentials
+outside source control. The client sends no request when the feature flag or API
+key is absent and rejects prompts above the configured character budget.
+
+The `/api/v1/ai/synthetic-summary` route is the first LLM integration. It is
+doctor-role protected, requires an explicit synthetic-data confirmation, returns
+an unpersisted draft, and always marks the result for doctor review. It is an
+evaluation surface, not a patient-care feature; do not enable it for production
+health information without a separate approved use case and data review.
+
+Deep-learning routes additionally require `DL_INFERENCE_ENABLED=true`; this
+flag is independent from `AI_FEATURES_ENABLED` so enabling an approved LLM
+experiment cannot expose the untrained PyTorch models. The current deep-learning
+implementation has no approved production weights and must remain disabled.
+
+The Render staging blueprint explicitly sets both AI flags to `false`. It also
+configures a per-user synthetic LLM request budget of 10 requests per hour.
+Changing these values requires an approved experiment, synthetic or approved
+de-identified data, provider-cost review, and a rollback plan.
+
+The staging and production environment templates keep the same flags disabled
+and include the timeout, input-size, and request-budget settings. Operators
+must change these values through the deployment secret/configuration manager,
+not by editing runtime containers or committing populated environment files.
+
 The doctor discovery workflow now includes conservative, rule-based natural
 language specialty matching alongside an experimental lexical ranker for
 explicit doctor-name searches. The matcher recognizes a documented set of

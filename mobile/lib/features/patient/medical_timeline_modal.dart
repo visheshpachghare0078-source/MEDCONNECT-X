@@ -163,7 +163,7 @@ class _MedicalTimelineModalState extends State<MedicalTimelineModal> {
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: _events.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     final item = _events[index];
                     final type = item['type'] as String?;

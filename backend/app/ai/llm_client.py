@@ -18,9 +18,12 @@ class LLMClient:
         self.api_key = api_key or getattr(settings, "llm_api_key", None)
         self.base_url = base_url or getattr(settings, "llm_base_url", None)
         self.model = getattr(settings, "llm_model_name", "gpt-4o-mini")
+        self.enabled = bool(getattr(settings, "ai_features_enabled", False))
+        self.timeout_seconds = getattr(settings, "llm_timeout_seconds", 30)
+        self.max_input_chars = getattr(settings, "llm_max_input_chars", 12000)
 
     def is_configured(self) -> bool:
-        return bool(self.api_key)
+        return self.enabled and bool(self.api_key)
 
     async def generate_structured_json(
         self,
@@ -33,11 +36,17 @@ class LLMClient:
         if not self.is_configured():
             logger.info("LLM API key not configured; falling back to offline heuristic processor.")
             return {}
+        if len(system_prompt) + len(user_prompt) > self.max_input_chars:
+            raise ValueError("LLM input exceeds the configured character limit.")
 
         try:
             from openai import AsyncOpenAI
 
-            client = AsyncOpenAI(api_key=self.api_key, base_url=self.base_url)
+            client = AsyncOpenAI(
+                api_key=self.api_key,
+                base_url=self.base_url,
+                timeout=self.timeout_seconds,
+            )
             messages = [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},

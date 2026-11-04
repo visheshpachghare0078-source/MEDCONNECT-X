@@ -86,6 +86,16 @@ class NLPEngine:
         re.compile(r"since\s*(yesterday|last night|kal|kal se|कालपासून)", re.IGNORECASE),
         re.compile(r"(today|aaj|आजपासून)", re.IGNORECASE),
     ]
+    ALLERGY_PATTERN = re.compile(
+        r"(?:allerg(?:y|ies)|allergic to|एलर्जी)\s*(?:to|से|से है|आहे)?\s*"
+        r"([a-zA-Z][a-zA-Z0-9 -]{1,60}|[\u0900-\u097f]{2,30})",
+        re.IGNORECASE,
+    )
+    MEDICATION_PATTERN = re.compile(
+        r"(?:taking|takes|on|medication(?:s)?|दवा|औषध(?:े)?|गोळ्या?)\s*"
+        r"(?::|है|आहे|की)?\s*([a-zA-Z][a-zA-Z0-9 -]{1,60}|[\u0900-\u097f]{2,30})",
+        re.IGNORECASE,
+    )
 
     @classmethod
     def detect_language(cls, text: str) -> str:
@@ -144,13 +154,17 @@ class NLPEngine:
             # Fallback to truncated raw statement
             chief_complaint = (statement[:80] + "...") if len(statement) > 80 else statement
 
-        # 5. Missing Information Flags
+        # 5. Extract explicitly named allergies and medications.
+        allergies_mentioned = cls._extract_named_values(cls.ALLERGY_PATTERN, statement)
+        medications_mentioned = cls._extract_named_values(cls.MEDICATION_PATTERN, statement)
+
+        # 6. Missing Information Flags
         missing: list[str] = []
         if not detected_duration:
             missing.append("Symptom duration is not specified.")
         if detected_severity == "unspecified":
             missing.append("Symptom severity (mild/moderate/severe) is not specified.")
-        if not any(word in lowered for word in ["allergy", "allergic", "reaction", "एलर्जी"]):
+        if not allergies_mentioned:
             missing.append("Allergy status is not recorded.")
 
         return StructuredIntakeResult(
@@ -158,8 +172,17 @@ class NLPEngine:
             detected_language=lang,
             symptoms=symptoms,
             duration_overall=detected_duration,
-            allergies_mentioned=[],
-            current_medications_mentioned=[],
+            allergies_mentioned=allergies_mentioned,
+            current_medications_mentioned=medications_mentioned,
             missing_information=missing,
             raw_statement=statement,
         )
+
+    @staticmethod
+    def _extract_named_values(pattern: re.Pattern[str], text: str) -> list[str]:
+        values: list[str] = []
+        for match in pattern.finditer(text):
+            value = re.sub(r"\s+", " ", match.group(1)).strip(" .,;:")
+            if value and value.casefold() not in {item.casefold() for item in values}:
+                values.append(value)
+        return values

@@ -8,14 +8,16 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import desc, select
 
 from app.ai.llm_client import LLMClient
 from app.ai.nlp_engine import NLPEngine, StructuredIntakeResult
 from app.ai.ocr_engine import ClinicalOCREngine
 from app.ai.rag_engine import MedicalRAGEngine
+from app.core.config import settings
 from app.core.deps import require_roles
+from app.core.rate_limit import enforce_user_rate_limit
 from app.db.session import SessionLocal, init_db
 from app.ml.clinical_ml_pipeline import ClinicalMLPipeline
 from app.ml.deep_learning_engine import DeepLearningEngine
@@ -30,11 +32,41 @@ rag_engine = MedicalRAGEngine()
 llm_client = LLMClient()
 
 
+def _require_ai_features() -> None:
+    if not settings.ai_features_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AI features are not enabled.",
+        )
+
+
+def _require_dl_inference() -> None:
+    _require_ai_features()
+    if not settings.dl_inference_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Deep-learning inference is not enabled.",
+        )
+
+
 # -------------------------------------------------------------
 # Schemas
 # -------------------------------------------------------------
 class NaturalLanguageIntakeRequest(BaseModel):
     statement: str = Field(min_length=3, max_length=2000)
+
+
+class SyntheticSummaryRequest(BaseModel):
+    statement: str = Field(min_length=3, max_length=2000)
+    synthetic_data_confirmed: bool
+
+
+class SyntheticSummaryResponse(BaseModel):
+    summary: str
+    observed_symptoms: list[str] = Field(default_factory=list)
+    missing_information: list[str] = Field(default_factory=list)
+    safety_notice: str
+    requires_doctor_review: bool = True
 
 
 class VitalReadingCreate(BaseModel):
@@ -110,6 +142,63 @@ def process_smart_intake(
 ) -> StructuredIntakeResult:
     """Parse unstructured multi-lingual patient complaints into validated clinical structures."""
     return NLPEngine.extract_structured_intake(payload.statement)
+
+
+@router.post(
+    "/ai/synthetic-summary",
+    response_model=SyntheticSummaryResponse,
+    tags=["clinical ai"],
+)
+async def generate_synthetic_summary(
+    payload: SyntheticSummaryRequest,
+    current_user: User = Depends(require_roles("doctor")),
+) -> SyntheticSummaryResponse:
+    """Generate a non-clinical draft from explicitly synthetic text for evaluation."""
+    if not payload.synthetic_data_confirmed:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="This evaluation endpoint accepts synthetic data only.",
+        )
+    enforce_user_rate_limit(
+        current_user.id,
+        scope="ai.llm.synthetic_summary",
+        max_requests=settings.llm_user_rate_limit,
+        window_seconds=settings.llm_user_rate_window_seconds,
+    )
+    if not llm_client.is_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Synthetic LLM evaluation is not enabled.",
+        )
+
+    result = await llm_client.generate_structured_json(
+        system_prompt=(
+            "You summarize synthetic healthcare intake text for software evaluation. "
+            "Do not diagnose, triage, recommend treatment, prescribe, or infer facts. "
+            "Return JSON with keys: summary (string), observed_symptoms (array of strings), "
+            "missing_information (array of strings)."
+        ),
+        user_prompt=payload.statement,
+        schema={
+            "type": "object",
+            "properties": {
+                "summary": {"type": "string"},
+                "observed_symptoms": {"type": "array", "items": {"type": "string"}},
+                "missing_information": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["summary", "observed_symptoms", "missing_information"],
+        },
+    )
+    try:
+        return SyntheticSummaryResponse(
+            **result,
+            safety_notice="Synthetic evaluation only; a qualified doctor must review any real clinical content.",
+        )
+    except (TypeError, ValidationError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The LLM returned an invalid structured response.",
+        ) from exc
 
 
 # -------------------------------------------------------------
@@ -451,6 +540,7 @@ def evaluate_risk_ann(
     current_user: User = Depends(require_roles("doctor", "admin")),
 ) -> dict[str, Any]:
     """Evaluate multidimensional biomarkers via PyTorch Artificial Neural Network."""
+    _require_dl_inference()
     return DeepLearningEngine.evaluate_tabular_risk_ann(patient_features=payload.features)
 
 
@@ -460,6 +550,7 @@ def evaluate_vitals_sequence_lstm(
     current_user: User = Depends(require_roles("doctor", "admin")),
 ) -> dict[str, Any]:
     """Evaluate sequential time-series vitals trend via Bidirectional LSTM."""
+    _require_dl_inference()
     result = DeepLearningEngine.evaluate_sequential_vitals_lstm(vital_sequences=payload.vital_sequences)
     if not result.get("success"):
         raise HTTPException(status_code=400, detail=result.get("error", "LSTM evaluation failed."))

@@ -42,6 +42,15 @@ def test_nlp_smart_intake_marathi():
     assert "Nausea / Vomiting" in symptom_names
 
 
+def test_nlp_smart_intake_extracts_explicit_allergy_and_medication():
+    statement = "I have a headache. Allergic to penicillin. Taking metformin 500mg."
+    res = NLPEngine.extract_structured_intake(statement)
+
+    assert res.allergies_mentioned == ["penicillin"]
+    assert res.current_medications_mentioned == ["metformin 500mg"]
+    assert "Allergy status is not recorded." not in res.missing_information
+
+
 def test_safety_engine_vital_screening():
     # Normal BP
     assert HealthcareSafetyEngine.evaluate_vital("bp_systolic", 120.0) is None

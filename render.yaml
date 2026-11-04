@@ -13,6 +13,14 @@ services:
         value: staging
       - key: DOCTOR_DISCOVERY_RANKING_ENABLED
         value: "false"
+      - key: AI_FEATURES_ENABLED
+        value: "false"
+      - key: DL_INFERENCE_ENABLED
+        value: "false"
+      - key: LLM_USER_RATE_LIMIT
+        value: "10"
+      - key: LLM_USER_RATE_WINDOW_SECONDS
+        value: "3600"
       - key: CORS_ORIGINS
         value: https://medconnect-x-staging-admin.onrender.com
       - key: JWT_SECRET

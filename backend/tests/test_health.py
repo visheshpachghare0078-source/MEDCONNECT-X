@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
-from app.main import app
+from app.main import app, create_app
 
 
 client = TestClient(app)
@@ -34,3 +34,19 @@ def test_service_info() -> None:
     assert payload["version"] == "0.1.0"
     assert payload["environment"] == "development"
     assert payload["docs_available"] is True
+
+
+def test_development_docs_are_available() -> None:
+    assert client.get("/docs").status_code == 200
+    assert client.get("/redoc").status_code == 200
+    assert client.get("/openapi.json").status_code == 200
+
+
+def test_non_development_docs_are_disabled(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "environment", "staging")
+    staging_app = create_app()
+    inner_app = staging_app.app
+
+    assert inner_app.docs_url is None
+    assert inner_app.redoc_url is None
+    assert inner_app.openapi_url is None

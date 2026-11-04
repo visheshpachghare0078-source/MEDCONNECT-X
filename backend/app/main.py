@@ -33,10 +33,14 @@ def create_app() -> PrivacyRequestLoggingMiddleware:
     initialize_error_reporting()
     init_db()
     initialize_firebase_admin()
+    is_development = settings.environment.lower() == "development"
     application = FastAPI(
         title=settings.app_name,
         version="0.1.0",
         description="Modular monolith API for secure doctor-patient communication.",
+        docs_url="/docs" if is_development else None,
+        redoc_url="/redoc" if is_development else None,
+        openapi_url="/openapi.json" if is_development else None,
     )
     allowed_origins = [
         origin.strip()

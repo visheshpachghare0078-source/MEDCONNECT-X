@@ -41,6 +41,41 @@ flutter run \
 For the iOS simulator use `http://127.0.0.1:8000/api/v1`. For a physical device, use
 the development computer's LAN address. Use HTTPS for deployed environments.
 
+## Two-phone staging test
+
+Use the staging API for phones on different networks:
+
+```sh
+flutter pub get
+flutter build apk --release \
+  --dart-define=API_BASE_URL=https://medconnect-x-staging-api.onrender.com/api/v1 \
+  --dart-define=ZEGO_APP_ID=YOUR_ZEGO_APP_ID \
+  --dart-define=ZEGO_APP_SIGN=YOUR_ZEGO_APP_SIGN
+```
+
+Keep the ZEGOCLOUD App Sign private. Do not commit it, paste it into issue
+reports, or reuse a sign that has been exposed. Install
+`build/app/outputs/flutter-apk/app-release.apk` on both Android phones.
+
+Before joining a call, prepare:
+
+1. A patient account and a doctor account.
+2. An accepted patient-doctor connection.
+3. A confirmed appointment for the current time.
+4. Both phones connected to the internet.
+5. Camera and microphone permissions allowed on both phones.
+
+The video-call button is available during the appointment join window: from
+15 minutes before the appointment until 30 minutes after it ends. Join from
+both appointment screens, then verify camera, microphone, audio output, mute,
+camera toggle, and hang-up behavior.
+
+If the app reports that video calling is not configured, the APK was built
+without valid `ZEGO_APP_ID` and `ZEGO_APP_SIGN` values. If the API cannot be
+reached, verify that the phone has internet access and that the build uses the
+staging API URL above. If the appointment cannot join, check its status,
+connection status, participant account, and join window.
+
 ## Structure
 
 - `lib/core/`: shared foundations and cross-cutting concerns

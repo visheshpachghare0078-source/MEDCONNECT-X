@@ -76,5 +76,5 @@ def service_info() -> dict[str, str | bool]:
         "version": "0.1.0",
         "environment": settings.environment,
         "api_version": settings.api_version,
-        "docs_available": True,
+        "docs_available": settings.environment.lower() == "development",
     }
