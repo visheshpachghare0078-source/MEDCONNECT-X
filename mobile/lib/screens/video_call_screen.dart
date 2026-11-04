@@ -58,6 +58,11 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
           'Video calling is not configured in this app build.',
         );
       }
+      if (_sanitizedUserId == null) {
+        throw const ApiException(
+          'Your account identity is unavailable. Please sign in again.',
+        );
+      }
       if (!mounted) {
         return;
       }
@@ -122,9 +127,7 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
       );
     }
 
-    final sanitizedUserId = widget.userId.isNotEmpty
-        ? widget.userId.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_')
-        : 'user_${widget.appointmentId.hashCode.abs() % 10000}';
+    final sanitizedUserId = _sanitizedUserId!;
     final effectiveUserName = widget.userName.isNotEmpty
         ? widget.userName
         : 'Participant';
@@ -169,6 +172,15 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
         ),
       ),
     );
+  }
+
+  String? get _sanitizedUserId {
+    final userId = widget.userId.trim();
+    if (userId.isEmpty) {
+      return null;
+    }
+    final sanitized = userId.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_');
+    return sanitized.isEmpty ? null : sanitized;
   }
 }
 
