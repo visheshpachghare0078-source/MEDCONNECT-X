@@ -61,6 +61,7 @@ class VideoCallService:
 
         room_name = cls._room_name(appointment.id)
         return VideoCallSessionResponse(
+            call_id=room_name,
             url=f"zego://room/{room_name}",
             token="",
             expires_at=expires_at,

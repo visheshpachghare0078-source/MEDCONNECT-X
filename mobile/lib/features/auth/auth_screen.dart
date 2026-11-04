@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../models/account_user.dart';
 import '../../repositories/auth_repository.dart';
@@ -229,293 +230,321 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: MedConnectTokens.space5,
-              vertical: MedConnectTokens.space6,
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: GlassCard(
-                blur: true,
-                borderRadius: MedConnectTokens.radiusHero,
-                padding: const EdgeInsets.all(MedConnectTokens.space6),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Theme.of(context).colorScheme.primary,
-                              Theme.of(context).colorScheme.secondary,
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
+    return Theme(
+      data: buildMedConnectTheme(brightness: Brightness.light),
+      child: Scaffold(
+        backgroundColor: const Color(0xffeaf3f7),
+        body: _LoginBackground(
+          reduceMotion: reduceMotion,
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: MedConnectTokens.space5,
+                  vertical: MedConnectTokens.space6,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: GlassCard(
+                    blur: false,
+                    tint: Colors.white,
+                    borderRadius: 32,
+                    padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  Theme.of(context).colorScheme.primary,
+                                  Theme.of(context).colorScheme.secondary,
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Image.asset(
+                                        'assets/branding/medconnect_app_icon.png',
+                                        height: 44,
+                                        width: 44,
+                                        semanticLabel: 'MEDCONNECT X',
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        'MEDCONNECT X',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -.4,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  'Care, connected.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: .9),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: .2,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Container(
+                          const SizedBox(height: MedConnectTokens.space6),
+                          Align(
+                            alignment: Alignment.center,
+                            child: Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 5,
+                                horizontal: 10,
+                                vertical: 6,
                               ),
                               decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.surface,
-                                borderRadius: BorderRadius.circular(13),
-                              ),
-                              child: Image.asset(
-                                'assets/branding/medconnect_logo.png',
-                                height: 54,
-                                fit: BoxFit.contain,
-                                semanticLabel: 'MEDCONNECT X',
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              'Care, connected.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
                                 color: Theme.of(context)
                                     .colorScheme
-                                    .onSecondary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: .2,
+                                    .primaryContainer,
+                                borderRadius: BorderRadius.circular(30),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: MedConnectTokens.space6),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .primaryContainer,
-                            borderRadius: BorderRadius.circular(30),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.verified_user_outlined,
-                                size: 14,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  'SECURE CARE ACCESS',
-                                  softWrap: true,
-                                  style: TextStyle(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.verified_user_outlined,
+                                    size: 14,
                                     color: Theme.of(context)
                                         .colorScheme
                                         .primary,
-                                    fontSize: 10,
-                                    letterSpacing: .8,
-                                    fontWeight: FontWeight.w800,
                                   ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: MedConnectTokens.space3),
-                      AnimatedSwitcher(
-                        duration: reduceMotion
-                            ? Duration.zero
-                            : MedConnectTokens.normal,
-                        switchInCurve: MedConnectTokens.easeOut,
-                        switchOutCurve: MedConnectTokens.easeInOut,
-                        transitionBuilder: (child, animation) => FadeTransition(
-                          opacity: animation,
-                          child: SlideTransition(
-                            position: animation.drive(
-                              Tween<Offset>(
-                                begin: const Offset(0, .08),
-                                end: Offset.zero,
-                              ),
-                            ),
-                            child: child,
-                          ),
-                        ),
-                        child: Text(
-                          _register ? 'Create your account' : 'Welcome back',
-                          key: ValueKey(_register),
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurface,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -.5,
-                              ),
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      Text(
-                        'Secure care coordination for patients and doctors.',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 26),
-                      AnimatedSize(
-                        duration: reduceMotion
-                            ? Duration.zero
-                            : MedConnectTokens.normal,
-                        curve: MedConnectTokens.easeInOut,
-                        alignment: Alignment.topCenter,
-                        child: _register
-                            ? Column(
-                                children: [
-                                  TextFormField(
-                                    controller: _name,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Full name',
-                                      prefixIcon: Icon(
-                                        Icons.person_outline_rounded,
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      'SECURE CARE ACCESS',
+                                      softWrap: true,
+                                      style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        fontSize: 10,
+                                        letterSpacing: .8,
+                                        fontWeight: FontWeight.w800,
                                       ),
                                     ),
-                                    textCapitalization:
-                                        TextCapitalization.words,
-                                    textInputAction: TextInputAction.next,
-                                    autofillHints: const [AutofillHints.name],
-                                    validator: (value) =>
-                                        value == null || value.trim().isEmpty
-                                        ? 'Enter your name.'
-                                        : null,
-                                  ),
-                                  const SizedBox(
-                                    height: MedConnectTokens.space3,
-                                  ),
-                                  DropdownButtonFormField<String>(
-                                    initialValue: _role,
-                                    decoration: const InputDecoration(
-                                      labelText: 'I am a',
-                                      prefixIcon: Icon(Icons.badge_outlined),
-                                    ),
-                                    items: const [
-                                      DropdownMenuItem(
-                                        value: 'patient',
-                                        child: Text('Patient'),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: 'doctor',
-                                        child: Text('Doctor'),
-                                      ),
-                                    ],
-                                    onChanged: (value) => setState(
-                                      () => _role = value ?? 'patient',
-                                    ),
-                                  ),
-                                  const SizedBox(
-                                    height: MedConnectTokens.space3,
                                   ),
                                 ],
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                      TextFormField(
-                        controller: _email,
-                        decoration: const InputDecoration(
-                          labelText: 'Email address',
-                          prefixIcon: Icon(Icons.alternate_email_rounded),
-                        ),
-                        keyboardType: TextInputType.emailAddress,
-                        autocorrect: false,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.email],
-                        validator: (value) =>
-                            value == null || !value.contains('@')
-                            ? 'Enter a valid email.'
-                            : null,
-                      ),
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        controller: _password,
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          prefixIcon: const Icon(Icons.lock_outline_rounded),
-                          suffixIcon: IconButton(
-                            tooltip: _obscurePassword
-                                ? 'Show password'
-                                : 'Hide password',
-                            onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword,
-                            ),
-                            icon: Icon(
-                              _obscurePassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
+                              ),
                             ),
                           ),
-                        ),
-                        obscureText: _obscurePassword,
-                        textInputAction: TextInputAction.done,
-                        autofillHints: const [AutofillHints.password],
-                        validator: (value) => value == null || value.length < 8
-                            ? 'Use at least 8 characters.'
-                            : null,
-                      ),
-                      if (_error != null) ...[
-                        const SizedBox(height: MedConnectTokens.space3),
-                        AnimatedSwitcher(
-                          duration: reduceMotion
-                              ? Duration.zero
-                              : MedConnectTokens.fast,
-                          child: Notice(
-                            key: ValueKey(_error),
-                            message: _error!,
-                            isError: true,
+                          const SizedBox(height: MedConnectTokens.space3),
+                          AnimatedSwitcher(
+                            duration: reduceMotion
+                                ? Duration.zero
+                                : MedConnectTokens.normal,
+                            switchInCurve: MedConnectTokens.easeOut,
+                            switchOutCurve: MedConnectTokens.easeInOut,
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                                  opacity: animation,
+                                  child: SlideTransition(
+                                    position: animation.drive(
+                                      Tween<Offset>(
+                                        begin: const Offset(0, .08),
+                                        end: Offset.zero,
+                                      ),
+                                    ),
+                                    child: child,
+                                  ),
+                                ),
+                            child: Text(
+                              _register
+                                  ? 'Create your account'
+                                  : 'Welcome back',
+                              key: ValueKey(_register),
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(
+                                    color: const Color(0xff163b4b),
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -.5,
+                                  ),
+                            ),
                           ),
-                        ),
-                      ],
-                      const SizedBox(height: MedConnectTokens.space5),
-                      FilledButton(
-                        onPressed: _busy ? null : _submit,
-                        child: ButtonLabel(
-                          label: _register ? 'Create account' : 'Sign in',
-                          busy: _busy,
-                        ),
+                          const SizedBox(height: 7),
+                          Text(
+                            'Secure care coordination for patients and doctors.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: const Color(0xff55717b),
+                              height: 1.45,
+                            ),
+                          ),
+                          const SizedBox(height: 26),
+                          AnimatedSize(
+                            duration: reduceMotion
+                                ? Duration.zero
+                                : MedConnectTokens.normal,
+                            curve: MedConnectTokens.easeInOut,
+                            alignment: Alignment.topCenter,
+                            child: _register
+                                ? Column(
+                                    children: [
+                                      TextFormField(
+                                        controller: _name,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Full name',
+                                          prefixIcon: Icon(
+                                            Icons.person_outline_rounded,
+                                          ),
+                                        ),
+                                        textCapitalization:
+                                            TextCapitalization.words,
+                                        textInputAction: TextInputAction.next,
+                                        autofillHints: const [
+                                          AutofillHints.name,
+                                        ],
+                                        validator: (value) =>
+                                            value == null ||
+                                                value.trim().isEmpty
+                                            ? 'Enter your name.'
+                                            : null,
+                                      ),
+                                      const SizedBox(
+                                        height: MedConnectTokens.space3,
+                                      ),
+                                      DropdownButtonFormField<String>(
+                                        initialValue: _role,
+                                        decoration: const InputDecoration(
+                                          labelText: 'I am a',
+                                          prefixIcon: Icon(
+                                            Icons.badge_outlined,
+                                          ),
+                                        ),
+                                        items: const [
+                                          DropdownMenuItem(
+                                            value: 'patient',
+                                            child: Text('Patient'),
+                                          ),
+                                          DropdownMenuItem(
+                                            value: 'doctor',
+                                            child: Text('Doctor'),
+                                          ),
+                                        ],
+                                        onChanged: (value) => setState(
+                                          () => _role = value ?? 'patient',
+                                        ),
+                                      ),
+                                      const SizedBox(
+                                        height: MedConnectTokens.space3,
+                                      ),
+                                    ],
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                          TextFormField(
+                            controller: _email,
+                            decoration: const InputDecoration(
+                              labelText: 'Email address',
+                              prefixIcon: Icon(Icons.alternate_email_rounded),
+                            ),
+                            keyboardType: TextInputType.emailAddress,
+                            autocorrect: false,
+                            textInputAction: TextInputAction.next,
+                            autofillHints: const [AutofillHints.email],
+                            validator: (value) =>
+                                value == null || !value.contains('@')
+                                ? 'Enter a valid email.'
+                                : null,
+                          ),
+                          const SizedBox(height: 14),
+                          TextFormField(
+                            controller: _password,
+                            decoration: InputDecoration(
+                              labelText: 'Password',
+                              prefixIcon: const Icon(
+                                Icons.lock_outline_rounded,
+                              ),
+                              suffixIcon: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Show password'
+                                    : 'Hide password',
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                ),
+                              ),
+                            ),
+                            obscureText: _obscurePassword,
+                            textInputAction: TextInputAction.done,
+                            autofillHints: const [AutofillHints.password],
+                            validator: (value) =>
+                                value == null || value.length < 8
+                                ? 'Use at least 8 characters.'
+                                : null,
+                          ),
+                          if (_error != null) ...[
+                            const SizedBox(height: MedConnectTokens.space3),
+                            AnimatedSwitcher(
+                              duration: reduceMotion
+                                  ? Duration.zero
+                                  : MedConnectTokens.fast,
+                              child: Notice(
+                                key: ValueKey(_error),
+                                message: _error!,
+                                isError: true,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: MedConnectTokens.space5),
+                          FilledButton(
+                            onPressed: _busy ? null : _submit,
+                            child: ButtonLabel(
+                              label: _register ? 'Create account' : 'Sign in',
+                              busy: _busy,
+                            ),
+                          ),
+                          if (!_register)
+                            TextButton(
+                              onPressed: _busy ? null : _showPasswordRecovery,
+                              child: const Text('Forgot password?'),
+                            ),
+                          TextButton(
+                            onPressed: _busy
+                                ? null
+                                : () => setState(() {
+                                    _register = !_register;
+                                    _error = null;
+                                  }),
+                            child: Text(
+                              _register
+                                  ? 'Already have an account? Sign in'
+                                  : 'New to MEDCONNECT X? Create an account',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ],
                       ),
-                      if (!_register)
-                        TextButton(
-                          onPressed: _busy ? null : _showPasswordRecovery,
-                          child: const Text('Forgot password?'),
-                        ),
-                      TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () => setState(() {
-                                _register = !_register;
-                                _error = null;
-                              }),
-                        child: Text(
-                          _register
-                              ? 'Already have an account? Sign in'
-                              : 'New to MEDCONNECT X? Create an account',
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -525,4 +554,99 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
     );
   }
+}
+
+class _LoginBackground extends StatefulWidget {
+  const _LoginBackground({required this.child, required this.reduceMotion});
+
+  final Widget child;
+  final bool reduceMotion;
+
+  @override
+  State<_LoginBackground> createState() => _LoginBackgroundState();
+}
+
+class _LoginBackgroundState extends State<_LoginBackground> {
+  static const _videoUrl =
+      'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260423_084718_72a17915-4964-4059-afcd-22d59399b72e.mp4';
+
+  VideoPlayerController? _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.reduceMotion) _initialize();
+  }
+
+  Future<void> _initialize() async {
+    final controller = VideoPlayerController.networkUrl(Uri.parse(_videoUrl));
+    try {
+      await controller.initialize();
+      await controller.setLooping(true);
+      await controller.setVolume(0);
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() => _controller = controller);
+      await controller.play();
+    } catch (_) {
+      await controller.dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    final background = controller == null || !controller.value.isInitialized
+        ? const _LoginPoster()
+        : FittedBox(
+            fit: BoxFit.cover,
+            child: SizedBox(
+              width: controller.value.size.width,
+              height: controller.value.size.height,
+              child: VideoPlayer(controller),
+            ),
+          );
+    return Stack(
+      fit: StackFit.expand,
+      children: [background, const _LoginBackgroundScrim(), widget.child],
+    );
+  }
+}
+
+class _LoginPoster extends StatelessWidget {
+  const _LoginPoster();
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+    'assets/branding/medconnect_app_icon.png',
+    fit: BoxFit.cover,
+    color: const Color(0xff153e50).withValues(alpha: .72),
+    colorBlendMode: BlendMode.multiply,
+  );
+}
+
+class _LoginBackgroundScrim extends StatelessWidget {
+  const _LoginBackgroundScrim();
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          const Color(0xff23b8c2).withValues(alpha: .76),
+          const Color(0xffdff7f8).withValues(alpha: .88),
+        ],
+      ),
+    ),
+  );
 }

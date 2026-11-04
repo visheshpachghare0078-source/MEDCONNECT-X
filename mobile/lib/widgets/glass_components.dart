@@ -11,7 +11,7 @@ class GlassCard extends StatefulWidget {
     this.padding = const EdgeInsets.all(MedConnectTokens.space4),
     this.margin = EdgeInsets.zero,
     this.borderRadius = MedConnectTokens.radiusLarge,
-    this.blur = false,
+    this.blur = true,
     this.onTap,
     this.tint,
     super.key,
@@ -59,8 +59,9 @@ class _GlassCardState extends State<GlassCard> {
           boxShadow: const [
             BoxShadow(
               color: MedConnectTokens.shadow,
-              blurRadius: 18,
-              offset: Offset(0, 7),
+              blurRadius: 26,
+              spreadRadius: -4,
+              offset: Offset(0, 10),
             ),
           ],
         ),
@@ -107,8 +108,8 @@ class _GlassCardState extends State<GlassCard> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          Colors.white.withValues(alpha: isDark ? .12 : .30),
-                          Colors.white.withValues(alpha: isDark ? .025 : .05),
+                          Colors.white.withValues(alpha: isDark ? .16 : .42),
+                          Colors.white.withValues(alpha: isDark ? .035 : .08),
                           Colors.transparent,
                         ],
                         stops: const [0, .25, 1],

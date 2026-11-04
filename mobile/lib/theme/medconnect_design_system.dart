@@ -2,27 +2,27 @@ import 'package:flutter/material.dart';
 
 /// Shared visual tokens for the patient and clinician experience.
 abstract final class MedConnectTokens {
-  static const brand = Color(0xff087e78);
-  static const brandDeep = Color(0xff075e5a);
-  static const accentBlue = Color(0xff3976a8);
+  static const brand = Color(0xff0a8f87);
+  static const brandDeep = Color(0xff056b67);
+  static const accentBlue = Color(0xff4b82b8);
   static const success = Color(0xff227653);
   static const warning = Color(0xff9b6416);
   static const error = Color(0xffb54745);
   static const ink = Color(0xff173b52);
   static const muted = Color(0xff526970);
   static const outline = Color(0xffdce7e9);
-  static const canvas = Color(0xffedf4f5);
-  static const surface = Color(0xfff8fbfc);
-  static const darkCanvas = Color(0xff0b1e28);
-  static const darkSurface = Color(0xff142834);
+  static const canvas = Color(0xffeaf3f7);
+  static const surface = Color(0xfff8fcff);
+  static const darkCanvas = Color(0xff081923);
+  static const darkSurface = Color(0xff122a38);
   static const videoBackground = Color(0xff10212b);
   static const videoSurface = Color(0xff243a45);
   static const radiusSmall = 12.0;
-  static const radiusMedium = 18.0;
-  static const radiusLarge = 24.0;
-  static const radiusHero = 30.0;
-  static const blurSoft = 14.0;
-  static const blurStrong = 22.0;
+  static const radiusMedium = 20.0;
+  static const radiusLarge = 28.0;
+  static const radiusHero = 34.0;
+  static const blurSoft = 18.0;
+  static const blurStrong = 28.0;
   static const blurList = 0.0;
   static const space1 = 4.0;
   static const space2 = 8.0;
@@ -34,7 +34,7 @@ abstract final class MedConnectTokens {
   static const touchTarget = 48.0;
   static const elevationCard = 18.0;
   static const elevationRaised = 26.0;
-  static const shadow = Color(0x17173b52);
+  static const shadow = Color(0x26173b52);
 
   static const fast = Duration(milliseconds: 150);
   static const normal = Duration(milliseconds: 300);
@@ -73,10 +73,10 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
     textTheme: TextTheme(
       headlineSmall: TextStyle(
         color: ink,
-        fontSize: 25,
-        height: 1.15,
+        fontSize: 27,
+        height: 1.12,
         fontWeight: FontWeight.w800,
-        letterSpacing: -.55,
+        letterSpacing: -.75,
       ),
       titleLarge: TextStyle(
         color: ink,
@@ -145,7 +145,7 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: isDark ? const Color(0xff1b3441) : const Color(0xdfffffff),
+      fillColor: isDark ? const Color(0xff173746) : const Color(0xbfffffff),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       labelStyle: TextStyle(color: muted),
       hintStyle: TextStyle(color: muted),
@@ -160,9 +160,7 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(48, 52),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(MedConnectTokens.radiusMedium),
-        ),
+        shape: const StadiumBorder(),
         textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
       ),
     ),
@@ -173,9 +171,7 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
       selectedColor: scheme.primary.withValues(alpha: .16),
       disabledColor: outline.withValues(alpha: .35),
       side: BorderSide(color: outline.withValues(alpha: .7)),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(MedConnectTokens.radiusMedium),
-      ),
+      shape: const StadiumBorder(),
       labelStyle: TextStyle(
         color: ink,
         fontSize: 12,

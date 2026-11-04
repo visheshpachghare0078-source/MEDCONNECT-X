@@ -2204,6 +2204,10 @@
       },
       "VideoCallSessionResponse": {
         "properties": {
+          "call_id": {
+            "title": "Call Id",
+            "type": "string"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
@@ -2222,6 +2226,7 @@
           }
         },
         "required": [
+          "call_id",
           "url",
           "token",
           "expires_at"
