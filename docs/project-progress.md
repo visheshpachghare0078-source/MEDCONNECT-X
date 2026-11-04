@@ -1,7 +1,28 @@
 # MEDCONNECT X project progress
 
-**Snapshot:** 2026-10-21
+**Historical snapshot:** 2026-10-21
 **Target:** Complete at least 95% of the secure startup pilot scope.
+
+## Production-candidate reassessment (2026-11-05)
+
+The scorecard below is a historical feature-delivery checklist. Its score does
+not mean the product is production-ready. Current local evidence: backend tests
+80 passed; Flutter tests 28 passed and analyzer clean; admin tests/build passed;
+OpenAPI snapshot check passed after regeneration; and a disposable SQLite
+database upgraded through Alembic `0019_clinical_intelligence`. Public staging
+health and readiness returned HTTP 200, with readiness reporting the database
+connected. These checks do not establish the currently deployed migration
+revision or verify external integrations.
+
+Production remains **NO-GO** until the following are evidenced: hosted staging
+revision `0019`, isolated hosted backup restore and approved RPO/RTO, production
+environment and owner approval, a unique app ID and production signing key,
+rotation of the previously exposed ZEGOCLOUD App Sign, Firebase delivery and
+reminder-worker setup, private document storage and malware-scanner operation
+if documents are enabled, and successful two-phone video and push tests using
+synthetic accounts. AI, deep-learning inference, and doctor-discovery ranking
+remain disabled by default. See `docs/operations/release-and-rollback.md` for
+operator evidence requirements.
 
 ## How the score works
 
@@ -55,7 +76,7 @@ readiness. External deployment controls and unrun checks do not count as proven.
 | 31 | ML relevance evaluation, versioning, reproducibility, monitoring, and rollback | Complete | The synthetic versioned benchmark records ranker/source and dataset hashes, dependency versions, slices, and abstention at the documented cutoff. CI runs evaluation and aggregate drift checks without exposing query text. Tests exercise model-on and kill-switch fallback behavior; local and both hosted templates default to ranking disabled, and rollback is setting `DOCTOR_DISCOVERY_RANKING_ENABLED=false`. Real-world ranking is not enabled until approved human-reviewed relevance data, threshold review, and production monitoring ownership are in place. |
 | 32 | Keep clinical inference out of the current ML scope | Complete | Current ranker handles provider names; governance docs prohibit unapproved clinical decisions. |
 
-## Current calculation
+## Historical calculation (2026-10-21; not release readiness)
 
 - Complete: **32** outcomes = 32 points.
 - In progress: **0** outcomes = 0 points.
@@ -63,20 +84,20 @@ readiness. External deployment controls and unrun checks do not count as proven.
 - Total: **32 / 32 = 100.0%** 🎯.
 - 95% target: **30.4 / 32 points**; exceeded by 1.6 points.
 
-All 32 product, security, architecture, and deployment outcomes are complete.
-Staging backend is deployed on Render and verified with Supabase PostgreSQL.
+This historical score describes repository feature scope at that time. It is
+not a current production-readiness assessment and does not supersede the
+production-candidate reassessment above.
 
 ## Scope additions (2026-10-24)
 
-The following workflows were added after the 32-outcome snapshot above and are
-not included in its score. The code is implemented and the local backend suite,
-SQLite migration round trip, admin suite/build, Flutter analyzer/tests, and
-OpenAPI snapshot check passed on 2026-10-24. They have not been deployed or
-verified end to end in staging. Apply Alembic revisions `0014`–`0017`, deploy the
-refreshed API/mobile/admin clients, configure the Render reminder cron job with
-Firebase credentials, then complete staging checks using test accounts. Do not
-use these endpoints against a server that has not applied the matching
-migrations. Details are in `docs/features/expanded-care-workflows.md`.
+The following workflows were added after the historical 32-outcome snapshot.
+Local migrations now include revisions `0014`–`0019` and have been exercised on
+a disposable SQLite database. The currently deployed staging revision is not
+confirmed by the readiness endpoint; the operator must inspect deployment
+logs or query `public.alembic_version` in the staging SQL console. Do not use
+these endpoints against a server that has not applied matching migrations.
+Reminder delivery remains dependent on a configured Firebase-backed scheduled
+worker. Details are in `docs/features/expanded-care-workflows.md`.
 
 - Weekly doctor availability and patient booking slots.
 - Patient appointment feedback and directory rating aggregates.

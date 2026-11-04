@@ -41,7 +41,26 @@ flutter run \
 For the iOS simulator use `http://127.0.0.1:8000/api/v1`. For a physical device, use
 the development computer's LAN address. Use HTTPS for deployed environments.
 
-## Two-phone staging test
+## Android release signing and two-phone staging test
+
+The Android Gradle release build reads signing material from the build
+environment: `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. If any are absent, Gradle
+produces an **unsigned** APK; it never falls back to the developer debug key.
+An unsigned APK is not installable as a signed release and must not be treated
+as a production candidate. Keep the keystore and values in an access-controlled
+CI secret store. Do not place them in this repository, `.env` files, build
+logs, or chat. Use a unique, owner-approved Android application ID before
+publishing; the current `com.example.medconnect_mobile` ID is for development.
+
+The ZEGOCLOUD App Sign previously exposed in project chat must be rotated in
+the ZEGOCLOUD Console before any video test. Supply the rotated value to CI as
+`ZEGO_APP_SIGN` and the project App ID as `ZEGO_APP_ID`; pass them to Flutter
+as build defines only inside the secured build job. Do not paste actual values
+into a terminal command saved in shell history or into documentation. Without
+those values, video calling stays unconfigured in the app build.
+
+Use only synthetic accounts and data for staging verification.
 
 Use the staging API for phones on different networks:
 
@@ -53,9 +72,10 @@ flutter build apk --release \
   --dart-define=ZEGO_APP_SIGN=YOUR_ZEGO_APP_SIGN
 ```
 
-Keep the ZEGOCLOUD App Sign private. Do not commit it, paste it into issue
-reports, or reuse a sign that has been exposed. Install
-`build/app/outputs/flutter-apk/app-release.apk` on both Android phones.
+The command above is an example only: replace placeholders through your secure
+CI configuration, not in tracked files or shared chat. Install
+`build/app/outputs/flutter-apk/app-release.apk` on both Android phones only
+after confirming the artifact is signed with the intended release key.
 
 Before joining a call, prepare:
 

@@ -488,6 +488,20 @@
         "title": "AvailabilityUpdate",
         "type": "object"
       },
+      "Body_analyze_lab_report_api_v1_ocr_analyze_lab_report_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_analyze_lab_report_api_v1_ocr_analyze_lab_report_post",
+        "type": "object"
+      },
       "Body_upload_medical_document_api_v1_medical_records__medical_record_id__documents_post": {
         "properties": {
           "file": {
@@ -676,6 +690,262 @@
         "title": "ChatReadResponse",
         "type": "object"
       },
+      "ClinicalSummaryApproval": {
+        "properties": {
+          "doctor_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doctor Notes"
+          },
+          "revised_assessment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revised Assessment"
+          },
+          "revised_plan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revised Plan"
+          }
+        },
+        "title": "ClinicalSummaryApproval",
+        "type": "object"
+      },
+      "ClinicalSummaryCreate": {
+        "properties": {
+          "appointment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appointment Id"
+          },
+          "assessment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment"
+          },
+          "chief_complaint": {
+            "title": "Chief Complaint",
+            "type": "string"
+          },
+          "medical_history_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medical History Summary"
+          },
+          "missing_information": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Information"
+          },
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "string"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan"
+          },
+          "symptoms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Symptoms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "patient_id",
+          "chief_complaint"
+        ],
+        "title": "ClinicalSummaryCreate",
+        "type": "object"
+      },
+      "ClinicalSummaryResponse": {
+        "properties": {
+          "appointment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appointment Id"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "assessment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment"
+          },
+          "chief_complaint": {
+            "title": "Chief Complaint",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "doctor_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doctor Id"
+          },
+          "doctor_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doctor Notes"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_doctor_approved": {
+            "title": "Is Doctor Approved",
+            "type": "boolean"
+          },
+          "medical_history_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medical History Summary"
+          },
+          "missing_information": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Information"
+          },
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "string"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan"
+          },
+          "symptoms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Symptoms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "patient_id",
+          "chief_complaint",
+          "symptoms",
+          "medical_history_summary",
+          "assessment",
+          "plan",
+          "missing_information",
+          "is_doctor_approved",
+          "doctor_notes",
+          "approved_at",
+          "created_at"
+        ],
+        "title": "ClinicalSummaryResponse",
+        "type": "object"
+      },
       "ConnectionDecision": {
         "properties": {
           "decision": {
@@ -796,6 +1066,43 @@
           "requested_at"
         ],
         "title": "ConnectionResponse",
+        "type": "object"
+      },
+      "DLEvaluateANNRequest": {
+        "properties": {
+          "features": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 1,
+            "title": "Features",
+            "type": "array"
+          }
+        },
+        "required": [
+          "features"
+        ],
+        "title": "DLEvaluateANNRequest",
+        "type": "object"
+      },
+      "DLEvaluateLSTMRequest": {
+        "properties": {
+          "vital_sequences": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "minItems": 2,
+            "title": "Vital Sequences",
+            "type": "array"
+          }
+        },
+        "required": [
+          "vital_sequences"
+        ],
+        "title": "DLEvaluateLSTMRequest",
         "type": "object"
       },
       "DataExportResponse": {
@@ -1234,6 +1541,46 @@
         "title": "DoctorVerificationResponse",
         "type": "object"
       },
+      "ExtractedSymptom": {
+        "properties": {
+          "body_part": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Part"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "severity": {
+            "default": "unspecified",
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ExtractedSymptom",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1245,6 +1592,24 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "KnowledgeSearchRequest": {
+        "properties": {
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "top_k": {
+            "default": 4,
+            "title": "Top K",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "KnowledgeSearchRequest",
         "type": "object"
       },
       "LoginRequest": {
@@ -1276,6 +1641,72 @@
           "password"
         ],
         "title": "LoginRequest",
+        "type": "object"
+      },
+      "MLClusterRequest": {
+        "properties": {
+          "algorithm": {
+            "default": "kmeans",
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "features": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "minItems": 3,
+            "title": "Features",
+            "type": "array"
+          },
+          "n_clusters": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 2.0,
+            "title": "N Clusters",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "features"
+        ],
+        "title": "MLClusterRequest",
+        "type": "object"
+      },
+      "MLTrainRequest": {
+        "properties": {
+          "algorithm": {
+            "default": "random_forest",
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "features": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "minItems": 10,
+            "title": "Features",
+            "type": "array"
+          },
+          "labels": {
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 10,
+            "title": "Labels",
+            "type": "array"
+          }
+        },
+        "required": [
+          "features",
+          "labels"
+        ],
+        "title": "MLTrainRequest",
         "type": "object"
       },
       "MedicalRecordCreate": {
@@ -1444,6 +1875,21 @@
           "created_at"
         ],
         "title": "MedicalRecordResponse",
+        "type": "object"
+      },
+      "NaturalLanguageIntakeRequest": {
+        "properties": {
+          "statement": {
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement"
+        ],
+        "title": "NaturalLanguageIntakeRequest",
         "type": "object"
       },
       "PasswordResetConfirm": {
@@ -1920,6 +2366,148 @@
         "title": "ProfileResponse",
         "type": "object"
       },
+      "SafetyInteractionCheckRequest": {
+        "properties": {
+          "medications": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Medications",
+            "type": "array"
+          },
+          "patient_allergies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Patient Allergies",
+            "type": "array"
+          }
+        },
+        "required": [
+          "medications"
+        ],
+        "title": "SafetyInteractionCheckRequest",
+        "type": "object"
+      },
+      "StructuredIntakeResult": {
+        "properties": {
+          "allergies_mentioned": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allergies Mentioned",
+            "type": "array"
+          },
+          "chief_complaint": {
+            "title": "Chief Complaint",
+            "type": "string"
+          },
+          "current_medications_mentioned": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Current Medications Mentioned",
+            "type": "array"
+          },
+          "detected_language": {
+            "default": "en",
+            "title": "Detected Language",
+            "type": "string"
+          },
+          "duration_overall": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Overall"
+          },
+          "missing_information": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Information",
+            "type": "array"
+          },
+          "raw_statement": {
+            "title": "Raw Statement",
+            "type": "string"
+          },
+          "symptoms": {
+            "items": {
+              "$ref": "#/components/schemas/ExtractedSymptom"
+            },
+            "title": "Symptoms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "chief_complaint",
+          "raw_statement"
+        ],
+        "title": "StructuredIntakeResult",
+        "type": "object"
+      },
+      "SyntheticSummaryRequest": {
+        "properties": {
+          "statement": {
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Statement",
+            "type": "string"
+          },
+          "synthetic_data_confirmed": {
+            "title": "Synthetic Data Confirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "statement",
+          "synthetic_data_confirmed"
+        ],
+        "title": "SyntheticSummaryRequest",
+        "type": "object"
+      },
+      "SyntheticSummaryResponse": {
+        "properties": {
+          "missing_information": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Information",
+            "type": "array"
+          },
+          "observed_symptoms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Observed Symptoms",
+            "type": "array"
+          },
+          "requires_doctor_review": {
+            "default": true,
+            "title": "Requires Doctor Review",
+            "type": "boolean"
+          },
+          "safety_notice": {
+            "title": "Safety Notice",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary",
+          "safety_notice"
+        ],
+        "title": "SyntheticSummaryResponse",
+        "type": "object"
+      },
       "TokenResponse": {
         "properties": {
           "access_token": {
@@ -2218,9 +2806,6 @@
             "type": "string"
           },
           "url": {
-            "format": "uri",
-            "maxLength": 2083,
-            "minLength": 1,
             "title": "Url",
             "type": "string"
           }
@@ -2261,6 +2846,100 @@
           "notes"
         ],
         "title": "VisitSummaryCreate",
+        "type": "object"
+      },
+      "VitalReadingCreate": {
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          },
+          "vital_type": {
+            "title": "Vital Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "patient_id",
+          "vital_type",
+          "value",
+          "unit"
+        ],
+        "title": "VitalReadingCreate",
+        "type": "object"
+      },
+      "VitalReadingResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_abnormal": {
+            "title": "Is Abnormal",
+            "type": "boolean"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          },
+          "vital_type": {
+            "title": "Vital Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "patient_id",
+          "vital_type",
+          "value",
+          "unit",
+          "recorded_at",
+          "is_abnormal"
+        ],
+        "title": "VitalReadingResponse",
         "type": "object"
       }
     }
@@ -2907,6 +3586,112 @@
         ]
       }
     },
+    "/api/v1/ai/smart-intake": {
+      "post": {
+        "description": "Parse unstructured multi-lingual patient complaints into validated clinical structures.",
+        "operationId": "process_smart_intake_api_v1_ai_smart_intake_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NaturalLanguageIntakeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredIntakeResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Process Smart Intake",
+        "tags": [
+          "clinical ai"
+        ]
+      }
+    },
+    "/api/v1/ai/synthetic-summary": {
+      "post": {
+        "description": "Generate a non-clinical draft from explicitly synthetic text for evaluation.",
+        "operationId": "generate_synthetic_summary_api_v1_ai_synthetic_summary_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyntheticSummaryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyntheticSummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Synthetic Summary",
+        "tags": [
+          "clinical ai"
+        ]
+      }
+    },
     "/api/v1/appointment-feedback": {
       "post": {
         "operationId": "submit_appointment_feedback_api_v1_appointment_feedback_post",
@@ -3397,6 +4182,121 @@
         "summary": "Create Video Session",
         "tags": [
           "appointments"
+        ]
+      }
+    },
+    "/api/v1/clinical-summaries": {
+      "post": {
+        "description": "Create an AI-assisted clinical consultation summary draft awaiting clinician approval.",
+        "operationId": "create_clinical_summary_api_v1_clinical_summaries_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClinicalSummaryCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClinicalSummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Clinical Summary",
+        "tags": [
+          "clinical ai"
+        ]
+      }
+    },
+    "/api/v1/clinical-summaries/{summary_id}/approve": {
+      "patch": {
+        "description": "Allow doctor to edit, add professional notes, and approve the clinical summary.",
+        "operationId": "approve_clinical_summary_api_v1_clinical_summaries__summary_id__approve_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "summary_id",
+            "required": true,
+            "schema": {
+              "title": "Summary Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClinicalSummaryApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClinicalSummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Clinical Summary",
+        "tags": [
+          "clinical ai"
         ]
       }
     },
@@ -4461,6 +5361,116 @@
         ]
       }
     },
+    "/api/v1/dl/evaluate-risk-ann": {
+      "post": {
+        "description": "Evaluate multidimensional biomarkers via PyTorch Artificial Neural Network.",
+        "operationId": "evaluate_risk_ann_api_v1_dl_evaluate_risk_ann_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DLEvaluateANNRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Evaluate Risk Ann Api V1 Dl Evaluate Risk Ann Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Evaluate Risk Ann",
+        "tags": [
+          "analytics & ml"
+        ]
+      }
+    },
+    "/api/v1/dl/evaluate-vitals-sequence-lstm": {
+      "post": {
+        "description": "Evaluate sequential time-series vitals trend via Bidirectional LSTM.",
+        "operationId": "evaluate_vitals_sequence_lstm_api_v1_dl_evaluate_vitals_sequence_lstm_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DLEvaluateLSTMRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Evaluate Vitals Sequence Lstm Api V1 Dl Evaluate Vitals Sequence Lstm Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Evaluate Vitals Sequence Lstm",
+        "tags": [
+          "analytics & ml"
+        ]
+      }
+    },
     "/api/v1/doctor-verifications": {
       "post": {
         "description": "Submit license details for administrator review.",
@@ -5418,6 +6428,116 @@
         ]
       }
     },
+    "/api/v1/ml/cluster-cohort": {
+      "post": {
+        "description": "Cluster patient cohort via unsupervised learning (KMeans/DBSCAN) with 2D PCA projection.",
+        "operationId": "cluster_patient_cohort_api_v1_ml_cluster_cohort_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MLClusterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Cluster Patient Cohort Api V1 Ml Cluster Cohort Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cluster Patient Cohort",
+        "tags": [
+          "analytics & ml"
+        ]
+      }
+    },
+    "/api/v1/ml/train-and-evaluate": {
+      "post": {
+        "description": "Train and evaluate supervised classification algorithm on clinical feature vectors.",
+        "operationId": "train_and_evaluate_ml_model_api_v1_ml_train_and_evaluate_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MLTrainRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Train And Evaluate Ml Model Api V1 Ml Train And Evaluate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Train And Evaluate Ml Model",
+        "tags": [
+          "analytics & ml"
+        ]
+      }
+    },
     "/api/v1/notifications/device-token": {
       "delete": {
         "operationId": "remove_device_token_api_v1_notifications_device_token_delete",
@@ -5520,6 +6640,61 @@
         ]
       }
     },
+    "/api/v1/ocr/analyze-lab-report": {
+      "post": {
+        "description": "Extract and parse laboratory test metrics from uploaded report images.",
+        "operationId": "analyze_lab_report_api_v1_ocr_analyze_lab_report_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_analyze_lab_report_api_v1_ocr_analyze_lab_report_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Analyze Lab Report Api V1 Ocr Analyze Lab Report Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analyze Lab Report",
+        "tags": [
+          "clinical ai"
+        ]
+      }
+    },
     "/api/v1/password-reset/confirm": {
       "post": {
         "description": "Consume an unexpired reset code and invalidate all existing sessions.",
@@ -5589,6 +6764,273 @@
           }
         },
         "summary": "Request Password Reset"
+      }
+    },
+    "/api/v1/patients/vitals": {
+      "post": {
+        "description": "Record patient physiological vital sign with immediate clinical threshold screening.",
+        "operationId": "record_patient_vital_api_v1_patients_vitals_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VitalReadingCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VitalReadingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Patient Vital",
+        "tags": [
+          "vitals & safety"
+        ]
+      }
+    },
+    "/api/v1/patients/{patient_id}/analytics/anomaly-detection": {
+      "get": {
+        "description": "Analyze time-series vital history for acute physiological deviation.",
+        "operationId": "check_vital_trajectory_anomalies_api_v1_patients__patient_id__analytics_anomaly_detection_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "title": "Patient Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "vital_type",
+            "required": false,
+            "schema": {
+              "default": "heart_rate",
+              "title": "Vital Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Check Vital Trajectory Anomalies Api V1 Patients  Patient Id  Analytics Anomaly Detection Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Vital Trajectory Anomalies",
+        "tags": [
+          "analytics & ml"
+        ]
+      }
+    },
+    "/api/v1/patients/{patient_id}/timeline": {
+      "get": {
+        "description": "Assemble chronological patient medical timeline across vitals, clinical summaries, alerts, and visits.",
+        "operationId": "get_patient_medical_timeline_api_v1_patients__patient_id__timeline_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "title": "Patient Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 5,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Patient Medical Timeline Api V1 Patients  Patient Id  Timeline Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Patient Medical Timeline",
+        "tags": [
+          "clinical ai"
+        ]
+      }
+    },
+    "/api/v1/patients/{patient_id}/vitals": {
+      "get": {
+        "description": "Retrieve historical time-series vitals for patient or connected doctor.",
+        "operationId": "list_patient_vitals_api_v1_patients__patient_id__vitals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "title": "Patient Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "vital_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Vital Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VitalReadingResponse"
+                  },
+                  "title": "Response List Patient Vitals Api V1 Patients  Patient Id  Vitals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Patient Vitals",
+        "tags": [
+          "vitals & safety"
+        ]
       }
     },
     "/api/v1/preferences": {
@@ -6009,6 +7451,61 @@
         "summary": "Upsert Profile"
       }
     },
+    "/api/v1/rag/knowledge-search": {
+      "post": {
+        "description": "Retrieve trusted medical evidence and isolated patient passages.",
+        "operationId": "search_medical_knowledge_api_v1_rag_knowledge_search_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Search Medical Knowledge Api V1 Rag Knowledge Search Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Medical Knowledge",
+        "tags": [
+          "clinical ai"
+        ]
+      }
+    },
     "/api/v1/ready": {
       "get": {
         "description": "Check the database connection and required production configuration.",
@@ -6070,6 +7567,61 @@
           }
         },
         "summary": "Register User"
+      }
+    },
+    "/api/v1/safety/check-medications": {
+      "post": {
+        "description": "Clinically evaluate drug-drug collisions and allergy cross-reactivities.",
+        "operationId": "check_medication_safety_api_v1_safety_check_medications_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SafetyInteractionCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Check Medication Safety Api V1 Safety Check Medications Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Medication Safety",
+        "tags": [
+          "vitals & safety"
+        ]
       }
     }
   }
