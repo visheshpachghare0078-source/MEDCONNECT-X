@@ -19,3 +19,4 @@ class ProfileResponse(BaseModel):
     bio: str | None = None
     bio_public: bool = False
     phone_number: str | None = None
+    photo_url: str | None = None

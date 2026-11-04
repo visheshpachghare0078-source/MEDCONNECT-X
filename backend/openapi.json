@@ -516,6 +516,20 @@
         "title": "Body_upload_medical_document_api_v1_medical_records__medical_record_id__documents_post",
         "type": "object"
       },
+      "Body_upload_profile_photo_api_v1_profile_photo_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_profile_photo_api_v1_profile_photo_post",
+        "type": "object"
+      },
       "ChatAttachmentOption": {
         "properties": {
           "content_type": {
@@ -1250,6 +1264,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url"
           },
           "review_count": {
             "default": 0,
@@ -2342,6 +2367,17 @@
               }
             ],
             "title": "Phone Number"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url"
           },
           "specialty": {
             "anyOf": [
@@ -7449,6 +7485,91 @@
           }
         },
         "summary": "Upsert Profile"
+      }
+    },
+    "/api/v1/profile/photo": {
+      "delete": {
+        "operationId": "remove_profile_photo_api_v1_profile_photo_delete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Profile Photo",
+        "tags": [
+          "profile"
+        ]
+      },
+      "post": {
+        "operationId": "upload_profile_photo_api_v1_profile_photo_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_profile_photo_api_v1_profile_photo_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Profile Photo",
+        "tags": [
+          "profile"
+        ]
       }
     },
     "/api/v1/rag/knowledge-search": {

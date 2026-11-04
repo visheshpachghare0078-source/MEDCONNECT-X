@@ -16,7 +16,9 @@ class Profile(Base):
     __tablename__ = "profiles"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id"), unique=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("users.id"), unique=True, nullable=False
+    )
     display_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     specialty: Mapped[str | None] = mapped_column(String(255), nullable=True)
     bio: Mapped[str | None] = mapped_column(String(1000), nullable=True)
@@ -24,6 +26,7 @@ class Profile(Base):
         Boolean, default=False, server_default=text("false"), nullable=False
     )
     phone_number: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    photo_storage_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

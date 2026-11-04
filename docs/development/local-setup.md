@@ -81,5 +81,16 @@ in-app notice. Tapping a background or launch notification opens the matching
 dashboard section. The FCM data payload carries an event code; visible alert text
 does not contain message or medication details.
 
+## Profile photos
+
+Profile photos are normalized by the API to JPEG and stored in a private
+Supabase Storage bucket named `profile-photos`. Create that bucket in the
+Supabase dashboard with a 1 MB maximum object size and `image/jpeg` as its only
+allowed MIME type. Keep the bucket private; the API issues short-lived signed
+view URLs and uses the existing server-only `SUPABASE_SERVICE_ROLE_KEY`.
+Apply Alembic revision `0020_profile_photos` before deploying the API that uses
+the new `profiles.photo_storage_key` column. Never put the service-role key in
+the mobile app.
+
 The admin dashboard can be started separately with `npm install` and
 `npm run dev` from `admin/`.

@@ -22,6 +22,11 @@ class Settings(BaseSettings):
     supabase_anon_key: str | None = None
     supabase_service_role_key: str | None = None
     medical_documents_bucket: str = "medical-record-documents"
+    profile_photos_bucket: str = "profile-photos"
+    profile_photo_max_bytes: int = Field(default=5 * 1024 * 1024, ge=1024, le=10 * 1024 * 1024)
+    profile_photo_signed_url_ttl_seconds: int = Field(default=600, ge=60, le=3600)
+    profile_photo_upload_user_rate_limit: int = Field(default=5, ge=1, le=100)
+    profile_photo_upload_user_rate_window_seconds: int = Field(default=3600, ge=60, le=86400)
     medical_document_max_bytes: int = Field(default=20 * 1024 * 1024, ge=1024, le=20 * 1024 * 1024)
     medical_document_signed_url_ttl_seconds: int = Field(default=60, ge=30, le=300)
     medical_document_retention_days: int = Field(default=0, ge=0, le=36500)
@@ -102,7 +107,9 @@ class Settings(BaseSettings):
                 try:
                     ip_network(candidate, strict=False)
                 except ValueError as exc:
-                    raise ValueError("TRUSTED_PROXY_IPS must contain IP addresses or CIDR networks.") from exc
+                    raise ValueError(
+                        "TRUSTED_PROXY_IPS must contain IP addresses or CIDR networks."
+                    ) from exc
         if self.smtp_starttls and self.smtp_use_ssl:
             raise ValueError("Configure either SMTP_STARTTLS or SMTP_USE_SSL, not both.")
         smtp_transport_is_encrypted = self.smtp_starttls or self.smtp_use_ssl

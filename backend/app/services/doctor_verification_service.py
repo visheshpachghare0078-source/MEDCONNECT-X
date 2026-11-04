@@ -27,6 +27,8 @@ from app.schemas.verification import (
 )
 from app.services.audit_service import AuditService
 from app.services.errors import ConflictError, ResourceNotFoundError
+from app.services.profile_photo_storage import ProfilePhotoStorage
+from app.services.errors import MedicalDocumentStorageError
 
 
 class DoctorVerificationService:
@@ -168,9 +170,7 @@ class DoctorVerificationService:
         available_at: str | None = None,
     ) -> list[DoctorDirectoryItem]:
         cls.initialize()
-        interpreted_specialty = (
-            specialty_from_natural_language(query) if not specialty else None
-        )
+        interpreted_specialty = specialty_from_natural_language(query) if not specialty else None
         if interpreted_specialty:
             specialty = interpreted_specialty
             query = None
@@ -218,9 +218,21 @@ class DoctorVerificationService:
                 .subquery()
             )
             statement = statement.outerjoin(feedback, feedback.c.doctor_id == User.id)
-            rows = statement.order_by(User.full_name.asc()).add_columns(
-                Profile.bio, feedback.c.average_rating, feedback.c.review_count
-            ).all()
+            rows = (
+                statement.order_by(User.full_name.asc())
+                .add_columns(
+                    Profile.bio,
+                    Profile.photo_storage_key,
+                    feedback.c.average_rating,
+                    feedback.c.review_count,
+                )
+                .all()
+            )
+            photo_keys = {
+                doctor.id: photo_storage_key
+                for doctor, _, _, photo_storage_key, _, _ in rows
+                if photo_storage_key
+            }
             doctors = [
                 DoctorDirectoryItem(
                     doctor_id=doctor.id,
@@ -230,28 +242,43 @@ class DoctorVerificationService:
                     average_rating=float(average_rating) if average_rating is not None else None,
                     review_count=review_count or 0,
                 )
-                for doctor, verification, bio, average_rating, review_count in rows
+                for doctor, verification, bio, photo_storage_key, average_rating, review_count in rows
             ]
             if settings.doctor_discovery_ranking_enabled:
-                return DoctorDiscoveryRanker.rank(
+                ranked = DoctorDiscoveryRanker.rank(
                     doctors,
                     name_query=query,
                     limit=limit,
                     after_doctor_id=after_doctor_id,
                 )
+            else:
+                normalized_query = (query or "").strip().casefold()
+                matching_doctors = (
+                    [doctor for doctor in doctors if normalized_query in doctor.name.casefold()]
+                    if normalized_query
+                    else doctors
+                )
+                ranked = DoctorDiscoveryRanker.rank(
+                    matching_doctors,
+                    name_query=None,
+                    limit=limit,
+                    after_doctor_id=after_doctor_id,
+                )
+            return [
+                doctor.model_copy(
+                    update={"photo_url": cls._photo_url(photo_keys[doctor.doctor_id])}
+                )
+                if doctor.doctor_id in photo_keys
+                else doctor
+                for doctor in ranked
+            ]
 
-            normalized_query = (query or "").strip().casefold()
-            matching_doctors = (
-                [doctor for doctor in doctors if normalized_query in doctor.name.casefold()]
-                if normalized_query
-                else doctors
-            )
-            return DoctorDiscoveryRanker.rank(
-                matching_doctors,
-                name_query=None,
-                limit=limit,
-                after_doctor_id=after_doctor_id,
-            )
+    @staticmethod
+    def _photo_url(storage_key: str) -> str | None:
+        try:
+            return ProfilePhotoStorage.create_view_url(storage_key=storage_key)
+        except MedicalDocumentStorageError:
+            return None
 
     @staticmethod
     def _response(request) -> DoctorVerificationResponse:

@@ -928,6 +928,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
             ..._doctors.asMap().entries.map((entry) {
               final doctor = entry.value;
               final id = doctor['doctor_id'] as String;
+              final photoUrl = doctor['photo_url'] as String?;
               final status = latest[id]?['status'] as String?;
               final hasActive = status == 'pending' || status == 'accepted';
               return EntranceAnimation(
@@ -946,10 +947,17 @@ class _PatientDashboardState extends State<PatientDashboard> {
                           foregroundColor: Theme.of(context)
                               .colorScheme
                               .primary,
-                          child: Text(
-                            firstCharacter(doctor['name'] as String),
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
+                          backgroundImage: photoUrl == null
+                              ? null
+                              : NetworkImage(photoUrl),
+                          child: photoUrl == null
+                              ? Text(
+                                  firstCharacter(doctor['name'] as String),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                )
+                              : null,
                         ),
                         const SizedBox(width: 14),
                         Expanded(
