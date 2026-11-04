@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 
-from app.core.config import settings
 from app.db.session import SessionLocal, init_db
 from app.models.appointment import Appointment
 from app.models.care_connection import CareConnection
@@ -43,11 +42,6 @@ class VideoCallService:
             if now < join_after or now >= expires_at:
                 raise VideoCallUnavailableError(
                     "Join is available 15 minutes before the appointment until 30 minutes after it ends."
-                )
-
-            if not settings.zego_app_id or not settings.zego_app_sign:
-                raise VideoCallUnavailableError(
-                    "Video calling is not configured on the server."
                 )
 
             AuditService.record(

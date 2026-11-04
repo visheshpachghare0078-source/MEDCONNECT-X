@@ -18,7 +18,9 @@ can review prescriptions from current and past care connections. The app does no
 send prescriptions to pharmacies or provide medication guidance.
 Confirmed appointments include a video-call action for the patient and doctor.
 Calls use the ZEGOCLOUD Flutter SDK with appointment-scoped room IDs issued by
-the backend. Provide the app credentials at build time; never commit them.
+the backend. The backend does not need ZEGOCLOUD credentials because it does
+not generate provider tokens; provide the app credentials to the mobile build
+at build time and never commit them.
 Android 7 (API 24) or later is required for video calls.
 Access tokens are kept in memory for the current session; sign in again after
 closing the app. Push notifications cover connection, appointment, chat, and
