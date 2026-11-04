@@ -31,6 +31,14 @@ class _Session:
         self.committed = True
 
 
+class _ExpiringSession(_Session):
+    def commit(self):
+        super().commit()
+        # SQLAlchemy expires ORM attributes on commit; a detached object cannot
+        # reload them after this session closes.
+        self.appointment.id = None
+
+
 def _appointment(now: datetime, status: str = "confirmed"):
     return SimpleNamespace(
         id="appointment-video-test",
@@ -66,6 +74,26 @@ def test_create_session_returns_stable_appointment_scoped_call_id(monkeypatch):
     assert response.url == f"zego://room/{response.call_id}"
     assert response.token == ""
     assert session.committed is True
+
+
+def test_create_session_keeps_call_id_when_commit_expires_appointment(monkeypatch):
+    appointment = _appointment(datetime.now(timezone.utc))
+    expected_call_id = VideoCallService._room_name(appointment.id)
+    connection = SimpleNamespace(id=appointment.connection_id, status="accepted")
+    session = _ExpiringSession(appointment, connection)
+    monkeypatch.setattr("app.services.video_call_service.init_db", lambda: None)
+    monkeypatch.setattr("app.services.video_call_service.SessionLocal", lambda: session)
+    monkeypatch.setattr(
+        "app.services.video_call_service.AuditService.record",
+        lambda *args, **kwargs: None,
+    )
+
+    response = VideoCallService.create_session(
+        User(id=appointment.patient_id), "appointment-video-test"
+    )
+
+    assert response.call_id == expected_call_id
+    assert response.url == f"zego://room/{expected_call_id}"
 
 
 def test_create_session_rejects_outside_join_window(monkeypatch):

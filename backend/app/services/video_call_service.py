@@ -44,6 +44,9 @@ class VideoCallService:
                     "Join is available 15 minutes before the appointment until 30 minutes after it ends."
                 )
 
+            # Keep the identifier before commit: SQLAlchemy expires ORM objects
+            # on commit, and the session closes before the response is built.
+            room_name = cls._room_name(appointment.id)
             AuditService.record(
                 session,
                 actor_user_id=user.id,
@@ -53,7 +56,6 @@ class VideoCallService:
             )
             session.commit()
 
-        room_name = cls._room_name(appointment.id)
         return VideoCallSessionResponse(
             call_id=room_name,
             url=f"zego://room/{room_name}",
