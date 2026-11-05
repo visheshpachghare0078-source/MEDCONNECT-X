@@ -162,6 +162,9 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
         minimumSize: const Size(48, 52),
         shape: const StadiumBorder(),
         textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+        animationDuration: MedConnectTokens.fast,
+        elevation: 1,
+        overlayColor: scheme.onPrimary.withValues(alpha: .12),
       ),
     ),
     chipTheme: ChipThemeData(
@@ -184,6 +187,8 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(48, 48),
         foregroundColor: ink,
+        animationDuration: MedConnectTokens.fast,
+        overlayColor: scheme.primary.withValues(alpha: .10),
         side: BorderSide(color: outline),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(MedConnectTokens.radiusMedium),
@@ -195,6 +200,8 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
       style: TextButton.styleFrom(
         foregroundColor: scheme.primary,
         minimumSize: const Size(48, 48),
+        animationDuration: MedConnectTokens.fast,
+        overlayColor: scheme.primary.withValues(alpha: .08),
       ),
     ),
     tabBarTheme: TabBarThemeData(
@@ -213,11 +220,11 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
     ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
-        TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
-        TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
-        TargetPlatform.macOS: FadeUpwardsPageTransitionsBuilder(),
-        TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
-        TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+        TargetPlatform.android: MedConnectPageTransitionsBuilder(),
+        TargetPlatform.iOS: MedConnectPageTransitionsBuilder(),
+        TargetPlatform.macOS: MedConnectPageTransitionsBuilder(),
+        TargetPlatform.windows: MedConnectPageTransitionsBuilder(),
+        TargetPlatform.linux: MedConnectPageTransitionsBuilder(),
       },
     ),
     snackBarTheme: SnackBarThemeData(
@@ -231,6 +238,38 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
       ),
     ),
   );
+}
+
+/// Short fade and horizontal drift for route changes; accessibility motion
+/// preferences return the new screen immediately.
+class MedConnectPageTransitionsBuilder extends PageTransitionsBuilder {
+  const MedConnectPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+
+    final progress = CurvedAnimation(
+      parent: animation,
+      curve: MedConnectTokens.easeOut,
+      reverseCurve: Curves.easeInCubic,
+    );
+    final offset = Tween<Offset>(
+      begin: const Offset(.025, 0),
+      end: Offset.zero,
+    ).animate(progress);
+
+    return FadeTransition(
+      opacity: progress,
+      child: SlideTransition(position: offset, child: child),
+    );
+  }
 }
 
 OutlineInputBorder _inputBorder(Color color, {double width = 1}) =>

@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     medical_document_scan_enabled: bool = True
     medical_document_scanner_host: str | None = None
     medical_document_scanner_port: int = Field(default=3310, ge=1, le=65535)
+    medical_document_scanner_url: str | None = None
+    medical_document_scanner_token: str | None = None
     medical_document_scanner_timeout_seconds: int = Field(default=30, ge=1, le=300)
     medical_document_upload_user_rate_limit: int = Field(default=10, ge=1, le=1000)
     medical_document_upload_user_rate_window_seconds: int = Field(default=3600, ge=1, le=86400)
@@ -134,11 +136,27 @@ class Settings(BaseSettings):
         if (
             self.environment.lower() != "development"
             and self.supabase_service_role_key
-            and (not self.medical_document_scan_enabled or not self.medical_document_scanner_host)
+            and (
+                not self.medical_document_scan_enabled
+                or not (
+                    self.medical_document_scanner_host
+                    or (self.medical_document_scanner_url and self.medical_document_scanner_token)
+                )
+            )
         ):
             raise ValueError(
-                "Medical-document storage outside development requires an enabled malware scanner host."
+                "Medical-document storage outside development requires an enabled, configured malware scanner."
             )
+        if self.medical_document_scanner_url:
+            if not self.medical_document_scanner_token:
+                raise ValueError("MEDICAL_DOCUMENT_SCANNER_TOKEN is required with the scanner URL.")
+            if (
+                self.environment.lower() != "development"
+                and not self.medical_document_scanner_url.lower().startswith("https://")
+            ):
+                raise ValueError("MEDICAL_DOCUMENT_SCANNER_URL must use HTTPS outside development.")
+        elif self.medical_document_scanner_token:
+            raise ValueError("MEDICAL_DOCUMENT_SCANNER_URL is required with the scanner token.")
         if self.mfa_encryption_key:
             try:
                 Fernet(self.mfa_encryption_key.encode("ascii"))
@@ -165,8 +183,10 @@ class Settings(BaseSettings):
         """Return whether the API can connect to the configured ClamAV daemon."""
         return bool(
             self.medical_document_scan_enabled
-            and self.medical_document_scanner_host
-            and self.medical_document_scanner_port
+            and (
+                (self.medical_document_scanner_url and self.medical_document_scanner_token)
+                or (self.medical_document_scanner_host and self.medical_document_scanner_port)
+            )
         )
 
 

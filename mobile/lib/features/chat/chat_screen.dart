@@ -226,9 +226,21 @@ class _ChatScreenState extends State<ChatScreen> {
           .toList();
       if (!mounted) return;
       if (documents.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No available medical documents to share.'),
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            icon: const Icon(Icons.folder_open_outlined),
+            title: const Text('No files available to share'),
+            content: const Text(
+              'First, open Records and attach a PDF, JPEG, or PNG to a '
+              'medical record. Then return to this chat and tap the paperclip.',
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Got it'),
+              ),
+            ],
           ),
         );
         return;

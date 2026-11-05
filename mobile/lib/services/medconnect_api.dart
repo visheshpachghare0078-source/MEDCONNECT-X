@@ -83,6 +83,11 @@ class MedConnectApi {
       'medical-records/${Uri.encodeComponent(medicalRecordId)}/documents',
       token: token,
       body: form,
+      sendTimeout: const Duration(minutes: 6),
+      receiveTimeout: const Duration(minutes: 2),
+      networkFailureMessage:
+          'The upload could not finish. Check your connection and try again. '
+          'If the file is large, try a smaller copy.',
     );
   }
 
@@ -119,6 +124,9 @@ class MedConnectApi {
     Object? body,
     Map<String, dynamic>? query,
     CancelToken? cancelToken,
+    Duration? sendTimeout,
+    Duration? receiveTimeout,
+    String? networkFailureMessage,
   }) async {
     try {
       final response = await _dio.request<dynamic>(
@@ -129,16 +137,20 @@ class MedConnectApi {
         options: Options(
           method: method,
           headers: token == null ? null : {'Authorization': 'Bearer $token'},
+          sendTimeout: sendTimeout ?? _dio.options.sendTimeout,
+          receiveTimeout: receiveTimeout ?? _dio.options.receiveTimeout,
         ),
       );
       return _parseResponseData(response.data);
     } on DioException catch (error) {
       if (CancelToken.isCancel(error)) rethrow;
       final response = error.response;
-      final message = _errorMessage(
-        _parseResponseData(response?.data),
-        response?.statusCode,
-      );
+      final message = response == null && networkFailureMessage != null
+          ? networkFailureMessage
+          : _errorMessage(
+              _parseResponseData(response?.data),
+              response?.statusCode,
+            );
       final retryAfterSeconds = int.tryParse(
         error.response?.headers.value('retry-after') ?? '',
       );

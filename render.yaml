@@ -40,6 +40,8 @@ services:
         sync: false
       - key: MEDICAL_DOCUMENTS_BUCKET
         value: medical-record-documents
+      - key: PROFILE_PHOTOS_BUCKET
+        value: profile-photos
       - key: MEDICAL_DOCUMENT_RETENTION_DAYS
         value: "0"
       - key: MEDICAL_DOCUMENT_SCAN_ENABLED
