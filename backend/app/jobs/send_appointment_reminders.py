@@ -28,6 +28,9 @@ def send_due_reminders(*, limit: int = 250) -> int:
             .where(
                 AppointmentReminder.sent_at.is_(None),
                 AppointmentReminder.scheduled_for <= now,
+                # A rescheduled appointment keeps its old reminder rows for
+                # auditability. Only send reminders for the active schedule.
+                AppointmentReminder.schedule_version == Appointment.schedule_version,
                 Appointment.status == "confirmed",
                 Appointment.proposed_starts_at.is_(None),
             )

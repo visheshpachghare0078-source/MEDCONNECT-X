@@ -2,8 +2,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/medconnect_api.dart';
+import '../../services/profile_photo_cache.dart';
 import '../../theme/medconnect_design_system.dart';
 import '../../widgets/glass_components.dart';
+import '../../widgets/profile_photo_avatar.dart';
 import '../../widgets/shared_widgets.dart';
 
 class PreferencesScreen extends StatefulWidget {
@@ -29,6 +31,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
   bool _photoBusy = false;
   String? _error;
   String? _photoUrl;
+  String? _photoUserId;
 
   @override
   void initState() {
@@ -55,7 +58,11 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
     try {
       final profile = await widget.api.get('profile', token: widget.token);
       if (mounted) {
-        setState(() => _photoUrl = (profile as Map)['photo_url'] as String?);
+        final profileData = Map<String, dynamic>.from(profile as Map);
+        setState(() {
+          _photoUrl = profileData['photo_url'] as String?;
+          _photoUserId = profileData['user_id'] as String?;
+        });
       }
     } on ApiException catch (error) {
       if (mounted && error.statusCode != 404) {
@@ -92,7 +99,14 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
         contentType: _imageContentType(file.extension),
       );
       if (mounted) {
-        setState(() => _photoUrl = (response as Map)['photo_url'] as String?);
+        final profileData = Map<String, dynamic>.from(response as Map);
+        final userId = profileData['user_id'] as String? ?? _photoUserId;
+        if (userId != null) await ProfilePhotoCache.evict(userId);
+        if (!mounted) return;
+        setState(() {
+          _photoUserId = userId;
+          _photoUrl = profileData['photo_url'] as String?;
+        });
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('Profile photo updated.')));
@@ -118,6 +132,8 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
     });
     try {
       await widget.api.delete('profile/photo', token: widget.token);
+      final userId = _photoUserId;
+      if (userId != null) await ProfilePhotoCache.evict(userId);
       if (mounted) setState(() => _photoUrl = null);
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -297,33 +313,20 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
         onChanged: (value) => setState(() => _values[key] = value),
       );
 
-  Widget _profilePhoto() => CircleAvatar(
-    radius: 38,
-    backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-    child: _photoBusy
-        ? const SizedBox(
+  Widget _profilePhoto() => _photoBusy
+      ? CircleAvatar(
+          radius: 38,
+          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+          child: const SizedBox(
             width: 26,
             height: 26,
             child: CircularProgressIndicator(strokeWidth: 2),
-          )
-        : _photoUrl == null
-        ? Icon(
-            Icons.person_outline,
-            size: 38,
-            color: Theme.of(context).colorScheme.primary,
-          )
-        : ClipOval(
-            child: Image.network(
-              _photoUrl!,
-              width: 76,
-              height: 76,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Icon(
-                Icons.person_outline,
-                size: 38,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
           ),
-  );
+        )
+      : ProfilePhotoAvatar(
+          userId: _photoUserId ?? 'current-profile',
+          imageUrl: _photoUrl,
+          radius: 38,
+          fallbackLabel: '',
+        );
 }

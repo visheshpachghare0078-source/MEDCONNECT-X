@@ -12,6 +12,7 @@ import '../models/account_user.dart';
 import '../repositories/auth_repository.dart';
 import '../services/firebase_messaging_service.dart';
 import '../services/medconnect_api.dart';
+import '../services/profile_photo_cache.dart';
 import '../theme/medconnect_design_system.dart';
 import '../widgets/glass_components.dart';
 
@@ -167,6 +168,7 @@ class _MedConnectAppState extends State<MedConnectApp> {
   }
 
   void _signOut() {
+    unawaited(ProfilePhotoCache.clear());
     final token = _token;
     if (token != null) {
       unawaited(_endSession(token, _notifications));

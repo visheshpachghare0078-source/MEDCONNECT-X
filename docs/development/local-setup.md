@@ -84,13 +84,20 @@ does not contain message or medication details.
 ## Profile photos
 
 Profile photos are normalized by the API to JPEG and stored in a private
-Supabase Storage bucket named `profile-photos`. Create that bucket in the
-Supabase dashboard with a 1 MB maximum object size and `image/jpeg` as its only
-allowed MIME type. Keep the bucket private; the API issues short-lived signed
-view URLs and uses the existing server-only `SUPABASE_SERVICE_ROLE_KEY`.
-Apply Alembic revision `0020_profile_photos` before deploying the API that uses
-the new `profiles.photo_storage_key` column. Never put the service-role key in
+Supabase Storage bucket named `profile-photos`. Alembic revision
+`0021_profile_photo_bucket` creates or configures it as private, with a 1 MB
+maximum object size and `image/jpeg` as its only allowed MIME type. Revision
+`0020_profile_photos` adds the nullable `profiles.photo_storage_key` column.
+The API issues short-lived signed view URLs and uses the existing server-only
+`SUPABASE_SERVICE_ROLE_KEY`. Apply the pending Alembic revisions before
+deploying the API that uses profile photos. Never put the service-role key in
 the mobile app.
+
+The mobile app keeps a bounded, app-sandbox cache of profile photos for up to
+7 days (maximum 200 images), keyed by account ID so rotating signed URLs do not
+duplicate cached copies. Replacing or removing a photo evicts its cached image;
+sign-out clears the profile-photo cache. Medical documents and other clinical
+records are not cached by this feature.
 
 The admin dashboard can be started separately with `npm install` and
 `npm run dev` from `admin/`.

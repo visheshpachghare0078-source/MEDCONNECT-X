@@ -5,6 +5,7 @@ import '../../models/care_models.dart';
 import '../../repositories/care_repository.dart';
 import '../../screens/video_call_screen.dart';
 import '../../services/medconnect_api.dart';
+import '../../widgets/profile_photo_avatar.dart';
 import '../../theme/medconnect_design_system.dart';
 import '../../widgets/glass_components.dart';
 import '../../widgets/medical_record_card.dart';
@@ -939,25 +940,13 @@ class _PatientDashboardState extends State<PatientDashboard> {
                     padding: const EdgeInsets.all(16),
                     child: Row(
                       children: [
-                        CircleAvatar(
+                        ProfilePhotoAvatar(
+                          userId: id,
+                          imageUrl: photoUrl,
                           radius: 25,
-                          backgroundColor: Theme.of(context)
-                              .colorScheme
-                              .primaryContainer,
-                          foregroundColor: Theme.of(context)
-                              .colorScheme
-                              .primary,
-                          backgroundImage: photoUrl == null
-                              ? null
-                              : NetworkImage(photoUrl),
-                          child: photoUrl == null
-                              ? Text(
-                                  firstCharacter(doctor['name'] as String),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                )
-                              : null,
+                          fallbackLabel: firstCharacter(
+                            doctor['name'] as String,
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
