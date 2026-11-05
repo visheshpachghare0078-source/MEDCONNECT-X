@@ -147,7 +147,10 @@ class MedConnectApi {
       final response = error.response;
       final message = response == null && networkFailureMessage != null
           ? networkFailureMessage
-          : _errorMessage(_parseResponseData(response?.data), response?.statusCode);
+          : _errorMessage(
+              _parseResponseData(response?.data),
+              response?.statusCode,
+            );
       final retryAfterSeconds = int.tryParse(
         error.response?.headers.value('retry-after') ?? '',
       );
