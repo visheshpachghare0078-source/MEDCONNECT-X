@@ -14,6 +14,8 @@ services:
       MEDICAL_DOCUMENT_SCAN_ENABLED: ${MEDICAL_DOCUMENT_SCAN_ENABLED:-true}
       MEDICAL_DOCUMENT_SCANNER_HOST: ${MEDICAL_DOCUMENT_SCANNER_HOST:-clamav}
       MEDICAL_DOCUMENT_SCANNER_PORT: ${MEDICAL_DOCUMENT_SCANNER_PORT:-3310}
+      MEDICAL_DOCUMENT_SCANNER_URL: ${MEDICAL_DOCUMENT_SCANNER_URL:-}
+      MEDICAL_DOCUMENT_SCANNER_TOKEN: ${MEDICAL_DOCUMENT_SCANNER_TOKEN:-}
       MEDICAL_DOCUMENT_SCANNER_TIMEOUT_SECONDS: ${MEDICAL_DOCUMENT_SCANNER_TIMEOUT_SECONDS:-30}
       MEDICAL_DOCUMENT_UPLOAD_USER_RATE_LIMIT: ${MEDICAL_DOCUMENT_UPLOAD_USER_RATE_LIMIT:-10}
       MEDICAL_DOCUMENT_UPLOAD_USER_RATE_WINDOW_SECONDS: ${MEDICAL_DOCUMENT_UPLOAD_USER_RATE_WINDOW_SECONDS:-3600}
@@ -86,7 +88,10 @@ services:
   # Enable for local document-upload work; the API fails closed if unavailable.
   clamav:
     image: clamav/clamav:1.4
-    profiles: [security]
+    # The upstream image currently publishes linux/amd64; run it under
+    # emulation on Apple Silicon development machines.
+    platform: linux/amd64
+    profiles: [security, remote-scanner]
     restart: unless-stopped
     environment:
       CLAMAV_NO_MILTERD: "true"
@@ -95,6 +100,34 @@ services:
       - clamav_signatures:/var/lib/clamav
     expose:
       - "3310"
+
+  # Authenticated HTTP bridge for temporary remote staging tests. The ClamAV
+  # TCP port remains private to this Compose network and is never published.
+  clamav-gateway:
+    image: python:3.12-slim
+    profiles: [remote-scanner]
+    restart: unless-stopped
+    environment:
+      MEDICAL_DOCUMENT_SCANNER_GATEWAY_TOKEN: ${MEDICAL_DOCUMENT_SCANNER_GATEWAY_TOKEN:-}
+      MEDICAL_DOCUMENT_SCANNER_MAX_BYTES: ${MEDICAL_DOCUMENT_MAX_BYTES:-20971520}
+      MEDICAL_DOCUMENT_SCANNER_HOST: clamav
+      MEDICAL_DOCUMENT_SCANNER_PORT: 3310
+    volumes:
+      - ./backend/app/services/clamav_http_gateway.py:/app/clamav_http_gateway.py:ro
+    command: ["python", "/app/clamav_http_gateway.py"]
+    depends_on:
+      clamav:
+        condition: service_started
+    expose:
+      - "8080"
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.9.1
+    profiles: [remote-scanner]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "--url", "http://clamav-gateway:8080"]
+    depends_on:
+      - clamav-gateway
 
 volumes:
   postgres_data:
