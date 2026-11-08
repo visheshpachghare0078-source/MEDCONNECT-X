@@ -635,6 +635,28 @@
             ],
             "title": "Attachment Medical Record Id"
           },
+          "attachment_record_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachment Record Title"
+          },
+          "attachment_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachment Size Bytes"
+          },
           "body": {
             "anyOf": [
               {

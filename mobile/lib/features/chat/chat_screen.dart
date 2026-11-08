@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/medconnect_api.dart';
 import '../../widgets/shared_widgets.dart';
+import 'chat_document_preview.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
@@ -253,20 +254,38 @@ class _ChatScreenState extends State<ChatScreen> {
             shrinkWrap: true,
             children: [
               const ListTile(
-                title: Text('Share a medical record document'),
-                subtitle: Text('The document remains in private storage.'),
-              ),
-              ...documents.map(
-                (document) => ListTile(
-                  leading: const Icon(Icons.description_outlined),
-                  title: Text(
-                    document['record_title'] as String? ?? 'Medical document',
-                  ),
-                  subtitle: Text(
-                    '${document['content_type']} · ${document['size_bytes']} bytes',
-                  ),
-                  onTap: () => Navigator.pop(context, document),
+                leading: Icon(Icons.attachment_rounded),
+                title: Text(
+                  'Share a medical record document',
+                  style: TextStyle(fontWeight: FontWeight.bold),
                 ),
+                subtitle: Text('Scanned with ClamAV & stored in private storage.'),
+              ),
+              const Divider(height: 1),
+              ...documents.map(
+                (document) {
+                  final title = document['record_title'] as String? ?? 'Medical document';
+                  final contentType = document['content_type'] as String?;
+                  final sizeBytes = document['size_bytes'] as int?;
+                  final meta = DocumentMeta.from(contentType: contentType, title: title);
+                  final ext = (contentType ?? '').split('/').last.toUpperCase();
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: meta.badgeColor,
+                      foregroundColor: meta.badgeTextColor,
+                      child: Icon(meta.icon, size: 20),
+                    ),
+                    title: Text(
+                      title,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      '${meta.label} · ${ext.isEmpty ? 'FILE' : ext} · ${formatDocumentFileSize(sizeBytes)}',
+                    ),
+                    trailing: const Icon(Icons.send_rounded, size: 18),
+                    onTap: () => Navigator.pop(context, document),
+                  );
+                },
               ),
             ],
           ),
@@ -390,16 +409,29 @@ class _ChatScreenState extends State<ChatScreen> {
                         final message = _messages[_messages.length - index - 1];
                         final isMine = message['sender_id'] == widget.userId;
                         return _ChatMessageBubble(
+                          api: widget.api,
+                          token: widget.token,
                           body: message['body'] as String? ?? '',
                           hasAttachment:
                               message['attachment_document_id'] != null,
+                          attachmentDocumentId:
+                              message['attachment_document_id'] as String?,
+                          attachmentRecordId:
+                              message['attachment_medical_record_id'] as String?,
                           attachmentType:
                               message['attachment_content_type'] as String?,
+                          attachmentTitle:
+                              message['attachment_record_title'] as String?,
+                          attachmentSizeBytes:
+                              message['attachment_size_bytes'] as int?,
                           isRead: isMine && message['read_at'] != null,
                           onOpenAttachment:
                               message['attachment_document_id'] == null
                               ? null
                               : () => _openSharedDocument(message),
+                          onError: (err) {
+                            if (mounted) setState(() => _error = err);
+                          },
                           sender: isMine
                               ? 'You'
                               : message['sender_name'] as String? ??
@@ -474,22 +506,36 @@ class _ChatScreenState extends State<ChatScreen> {
 
 class _ChatMessageBubble extends StatelessWidget {
   const _ChatMessageBubble({
+    required this.api,
+    required this.token,
     required this.body,
     required this.hasAttachment,
-    required this.attachmentType,
+    this.attachmentDocumentId,
+    this.attachmentRecordId,
+    this.attachmentType,
+    this.attachmentTitle,
+    this.attachmentSizeBytes,
     required this.isRead,
-    required this.onOpenAttachment,
+    this.onOpenAttachment,
+    this.onError,
     required this.sender,
     required this.time,
     required this.isMine,
     required this.primary,
   });
 
+  final MedConnectApi api;
+  final String token;
   final String body;
   final bool hasAttachment;
+  final String? attachmentDocumentId;
+  final String? attachmentRecordId;
   final String? attachmentType;
+  final String? attachmentTitle;
+  final int? attachmentSizeBytes;
   final bool isRead;
   final VoidCallback? onOpenAttachment;
+  final ValueChanged<String>? onError;
   final String sender;
   final String time;
   final bool isMine;
@@ -539,7 +585,19 @@ class _ChatMessageBubble extends StatelessWidget {
             const SizedBox(height: 3),
             if (body.isNotEmpty)
               Text(body, style: TextStyle(color: textColor, height: 1.35)),
-            if (hasAttachment) ...[
+            if (hasAttachment && attachmentDocumentId != null) ...[
+              ChatDocumentPreviewTile(
+                api: api,
+                token: token,
+                recordId: attachmentRecordId,
+                documentId: attachmentDocumentId!,
+                contentType: attachmentType,
+                title: attachmentTitle,
+                sizeBytes: attachmentSizeBytes,
+                isMine: isMine,
+                onError: onError,
+              ),
+            ] else if (hasAttachment) ...[
               if (body.isNotEmpty) const SizedBox(height: 6),
               InkWell(
                 onTap: onOpenAttachment,

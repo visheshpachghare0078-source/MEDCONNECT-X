@@ -264,6 +264,8 @@ def test_chat_read_receipts_and_private_document_sharing(monkeypatch) -> None:
                          json={"attachment_document_id": document_id})
     assert shared.status_code == 201
     assert shared.json()["attachment_medical_record_id"] == record_id
+    assert shared.json()["attachment_record_title"] == "Synthetic record"
+    assert shared.json()["attachment_size_bytes"] == 256
     assert shared.json()["body"] is None
 
 

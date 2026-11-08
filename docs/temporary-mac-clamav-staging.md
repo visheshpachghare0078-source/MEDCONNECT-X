@@ -44,9 +44,13 @@ uploads to the configured document size, and never publishes ClamAV's TCP port.
    docker compose --profile remote-scanner stop cloudflared clamav-gateway clamav
    ```
 
-6. Remove `MEDICAL_DOCUMENT_SCANNER_URL` and `MEDICAL_DOCUMENT_SCANNER_TOKEN`
-   from Render while the Mac is offline. The backend is fail-closed, so uploads
-   fail when the scanner is unreachable.
+6. When you finish a test, stop the tunnel and scanner containers. Leave
+   `MEDICAL_DOCUMENT_SCANNER_URL` and `MEDICAL_DOCUMENT_SCANNER_TOKEN` set in
+   Render while `SUPABASE_SERVICE_ROLE_KEY` remains configured. The API requires
+   a configured scanner at startup; with the Mac off, readiness will report the
+   scanner unavailable and uploads fail closed, while the rest of the API can
+   continue running. Do not remove those variables unless you are also disabling
+   private document storage as part of a planned configuration change.
 
 Quick Tunnel URLs change each time the tunnel starts, and Cloudflare describes
 them as testing/development tunnels. Render environment changes and backend

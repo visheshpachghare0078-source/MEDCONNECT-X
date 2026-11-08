@@ -180,6 +180,16 @@ class ChatService:
         created_at = message.created_at
         if created_at.tzinfo is None:
             created_at = created_at.replace(tzinfo=timezone.utc)
+        doc = (
+            session.get(MedicalRecordDocument, message.attachment_document_id)
+            if message.attachment_document_id
+            else None
+        )
+        rec = (
+            session.get(MedicalRecord, doc.medical_record_id)
+            if doc and doc.medical_record_id
+            else None
+        )
         return ChatMessageResponse(
             id=message.id,
             connection_id=message.connection_id,
@@ -189,8 +199,10 @@ class ChatService:
             created_at=created_at.astimezone(timezone.utc),
             read_at=cls._utc(message.read_at) if message.read_at else None,
             attachment_document_id=message.attachment_document_id,
-            attachment_medical_record_id=(session.get(MedicalRecordDocument, message.attachment_document_id).medical_record_id if message.attachment_document_id and session.get(MedicalRecordDocument, message.attachment_document_id) else None),
-            attachment_content_type=(session.get(MedicalRecordDocument, message.attachment_document_id).content_type if message.attachment_document_id and session.get(MedicalRecordDocument, message.attachment_document_id) else None),
+            attachment_medical_record_id=doc.medical_record_id if doc else None,
+            attachment_content_type=doc.content_type if doc else None,
+            attachment_record_title=rec.title if rec else None,
+            attachment_size_bytes=doc.size_bytes if doc else None,
         )
 
     @staticmethod

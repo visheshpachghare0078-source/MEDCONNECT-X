@@ -35,6 +35,8 @@ class ChatMessageResponse(BaseModel):
     attachment_document_id: str | None = None
     attachment_medical_record_id: str | None = None
     attachment_content_type: str | None = None
+    attachment_record_title: str | None = None
+    attachment_size_bytes: int | None = None
 
 
 class ChatAttachmentOption(BaseModel):
