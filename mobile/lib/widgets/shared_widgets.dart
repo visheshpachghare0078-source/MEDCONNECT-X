@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/medconnect_design_system.dart';
 import 'glass_components.dart';
+import 'profile_photo_avatar.dart';
 
 class BrandMark extends StatelessWidget {
   const BrandMark({this.size = 42, super.key});
@@ -41,6 +42,9 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final name = user['full_name'] as String? ?? 'there';
+    final userId = user['id'] as String? ?? '';
+    final photoUrl = user['photo_url'] as String?;
+    final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'U';
     final reduceEffects =
         MediaQuery.highContrastOf(context) ||
         MediaQuery.disableAnimationsOf(context);
@@ -66,14 +70,15 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
       titleSpacing: 18,
       title: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface
-                  .withValues(alpha: .7),
-              borderRadius: BorderRadius.circular(15),
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onSettings,
+            child: ProfilePhotoAvatar(
+              userId: userId,
+              imageUrl: photoUrl,
+              radius: 20,
+              fallbackLabel: initial,
             ),
-            child: const BrandMark(size: 40),
           ),
           const SizedBox(width: 11),
           Expanded(
