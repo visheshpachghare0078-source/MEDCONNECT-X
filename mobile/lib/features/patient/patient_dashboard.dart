@@ -67,6 +67,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
   bool _loading = true;
   String? _error;
   String? _busyId;
+  String? _photoUrl;
   int? _availableWeekday;
   String? _availableAt;
 
@@ -121,6 +122,10 @@ class _PatientDashboardState extends State<PatientDashboard> {
           token: widget.token,
           query: {'limit': 50},
         ),
+        widget.api.get(
+          'profile',
+          token: widget.token,
+        ),
       ]);
       final doctors = await doctorsFuture;
       if (!mounted || revision != _loadRevision) return;
@@ -143,6 +148,9 @@ class _PatientDashboardState extends State<PatientDashboard> {
         _hasMoreMedicalRecords = _medicalRecords.length == 50;
         _prescriptions = _asRecords(results[4]);
         _hasMorePrescriptions = _prescriptions.length == 50;
+        if (results.length > 5 && results[5] is Map) {
+          _photoUrl = (results[5] as Map)['photo_url'] as String?;
+        }
       });
     } on ApiException catch (error) {
       if (mounted && revision == _loadRevision) {
@@ -793,7 +801,10 @@ class _PatientDashboardState extends State<PatientDashboard> {
       initialIndex: widget.initialTab,
       child: Scaffold(
         appBar: DashboardAppBar(
-          user: widget.user,
+          user: {
+            ...widget.user,
+            if (_photoUrl != null) 'photo_url': _photoUrl,
+          },
           onRefresh: _loading ? null : _load,
           onSignOut: widget.onSignOut,
           onSettings: () async {
@@ -804,7 +815,10 @@ class _PatientDashboardState extends State<PatientDashboard> {
                         PreferencesScreen(api: widget.api, token: widget.token),
                   ),
                 );
-            if (updated != null) widget.onPreferencesChanged(updated);
+            if (updated != null) {
+              widget.onPreferencesChanged(updated);
+              _load();
+            }
           },
         ),
         bottomNavigationBar: const DashboardTabs(
