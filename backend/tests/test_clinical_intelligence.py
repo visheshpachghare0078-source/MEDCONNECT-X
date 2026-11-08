@@ -1,6 +1,5 @@
 """Integration and functional verification for Clinical AI, NLP, Safety, and Vitals."""
 
-import pytest
 from app.ai.nlp_engine import NLPEngine
 from app.safety.safety_engine import HealthcareSafetyEngine
 from app.ai.ocr_engine import ClinicalOCREngine
