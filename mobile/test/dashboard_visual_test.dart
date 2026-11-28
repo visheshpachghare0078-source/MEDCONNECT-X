@@ -51,15 +51,10 @@ void main() {
       await tester.tap(find.byTooltip('Request appointment'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Select date'), findsOneWidget);
-      await tester.tap(find.text('OK'));
+      expect(find.text('Dr. Demo Cardiologist'), findsWidgets);
+      expect(find.text('60 min visit'), findsOneWidget);
+      await tester.tap(find.text('Select').first);
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.ancestor(
-          of: find.byIcon(Icons.schedule_outlined).last,
-          matching: find.byType(ListTile),
-        ),
-      );
       await tester.pumpAndSettle();
 
       expect(api.postedPaths, contains('appointments'));

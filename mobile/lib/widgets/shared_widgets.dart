@@ -22,6 +22,8 @@ class BrandMark extends StatelessWidget {
   );
 }
 
+enum _DashboardAccountAction { preferences, signOut }
+
 class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
   const DashboardAppBar({
     required this.user,
@@ -42,6 +44,10 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final name = user['full_name'] as String? ?? 'there';
+    final trimmedName = name.trim();
+    final firstName = trimmedName.isEmpty
+        ? 'there'
+        : trimmedName.split(RegExp(r'\s+')).first;
     final userId = user['id'] as String? ?? '';
     final photoUrl = user['photo_url'] as String?;
     final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'U';
@@ -70,16 +76,7 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
       titleSpacing: 18,
       title: Row(
         children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTap: onSettings,
-            child: ProfilePhotoAvatar(
-              userId: userId,
-              imageUrl: photoUrl,
-              radius: 20,
-              fallbackLabel: initial,
-            ),
-          ),
+          const BrandMark(size: 38),
           const SizedBox(width: 11),
           Expanded(
             child: Column(
@@ -91,13 +88,13 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: .3,
+                    letterSpacing: .55,
                   ),
                 ),
                 Text(
-                  'Welcome, $name',
+                  'Welcome back, $firstName',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -112,12 +109,6 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
         ],
       ),
       actions: [
-        if (onSettings != null)
-          IconButton.filledTonal(
-            tooltip: 'Preferences',
-            onPressed: onSettings,
-            icon: const Icon(Icons.tune_rounded),
-          ),
         IconButton.filledTonal(
           tooltip: 'Refresh',
           onPressed: onRefresh,
@@ -127,16 +118,49 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
             foregroundColor: Theme.of(context).colorScheme.primary,
           ),
         ),
-        IconButton.filledTonal(
-          tooltip: 'Sign out',
-          onPressed: onSignOut,
-          icon: const Icon(Icons.logout_rounded),
-          style: IconButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-            foregroundColor: Theme.of(context).colorScheme.secondary,
+        const SizedBox(width: 2),
+        PopupMenuButton<_DashboardAccountAction>(
+          tooltip: 'Account options',
+          onSelected: (action) {
+            switch (action) {
+              case _DashboardAccountAction.preferences:
+                onSettings?.call();
+              case _DashboardAccountAction.signOut:
+                onSignOut();
+            }
+          },
+          itemBuilder: (context) => [
+            if (onSettings != null)
+              const PopupMenuItem(
+                value: _DashboardAccountAction.preferences,
+                child: ListTile(
+                  leading: Icon(Icons.tune_rounded),
+                  title: Text('Preferences'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                ),
+              ),
+            const PopupMenuItem(
+              value: _DashboardAccountAction.signOut,
+              child: ListTile(
+                leading: Icon(Icons.logout_rounded),
+                title: Text('Sign out'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+              ),
+            ),
+          ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: ProfilePhotoAvatar(
+              userId: userId,
+              imageUrl: photoUrl,
+              radius: 18,
+              fallbackLabel: initial,
+            ),
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 6),
       ],
     );
   }

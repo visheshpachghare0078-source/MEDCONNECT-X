@@ -11,6 +11,7 @@ import '../../widgets/glass_components.dart';
 import '../../widgets/medical_record_card.dart';
 import '../../widgets/prescription_card.dart';
 import '../../widgets/shared_widgets.dart';
+import '../appointments/doctor_slot_booking_modal.dart';
 import '../chat/chat_screen.dart';
 import '../appointments/reschedule_time_picker.dart';
 import '../privacy/privacy_request_screen.dart';
@@ -400,101 +401,40 @@ class _PatientDashboardState extends State<PatientDashboard> {
   }
 
   Future<void> _scheduleAppointment(Map<String, dynamic> connection) async {
-    final now = DateTime.now();
-    final initial = now.add(const Duration(days: 1));
-    final date = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 365)),
-    );
-    if (date == null || !mounted) return;
-    DateTime? start;
-    var availabilityAvailable = false;
-    try {
-      final day = date.toIso8601String().substring(0, 10);
-      final slots = await widget.api.get(
-        'doctors/${Uri.encodeComponent(connection['doctor_id'] as String)}/availability',
-        token: widget.token,
-        query: {'from_date': day, 'to_date': day, 'duration_minutes': 60},
-      ) as List;
-      availabilityAvailable = true;
-      if (!mounted) return;
-      if (slots.isNotEmpty) {
-        start = await showDialog<DateTime>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Available appointment times'),
-            content: SizedBox(
-              width: 360,
-              child: ListView(
-                shrinkWrap: true,
-                children: slots.map((raw) {
-                  final slot = Map<String, dynamic>.from(raw as Map);
-                  final value = DateTime.parse(slot['starts_at'] as String)
-                      .toLocal();
-                  return ListTile(
-                    leading: const Icon(Icons.schedule_outlined),
-                    title: Text(TimeOfDay.fromDateTime(value).format(context)),
-                    onTap: () => Navigator.pop(context, value),
-                  );
-                }).toList(),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
-              ),
-            ],
-          ),
-        );
-      } else {
-        _showMessage(
-          'This doctor has no open 60-minute slots on that date.',
-          isError: true,
-        );
-        return;
-      }
-    } on ApiException catch (error) {
-      // Keep older staging deployments usable until the availability migration is deployed.
-      if (error.statusCode != 404) {
-        if (mounted) _showMessage(error.message, isError: true);
-        return;
-      }
-    } catch (_) {
-      if (mounted) {
-        _showMessage(
-          'Could not load appointment availability. Please try again.',
-          isError: true,
-        );
-      }
+    final connectionId = connection['id'] as String?;
+    final doctorId = connection['doctor_id'] as String?;
+    if (connectionId == null || doctorId == null) {
+      _showMessage('Could not identify this doctor connection.', isError: true);
       return;
     }
-    if (!mounted) return;
-    if (start == null) {
-      if (availabilityAvailable) return;
-      final time = await showTimePicker(
-        context: context,
-        initialTime: TimeOfDay.fromDateTime(initial),
-      );
-      if (time == null || !mounted) return;
-      start = DateTime(date.year, date.month, date.day, time.hour, time.minute);
-    }
-    if (!start.isAfter(DateTime.now())) {
+
+    const durationMinutes = 60;
+    final selectedSlot = await showDoctorSlotPicker(
+      context: context,
+      api: widget.api,
+      token: widget.token,
+      doctorId: doctorId,
+      doctorName: (connection['doctor_name'] as String?) ?? 'Doctor',
+      specialty: connection['specialty'] as String?,
+      initialDate: DateTime.now().add(const Duration(days: 1)),
+      durationMinutes: durationMinutes,
+    );
+    if (!mounted || selectedSlot == null) return;
+
+    if (!selectedSlot.isAfter(DateTime.now())) {
       _showMessage('Choose a future appointment time.', isError: true);
       return;
     }
-    setState(() => _busyId = connection['id'] as String);
+    setState(() => _busyId = connectionId);
     try {
       await widget.api.post(
         'appointments',
         token: widget.token,
         body: {
-          'connection_id': connection['id'],
-          'starts_at': start.toUtc().toIso8601String(),
-          'ends_at': start
-              .add(const Duration(minutes: 60))
+          'connection_id': connectionId,
+          'starts_at': selectedSlot.toUtc().toIso8601String(),
+          'ends_at': selectedSlot
+              .add(const Duration(minutes: durationMinutes))
               .toUtc()
               .toIso8601String(),
         },

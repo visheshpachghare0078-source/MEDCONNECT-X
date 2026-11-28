@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { api } from '../../services/api';
 
 type SystemMetrics = {
   active_users_count: number;
@@ -46,8 +45,8 @@ export function AIAnalyticsPanel({ token }: { token: string }) {
   return (
     <section className="analytics-panel" aria-label="AI Platform Overview">
       <div className="section-header">
-        <h2>AI Clinical Intelligence & Safety Analytics</h2>
-        <p className="subtitle">Real-time health of clinical copilot summaries, patient vitals, and safety screenings.</p>
+        <h2>AI Platform Demo Overview</h2>
+        <p className="subtitle">Synthetic demonstration metrics only. This panel is not connected to live patient records or AI services.</p>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', margin: '20px 0' }}>
@@ -73,12 +72,10 @@ export function AIAnalyticsPanel({ token }: { token: string }) {
       </div>
 
       <div style={{ marginTop: '24px', padding: '16px', borderRadius: '12px', background: 'rgba(240, 247, 246, 0.8)', border: '1px solid #dce7e9' }}>
-        <h4 style={{ margin: '0 0 8px 0', fontSize: '15px' }}>🛡️ Healthcare Safety Engine Status</h4>
+        <h4 style={{ margin: '0 0 8px 0', fontSize: '15px' }}>🛡️ Demo-only status (no live clinical monitoring)</h4>
         <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#444', lineHeight: 1.6 }}>
-          <li><b>Physiological Threshold Screen:</b> Active (Heart rate, Systolic/Diastolic BP, SpO2, Blood glucose).</li>
-          <li><b>Drug-Drug Collision Database:</b> Active (High-risk pairs flagged with urgent warnings).</li>
-          <li><b>Multilingual NLP Intake Engine:</b> Active (English, Hindi, Marathi lexical parsing).</li>
-          <li><b>ChromaDB Vector Retrieval:</b> Isolated per-patient metadata filtering enabled.</li>
+          <li>All displayed counts are placeholders for presentation and do not represent actual activity.</li>
+          <li>AI and deep-learning features remain disabled by default in the application.</li>
         </ul>
       </div>
     </section>
