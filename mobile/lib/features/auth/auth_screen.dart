@@ -35,6 +35,152 @@ class _AuthScreenState extends State<AuthScreen> {
 
   AuthRepository get _authRepository => AuthRepository(widget.api);
 
+  Future<void> _showServerConfigDialog() async {
+    final controller = TextEditingController(text: widget.api.baseUrl);
+    String? testResult;
+    bool testing = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final colors = Theme.of(context).colorScheme;
+          return AlertDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.dns_outlined),
+                SizedBox(width: 8),
+                Text('Server Configuration', style: TextStyle(fontSize: 18)),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Select a target API host or enter your computer\'s Wi-Fi LAN IP address:',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      ActionChip(
+                        avatar: const Icon(Icons.wifi_rounded, size: 16),
+                        label: const Text('Local Mac (10.19.231.137)'),
+                        onPressed: () {
+                          setDialogState(() {
+                            controller.text =
+                                'http://10.19.231.137:8000/api/v1';
+                            testResult = null;
+                          });
+                        },
+                      ),
+                      ActionChip(
+                        avatar:
+                            const Icon(Icons.phone_android_rounded, size: 16),
+                        label: const Text('Android Emulator (10.0.2.2)'),
+                        onPressed: () {
+                          setDialogState(() {
+                            controller.text = 'http://10.0.2.2:8000/api/v1';
+                            testResult = null;
+                          });
+                        },
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Icons.cloud_outlined, size: 16),
+                        label: const Text('Render Cloud Staging'),
+                        onPressed: () {
+                          setDialogState(() {
+                            controller.text =
+                                'https://medconnect-x-staging-api.onrender.com/api/v1';
+                            testResult = null;
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: controller,
+                    decoration: const InputDecoration(
+                      labelText: 'API Base URL',
+                      hintText: 'http://<ip>:8000/api/v1',
+                      border: OutlineInputBorder(),
+                    ),
+                    keyboardType: TextInputType.url,
+                  ),
+                  if (testResult != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      testResult!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: testResult!.startsWith('Connected')
+                            ? Colors.green[700]
+                            : colors.error,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: testing
+                    ? null
+                    : () async {
+                        setDialogState(() {
+                          testing = true;
+                          testResult = 'Testing connection...';
+                        });
+                        try {
+                          final testApi = MedConnectApi(
+                            baseUrl: controller.text.trim(),
+                          );
+                          final health = await testApi.get('health') as Map;
+                          setDialogState(() {
+                            testing = false;
+                            testResult =
+                                'Connected! API: ${health['status'] ?? 'ok'}';
+                          });
+                        } catch (e) {
+                          setDialogState(() {
+                            testing = false;
+                            testResult =
+                                'Failed to reach API. Ensure server is running.';
+                          });
+                        }
+                      },
+                child: testing
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Test Connection'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final newUrl = controller.text.trim();
+                  if (newUrl.isNotEmpty) {
+                    widget.api.setBaseUrl(newUrl);
+                    if (mounted) setState(() => _error = null);
+                  }
+                  Navigator.pop(dialogContext);
+                },
+                child: const Text('Apply'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _email.dispose();
@@ -514,6 +660,21 @@ class _AuthScreenState extends State<AuthScreen> {
                                 isError: true,
                               ),
                             ),
+                            if (_error!.contains('MEDCONNECT X API'))
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: TextButton.icon(
+                                  onPressed: _showServerConfigDialog,
+                                  icon: const Icon(
+                                    Icons.settings_ethernet_rounded,
+                                    size: 16,
+                                  ),
+                                  label: const Text(
+                                    'Change server address / LAN IP',
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ),
                           ],
                           const SizedBox(height: MedConnectTokens.space5),
                           FilledButton(
@@ -540,6 +701,14 @@ class _AuthScreenState extends State<AuthScreen> {
                                   ? 'Already have an account? Sign in'
                                   : 'New to MEDCONNECT X? Create an account',
                               textAlign: TextAlign.center,
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: _showServerConfigDialog,
+                            icon: const Icon(Icons.dns_outlined, size: 14),
+                            label: const Text(
+                              'Server settings',
+                              style: TextStyle(fontSize: 12),
                             ),
                           ),
                         ],

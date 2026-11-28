@@ -46,6 +46,12 @@ class MedConnectApi {
 
   final Dio _dio;
 
+  String get baseUrl => _dio.options.baseUrl;
+
+  void setBaseUrl(String newUrl) {
+    _dio.options.baseUrl = '${newUrl.replaceAll(RegExp(r'/+$'), '')}/';
+  }
+
   Future<WebSocket> connectChatRealtime({
     required String connectionId,
     required String token,
