@@ -1,5 +1,6 @@
 """Text chat endpoints for accepted care connections."""
 
+import json
 from datetime import datetime
 
 import jwt
@@ -47,7 +48,21 @@ async def realtime_messages(websocket: WebSocket, connection_id: str) -> None:
     )
     try:
         while True:
-            await websocket.receive_text()
+            text = await websocket.receive_text()
+            try:
+                payload = json.loads(text)
+                if isinstance(payload, dict) and payload.get("type") == "typing":
+                    await chat_realtime.publish(
+                        connection_id,
+                        {
+                            "type": "typing",
+                            "connection_id": connection_id,
+                            "user_id": user.id,
+                            "user_name": user.full_name,
+                        },
+                    )
+            except Exception:
+                pass
     except WebSocketDisconnect:
         pass
     finally:

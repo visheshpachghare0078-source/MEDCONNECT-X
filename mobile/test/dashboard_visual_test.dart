@@ -34,7 +34,7 @@ void main() {
 
     expect(find.text('Verified doctors'), findsOneWidget);
     expect(find.text('Dr. Demo Cardiologist'), findsOneWidget);
-    expect(find.text('Cardiology'), findsOneWidget);
+    expect(find.text('Cardiology'), findsWidgets);
     final layoutException = tester.takeException();
     expect(layoutException, isNull, reason: '$layoutException');
   });

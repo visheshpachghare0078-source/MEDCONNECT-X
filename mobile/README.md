@@ -28,7 +28,9 @@ prescription events. Foreground alerts appear in-app; tapping a notification
 opens the related dashboard section. Push payloads do not include message or
 medication details; their data field carries only an event code.
 
-Run the API first, then start the Android emulator app with:
+In debug builds, the app defaults to the local API address for the target
+platform (Android emulator: `10.0.2.2`, iOS simulator: `127.0.0.1`). Start the
+API first, then start the Android emulator app with:
 
 ```sh
 flutter pub get
@@ -38,8 +40,11 @@ flutter run \
   --dart-define=ZEGO_APP_SIGN=YOUR_ZEGO_APP_SIGN
 ```
 
-For the iOS simulator use `http://127.0.0.1:8000/api/v1`. For a physical device, use
-the development computer's LAN address. Use HTTPS for deployed environments.
+The Android `--dart-define` can be omitted when using the emulator because that
+is the debug default. For a physical Android device, pass the development
+computer's LAN address with `--dart-define=API_BASE_URL=http://<computer-lan-ip>:8000/api/v1`.
+Use HTTPS for deployed environments; release builds default to the staging API
+unless `API_BASE_URL` is supplied at build time.
 
 ## Android release signing and two-phone staging test
 

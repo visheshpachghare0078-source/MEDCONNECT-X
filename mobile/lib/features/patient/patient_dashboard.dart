@@ -11,8 +11,11 @@ import '../../widgets/glass_components.dart';
 import '../../widgets/medical_record_card.dart';
 import '../../widgets/prescription_card.dart';
 import '../../widgets/shared_widgets.dart';
+import '../appointments/appointment_cancellation_modal.dart';
 import '../appointments/doctor_slot_booking_modal.dart';
+import '../appointments/upcoming_appointment_banner.dart';
 import '../chat/chat_screen.dart';
+import '../doctor/doctor_profile_modal.dart';
 import '../appointments/reschedule_time_picker.dart';
 import '../privacy/privacy_request_screen.dart';
 import '../settings/preferences_screen.dart';
@@ -71,6 +74,25 @@ class _PatientDashboardState extends State<PatientDashboard> {
   String? _photoUrl;
   int? _availableWeekday;
   String? _availableAt;
+  String _selectedSpecialty = 'All';
+
+  static const List<String> _specialties = [
+    'All',
+    'Cardiology',
+    'Dermatology',
+    'Pediatrics',
+    'Neurology',
+    'General Medicine',
+    'Orthopedics',
+  ];
+
+  List<Map<String, dynamic>> get _filteredDoctors {
+    if (_selectedSpecialty == 'All') return _doctors;
+    return _doctors.where((doctor) {
+      final spec = (doctor['specialty'] as String? ?? '').toLowerCase();
+      return spec.contains(_selectedSpecialty.toLowerCase());
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -515,7 +537,20 @@ class _PatientDashboardState extends State<PatientDashboard> {
     }
   }
 
-  Future<void> _cancelAppointment(String appointmentId) async {
+  Future<void> _cancelAppointment(
+    String appointmentId, [
+    Map<String, dynamic>? appointment,
+  ]) async {
+    if (appointment != null) {
+      final reason = await showAppointmentCancellationModal(
+        context: context,
+        doctorOrPatientName: (appointment['doctor_name'] as String?) ?? 'Doctor',
+        appointmentTime: formatAppointmentTime(
+          (appointment['starts_at'] as String?) ?? '',
+        ),
+      );
+      if (reason == null || !mounted) return;
+    }
     setState(() => _busyId = appointmentId);
     try {
       await widget.api.delete(
@@ -867,20 +902,41 @@ class _PatientDashboardState extends State<PatientDashboard> {
               ),
             ),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: _specialties.map((specialty) {
+                final isSelected = _selectedSpecialty == specialty;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    label: Text(specialty),
+                    selected: isSelected,
+                    onSelected: (selected) {
+                      setState(() {
+                        _selectedSpecialty = selected ? specialty : 'All';
+                      });
+                    },
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 16),
           const SectionHeading(
             title: 'Verified doctors',
             subtitle: 'Credentials reviewed by our team. Directory cards show only the doctor’s name, verified specialty, and optional professional bio.',
           ),
           const SizedBox(height: 12),
-          if (_doctors.isEmpty)
+          if (_filteredDoctors.isEmpty)
             const EmptyCard(
               icon: Icons.medical_services_outlined,
               title: 'No doctors found',
               subtitle: 'Try another name or check back later.',
             )
           else
-            ..._doctors.asMap().entries.map((entry) {
+            ..._filteredDoctors.asMap().entries.map((entry) {
               final doctor = entry.value;
               final id = doctor['doctor_id'] as String;
               final photoUrl = doctor['photo_url'] as String?;
@@ -889,10 +945,32 @@ class _PatientDashboardState extends State<PatientDashboard> {
               return EntranceAnimation(
                 index: entry.key,
                 child: Card(
+                  clipBehavior: Clip.antiAlias,
                   margin: const EdgeInsets.only(bottom: 11),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
+                  child: InkWell(
+                    onTap: () {
+                      final activeConn = _connections.firstWhere(
+                        (c) => c['doctor_id'] == id,
+                        orElse: () => const {},
+                      );
+                      showDoctorProfileModal(
+                        context: context,
+                        doctor: doctor,
+                        connectionStatus: status,
+                        onRequestConnection: hasActive
+                            ? null
+                            : () => _requestConnection(id),
+                        onBookAppointment: activeConn.isNotEmpty
+                            ? () => _scheduleAppointment(activeConn)
+                            : null,
+                        onOpenChat: activeConn.isNotEmpty
+                            ? () => _openChat(activeConn)
+                            : null,
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
                       children: [
                         ProfilePhotoAvatar(
                           userId: id,
@@ -991,8 +1069,9 @@ class _PatientDashboardState extends State<PatientDashboard> {
                     ),
                   ),
                 ),
-              );
-            }),
+              ),
+            );
+          }),
           if (_hasMoreDoctors)
             _loadOlderButton(_loadingMoreDoctors, _loadMoreDoctors),
         ],
@@ -1144,15 +1223,11 @@ class _PatientDashboardState extends State<PatientDashboard> {
         ),
         const SizedBox(height: 16),
         if (_nextConfirmedAppointment != null)
-          Card(
-            color: Theme.of(context).colorScheme.primaryContainer,
-            child: ListTile(
-              leading: const Icon(Icons.notifications_active_outlined),
-              title: const Text('Your next visit'),
-              subtitle: Text(
-                '${formatAppointmentTime(_nextConfirmedAppointment!['starts_at'] as String)} · ${_nextConfirmedAppointment!['doctor_name']}',
-              ),
-            ),
+          UpcomingAppointmentBanner(
+            appointment: _nextConfirmedAppointment!,
+            onJoinVideoCall: () => _joinVideoCall(_nextConfirmedAppointment!),
+            onReschedule: () =>
+                _rescheduleAppointment(_nextConfirmedAppointment!),
           ),
         if (_appointments.isEmpty)
           const EmptyCard(
@@ -1264,6 +1339,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
                               ? null
                               : () => _cancelAppointment(
                                   appointment['id'] as String,
+                                  appointment,
                                 ),
                           child: Text(
                             _busyId == appointment['id']

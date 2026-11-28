@@ -332,7 +332,7 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
           {page !== 'privacy' && <button className="button button-secondary" onClick={() => page === 'verification' ? setReloadKey((value) => value + 1) : page === 'audit' ? setAuditReloadKey((value) => value + 1) : setOperationsReloadKey((value) => value + 1)}>Refresh {page === 'verification' ? 'queue' : page === 'audit' ? 'log' : 'summary'}</button>}
         </section>
 
-        {page === 'ai_analytics' ? <AIAnalyticsPanel token={session.accessToken} /> : page === 'operations' ? <OperationsPanel token={session.accessToken} reloadKey={operationsReloadKey} /> : page === 'audit' ? <AuditLogPanel token={session.accessToken} reloadKey={auditReloadKey} /> : page === 'privacy' ? (
+        {page === 'ai_analytics' ? <AIAnalyticsPanel token={session.accessToken} /> : page === 'operations' ? <OperationsPanel token={session.accessToken} reloadKey={operationsReloadKey} onNavigateTab={setPage} /> : page === 'audit' ? <AuditLogPanel token={session.accessToken} reloadKey={auditReloadKey} /> : page === 'privacy' ? (
           <section className="queue-panel" aria-label="User privacy requests" aria-busy={privacyLoading}>
             <div className="queue-toolbar">
               <h2>Data access and account requests</h2>

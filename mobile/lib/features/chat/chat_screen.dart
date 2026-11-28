@@ -40,6 +40,8 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _fetching = false;
   bool _sending = false;
   bool _connectingRealtime = false;
+  bool _peerTyping = false;
+  Timer? _typingTimer;
   String? _error;
 
   String get _messagesPath => 'connections/${widget.connectionId}/messages';
@@ -55,6 +57,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void dispose() {
     _refreshTimer?.cancel();
     _reconnectTimer?.cancel();
+    _typingTimer?.cancel();
     _socketSubscription?.cancel();
     _socket?.close(WebSocketStatus.normalClosure);
     _composer.dispose();
@@ -155,6 +158,15 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       final decoded = jsonDecode(event as String);
       if (decoded is! Map) return;
+      if (decoded['type'] == 'typing' && decoded['user_id'] != widget.userId) {
+        if (!mounted) return;
+        setState(() => _peerTyping = true);
+        _typingTimer?.cancel();
+        _typingTimer = Timer(const Duration(seconds: 3), () {
+          if (mounted) setState(() => _peerTyping = false);
+        });
+        return;
+      }
       final message = Map<String, dynamic>.from(decoded);
       if (message['connection_id'] != widget.connectionId ||
           message['id'] is! String) {
@@ -443,6 +455,35 @@ class _ChatScreenState extends State<ChatScreen> {
                       },
                     ),
             ),
+            if (_peerTyping)
+              Container(
+                alignment: Alignment.centerLeft,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                color: colors.surfaceContainerLow,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 10,
+                      height: 10,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.5,
+                        color: colors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${widget.peerName} is typing…',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colors.onSurfaceVariant,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Container(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
               decoration: BoxDecoration(
@@ -625,12 +666,27 @@ class _ChatMessageBubble extends StatelessWidget {
             const SizedBox(height: 4),
             Align(
               alignment: Alignment.bottomRight,
-              child: Text(
-                '$time${isMine && isRead ? ' · Read' : ''}',
-                style: TextStyle(
-                  color: textColor.withValues(alpha: .72),
-                  fontSize: 10,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    time,
+                    style: TextStyle(
+                      color: textColor.withValues(alpha: .72),
+                      fontSize: 10,
+                    ),
+                  ),
+                  if (isMine) ...[
+                    const SizedBox(width: 4),
+                    Icon(
+                      isRead ? Icons.done_all_rounded : Icons.check_rounded,
+                      size: 14,
+                      color: isRead
+                          ? Colors.lightBlueAccent
+                          : textColor.withValues(alpha: .65),
+                    ),
+                  ],
+                ],
               ),
             ),
           ],

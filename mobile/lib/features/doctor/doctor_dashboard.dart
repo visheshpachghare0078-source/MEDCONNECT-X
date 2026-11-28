@@ -9,6 +9,7 @@ import '../../widgets/glass_components.dart';
 import '../../widgets/shared_widgets.dart';
 import '../chat/chat_screen.dart';
 import '../appointments/reschedule_time_picker.dart';
+import '../appointments/upcoming_appointment_banner.dart';
 import 'availability_screen.dart';
 import '../prescriptions/doctor_prescriptions_screen.dart';
 import '../records/doctor_records_screen.dart';
@@ -1012,15 +1013,12 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           ),
           const SizedBox(height: 16),
           if (_nextConfirmedAppointment != null)
-            Card(
-              color: Theme.of(context).colorScheme.primaryContainer,
-              child: ListTile(
-                leading: const Icon(Icons.notifications_active_outlined),
-                title: const Text('Your next visit'),
-                subtitle: Text(
-                  '${formatAppointmentTime(_nextConfirmedAppointment!['starts_at'] as String)} · ${_nextConfirmedAppointment!['patient_name']}',
-                ),
-              ),
+            UpcomingAppointmentBanner(
+              appointment: _nextConfirmedAppointment!,
+              isDoctor: true,
+              onJoinVideoCall: () => _joinVideoCall(_nextConfirmedAppointment!),
+              onReschedule: () =>
+                  _rescheduleAppointment(_nextConfirmedAppointment!),
             ),
           if (_appointments.isEmpty)
             const EmptyCard(
