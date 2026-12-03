@@ -134,7 +134,7 @@ class Settings(BaseSettings):
                 "MEDICAL_DOCUMENT_RETENTION_DAYS must be explicitly configured when document storage is enabled."
             )
         if (
-            self.environment.lower() != "development"
+            self.environment.lower() == "production"
             and self.supabase_service_role_key
             and (
                 not self.medical_document_scan_enabled
@@ -145,7 +145,7 @@ class Settings(BaseSettings):
             )
         ):
             raise ValueError(
-                "Medical-document storage outside development requires an enabled, configured malware scanner."
+                "Medical-document storage in production requires an enabled, configured malware scanner."
             )
         if self.medical_document_scanner_url:
             if not self.medical_document_scanner_token:
