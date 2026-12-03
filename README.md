@@ -1,117 +1,156 @@
 # MEDCONNECT X
 
-MEDCONNECT X is a healthcare communication and care-coordination platform for doctors and patients. The repository contains a modular-monolith FastAPI backend and Flutter app, including JWT-based account access, profiles, doctor verification, and patient-doctor connection workflows.
+**MEDCONNECT X** is an AI/ML-enabled healthcare communication and care-coordination platform that unifies **patients**, **doctors**, and **clinic administrators** into a single connected system—eliminating manual intake, fragmented messaging, and disconnected clinical workflows.
+
+> **Live Staging Deployment**
+> - **Backend API:** `https://medconnect-x-staging-api.onrender.com/api/v1` (Swagger docs at `/docs`)
+> - **Admin Portal:** `https://medconnect-x-staging-admin.onrender.com`
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    subgraph Clients["Client Applications"]
+        M["Flutter Mobile App\n(Patient & Doctor)"]
+        A["React Admin Portal\n(Operations & AI Telemetry)"]
+    end
+
+    subgraph Backend["FastAPI Modular Monolith (Render)"]
+        API["REST & WebSocket API\n(/api/v1)"]
+        AUTH["JWT Auth, RBAC & Admin MFA"]
+        CHAT["Realtime Chat Broker\n(Redis / In-Memory WS)"]
+        AI["AI / NLP / OCR / RAG\n(NLPEngine, LLMClient, ChromaDB)"]
+        ML["ML & Deep Learning\n(scikit-learn, PyTorch ANN/LSTM/CNN)"]
+        SAFE["Clinical Safety Engine\n(Vitals, Drug-Drug & Allergy Rules)"]
+    end
+
+    subgraph Data["Managed Infrastructure"]
+        DB["Supabase PostgreSQL\n(23 Tables via Alembic)"]
+        ST["Supabase Storage\n(Medical Docs & Profile Photos)"]
+        LLM["Gemini / OpenAI-Compatible LLM"]
+    end
+
+    M -->|HTTPS / WSS| API
+    A -->|HTTPS| API
+    API --> AUTH
+    API --> CHAT
+    API --> AI
+    API --> ML
+    API --> SAFE
+    AI --> LLM
+    API --> DB
+    API --> ST
+```
+
+---
+
+## AI-Assisted Clinical Workflow
+
+```mermaid
+sequenceDiagram
+    participant P as Patient (Mobile)
+    participant API as FastAPI + AI/Safety
+    participant D as Doctor (Mobile)
+    participant AD as Admin (Web)
+
+    P->>API: Natural language symptoms (EN / HI / MR)
+    API-->>P: Structured intake + missing-info prompts
+    P->>API: Log vitals (BP, HR, SpO2, Glucose)
+    API->>API: Z-score anomaly + range check
+    API-->>D: ClinicalAlert + patient timeline
+    D->>API: Check drug-drug & allergy safety
+    API-->>D: Interaction warnings & acknowledgement flag
+    D->>API: Generate & approve Clinical Summary
+    API-->>AD: Live aggregate AI & safety telemetry
+```
+
+---
+
+## AI, Machine Learning & Deep Learning Capabilities
+
+All AI/ML components are packaged behind explicit service boundaries with **doctor-in-the-loop** guardrails (decision support only, never autonomous diagnoses).
+
+| Domain | Module | Technique / Model | API Endpoint | UI Integration |
+|---|---|---|---|---|
+| **Multilingual Smart Intake** | `backend/app/ai/nlp_engine.py` | Symptom, severity, duration & allergy extraction across **English, Hindi & Marathi** | `POST /api/v1/ai/smart-intake` | `SmartIntakeModal` (Patient) |
+| **Clinical Copilot & LLM** | `backend/app/ai/llm_client.py` | Structured JSON synthesis via Gemini (`gemini-3.1-flash-lite`) / OpenAI-compatible client with heuristic fallback | `POST /api/v1/ai/synthetic-summary`, `/clinical-summaries` | `ClinicalCopilotModal` (Doctor approval) |
+| **Medical RAG Search** | `backend/app/ai/rag_engine.py` | **ChromaDB** vector store with chunking and patient-isolated metadata retrieval | `POST /api/v1/rag/knowledge-search` | Backend API |
+| **Lab Report OCR** | `backend/app/ai/ocr_engine.py` | Image preprocessing (`PIL` / `numpy`) + clinical lab parser (Hb, Glucose, HbA1c, Platelets, Creatinine, Cholesterol) | `POST /api/v1/ocr/analyze-lab-report` | `LabReportOcrModal` (Patient & Doctor) |
+| **Medication Safety** | `backend/app/safety/safety_engine.py` | Drug-drug interaction & allergy cross-reactivity rules | `POST /api/v1/safety/check-medications` | `MedicationSafetyModal` (Patient & Doctor) |
+| **Vital Anomaly Detection** | `backend/app/ml/predictive_analytics.py` | Baseline **Z-score** outlier detection (`z > 2.5`) + Framingham/ASCVD cardiovascular risk scoring | `GET /api/v1/patients/{id}/analytics/anomaly-detection` | `VitalsTrackerCard` (Patient) |
+| **ML Doctor Ranking** | `backend/app/ml/doctor_discovery_ranker.py` | **TF-IDF character n-grams** (`2–5`) + cosine similarity for spelling-tolerant doctor search | `GET /api/v1/doctors` | Patient Doctor Discovery |
+| **Clinical ML Pipeline** | `backend/app/ml/clinical_ml_pipeline.py` | **scikit-learn** supervised (LogReg, RF, GBDT, SVM, DT) & unsupervised (K-Means, DBSCAN, PCA) | `POST /api/v1/ml/train-and-evaluate`, `/ml/cluster-cohort` | Backend API |
+| **Deep Learning Risk** | `backend/app/ml/deep_learning_engine.py` | **PyTorch** `ClinicalANN` (tabular risk), `ClinicalLSTM` (bidirectional vitals sequence), `Clinical1DCNN` | `POST /api/v1/dl/evaluate-risk-ann`, `/dl/evaluate-vitals-sequence-lstm` | Backend API |
+
+---
+
+## Core Platform Features
+
+- **Accounts, RBAC & Security:** JWT authentication with token revocation, role-based access (`patient`, `doctor`, `admin`), admin TOTP MFA, rate limiting, and append-only audit logging.
+- **Verified Doctor Discovery:** Credential verification workflow (`pending` / `approved` / `rejected`), specialty quick-filters, profile modal (`DoctorProfileModal`), and recurring weekly availability slots.
+- **Care Connections & Appointments:** Patient-doctor connection requests, slot-based booking, upcoming appointment banner, reschedule proposals, and cancellation reasons.
+- **Real-Time Care Communication:** Authenticated WebSocket chat with Redis pub/sub broker (`RedisChatBroker` / `InMemoryChatBroker`), typing indicators, read/delivered receipts, and ZegoCloud video consultations.
+- **Medical Records & Prescriptions:** Structured health timeline, private document uploads, prescription tracking, and push notifications via Firebase.
+- **Admin Operations & Telemetry:** Live operations queue, doctor verification review, privacy request fulfillment (export/correction/deletion), and live AI/vitals/alert telemetry (`AIAnalyticsPanel`).
+
+---
 
 ## Technology Stack
 
-- Flutter and Dart for mobile applications
-- Python and FastAPI for the backend modular monolith
-- PostgreSQL through Supabase
-- SQLAlchemy and Pydantic
-- FastAPI-managed JWT authentication
-- Firebase Core, Firebase Admin, device-token registration, and generic care-event alerts
-- PyTorch, scikit-learn, and Hugging Face Transformers for isolated ML work
-- React or Next.js for the admin dashboard
-- Docker and Git/GitHub
+- **Mobile:** Flutter & Dart (`dio`, `file_picker`, `video_player`, `zego_uikit_prebuilt_call`)
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy, Alembic, Pydantic v2, Uvicorn
+- **AI / ML:** PyTorch, scikit-learn, NumPy, ChromaDB, Pillow, OpenAI/Gemini client
+- **Admin Web:** React, TypeScript, Vite
+- **Database & Storage:** PostgreSQL (Supabase), Supabase Storage
+- **Realtime & DevOps:** Redis (optional chat broker), Docker, Render, GitHub Actions
 
-## High-Level Architecture
-
-The repository is one project and one Git repository. The FastAPI backend is organized by responsibility and will remain a modular monolith initially. Flutter code is feature-oriented. ML experiments, datasets, and evaluation plans live under `ml/`; runtime inference components are packaged behind backend service boundaries. Supabase provides hosted PostgreSQL and platform services; no separate microservices are introduced at this stage.
+---
 
 ## Folder Structure
 
 ```text
-mobile/    Flutter application structure and mobile tests
-backend/   FastAPI modular monolith structure and backend tests
-ml/        Datasets, notebooks, training, inference, and evaluation
-admin/     Admin dashboard structure
-docs/      Architecture, API, database, security, ML, and development notes
+mobile/    Flutter mobile application (Patient & Doctor) and widget tests
+backend/   FastAPI modular monolith, AI/ML/safety engines, Alembic migrations, pytest suite
+ml/        Datasets, preprocessing notes, training experiments, and evaluation plans
+admin/     React + TypeScript admin portal and Vitest suite
+docs/      Architecture, API, database, security, AI/ML governance, and setup docs
 tests/     Cross-module integration and end-to-end test areas
-.github/   GitHub Actions workflow area
+.github/   GitHub Actions CI/CD workflows
 ```
 
-## Development Phases
+---
 
-1. Architecture
-2. Database design
-3. Backend foundation
-4. Flutter foundation
-5. Authentication
-6. Doctor/patient profiles
-7. Doctor-patient connections
-8. Appointments
-9. Chat and realtime communication
-10. Medical records
-11. Prescriptions and medications
-12. Notifications
-13. AI/ML features
-14. Admin dashboard
-15. Security and audit logging
-16. Testing
-17. Deployment
+## Local Setup & Testing
 
-For the prioritized delivery stages and production-readiness gate, see the
-[product roadmap](docs/roadmap.md).
-The [project progress scorecard](docs/project-progress.md) tracks the agreed
-95% secure startup pilot target and distinguishes repository delivery from
-hosted deployment evidence.
+See [docs/development/local-setup.md](docs/development/local-setup.md) for full environment setup (`.env` files, Supabase, Firebase, and Android setup).
 
-## Working as a Two-Developer Team
+### Run Test Suites
 
-Both developers work across the whole product rather than permanently dividing into frontend and backend roles. For each phase, agree on the contract first, make small vertical changes, review one another's work, and keep module boundaries explicit. Use feature branches and pull requests in this single repository. Pair on cross-cutting concerns such as authentication, data contracts, security, and integration tests.
+- **Backend (`90` tests):**
+  ```bash
+  cd backend
+  DATABASE_URL="sqlite:///:memory:" .venv/bin/pytest -q
+  ```
+- **Mobile (`38` tests + analyzer):**
+  ```bash
+  cd mobile
+  flutter analyze
+  flutter test
+  ```
+- **Admin (`3` tests + production build):**
+  ```bash
+  cd admin
+  npm test -- --run
+  npm run build
+  ```
 
-## Security Rules
+---
 
-- Never commit passwords, API keys, Supabase service-role keys, Firebase secrets, or real patient data.
-- Keep local secrets in ignored `.env` files; use the checked-in `.env.example` files only for variable names.
-- Use least-privilege credentials and server-side access for protected operations.
-- Treat medical data as sensitive and include auditability in feature design.
-- Do not place production credentials in Docker Compose, documentation, tests, or notebooks.
-- Review the [security threat model](docs/security/threat-model.md) and close its pilot gates before using real patient data.
-- Configure [abuse monitoring and ingress controls](docs/security/abuse-monitoring.md) in the actual hosting environment; repository examples do not prove deployed protections.
-- Review the [medical-document storage workflow](docs/security/medical-document-storage.md) before configuring its private bucket or using real files.
-- Use the [data lifecycle decision draft](docs/security/data-lifecycle.md) to settle retention, export, correction, deletion, and incident workflows before the pilot.
+## Documentation & Governance
 
-## Local Setup
-
-See [docs/development/local-setup.md](docs/development/local-setup.md) for the
-current backend, Supabase, Firebase, and Android emulator setup instructions.
-Keep local credentials in ignored `.env` files and keep the Firebase Admin
-service-account file under the ignored `backend/secrets/` directory.
-
-The API liveness check is available at
-`http://localhost:8000/api/v1/health`; `/api/v1/ready` checks the database
-connection for deployment readiness. The mobile app uses the backend's
-registration/login JWT flow; sign-out asks the backend to revoke the current access
-token and clears the local session immediately. Firebase Authentication and Supabase Auth are not
-used for app sign-in. Firebase push registration covers connection, appointment,
-chat, and prescription events. Foreground notices appear in-app; tapping a push
-opens the relevant dashboard section. Notification payloads omit message and
-medication details. The chat MVP supports text messages over accepted
-patient-doctor connections, authenticated WebSocket delivery, and polling
-fallback. The
-medical-records MVP stores patient-created text summaries, visible to their
-currently connected doctors. Patients can attach private PDF, JPEG, and PNG
-files from the mobile app; connected doctors can request short-lived download
-links. The pilot bucket, retention policy, and scheduled cleanup still need
-deployment configuration. Doctors can also
-record medication instructions for accepted care connections, and patients can
-review their prescription history. This is a record-keeping workflow, not an
-electronic prescribing or pharmacy integration. Use test data only.
-
-The first AI/ML feature is an experimental TF-IDF ranker for explicit doctor-name
-searches in the verified directory. It ranks names only, leaves the choice to the
-user, and does not interpret symptoms or provide clinical recommendations. No
-clinical prediction model is approved or integrated. Before starting another
-experiment, review the [AI/ML governance guide](docs/ai-ml/model-governance.md)
-and [dataset split instructions](ml/preprocessing/README.md).
-
-## Testing
-
-From the repository root, run the backend suite with
-`backend/.venv/bin/python -m pytest -q backend/tests`. Run administrator tests
-and build with `npm --prefix admin test` and `npm --prefix admin run build`.
-From `mobile/`, run `flutter analyze` and `flutter test`. GitHub Actions checks
-the backend, OpenAPI snapshot, SQLite migrations, admin tests/build, Flutter
-analysis/widget tests, and synthetic ML evaluation/drift. Cross-workflow API
-tests live under `backend/tests/`.
+- [Product Roadmap](docs/roadmap.md) & [Project Progress Scorecard](docs/project-progress.md)
+- [AI/ML Governance Guide](docs/ai-ml/model-governance.md) & [Dataset Split Instructions](ml/preprocessing/README.md)
+- [Security Threat Model](docs/security/threat-model.md) & [Abuse Monitoring](docs/security/abuse-monitoring.md)
+- [Medical Document Storage](docs/security/medical-document-storage.md) & [Data Lifecycle](docs/security/data-lifecycle.md)
