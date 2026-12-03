@@ -6,6 +6,7 @@ import '../../screens/video_call_screen.dart';
 import '../../services/medconnect_api.dart';
 import '../../theme/medconnect_design_system.dart';
 import '../../widgets/glass_components.dart';
+import '../../widgets/medication_safety_modal.dart';
 import '../../widgets/shared_widgets.dart';
 import '../chat/chat_screen.dart';
 import '../appointments/reschedule_time_picker.dart';
@@ -976,6 +977,21 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                               size: 18,
                             ),
                             label: const Text('Prescriptions'),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton.icon(
+                            onPressed: () => showDialog(
+                              context: context,
+                              builder: (_) => MedicationSafetyModal(
+                                api: widget.api,
+                                token: widget.token,
+                              ),
+                            ),
+                            icon: const Icon(
+                              Icons.medication_liquid_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Safety Check'),
                           ),
                         ],
                       ),

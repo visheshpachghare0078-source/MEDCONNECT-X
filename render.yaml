@@ -12,11 +12,11 @@ services:
       - key: ENVIRONMENT
         value: staging
       - key: DOCTOR_DISCOVERY_RANKING_ENABLED
-        value: "false"
+        value: "true"
       - key: AI_FEATURES_ENABLED
-        value: "false"
+        value: "true"
       - key: DL_INFERENCE_ENABLED
-        value: "false"
+        value: "true"
       - key: LLM_USER_RATE_LIMIT
         value: "10"
       - key: LLM_USER_RATE_WINDOW_SECONDS

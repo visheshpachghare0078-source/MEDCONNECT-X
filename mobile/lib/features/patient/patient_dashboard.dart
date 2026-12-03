@@ -9,6 +9,7 @@ import '../../widgets/profile_photo_avatar.dart';
 import '../../theme/medconnect_design_system.dart';
 import '../../widgets/glass_components.dart';
 import '../../widgets/medical_record_card.dart';
+import '../../widgets/medication_safety_modal.dart';
 import '../../widgets/prescription_card.dart';
 import '../../widgets/shared_widgets.dart';
 import '../appointments/appointment_cancellation_modal.dart';
@@ -1449,6 +1450,24 @@ class _PatientDashboardState extends State<PatientDashboard> {
                       api: widget.api,
                       token: widget.token,
                       onRecordSaved: _load,
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: 8),
+              ActionChip(
+                avatar: const Icon(
+                  Icons.medication_liquid_outlined,
+                  size: 16,
+                  color: MedConnectTokens.brand,
+                ),
+                label: const Text('Medication Safety'),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => MedicationSafetyModal(
+                      api: widget.api,
+                      token: widget.token,
                     ),
                   );
                 },
