@@ -79,7 +79,11 @@ class MedicalDocumentService:
 
         if not settings.medical_document_storage_configured:
             raise MedicalDocumentStorageError("Private document storage is not configured.")
-        if settings.environment.lower() == "production" or settings.medical_document_scan_enabled:
+        staging_scan_bypassed = (
+            settings.environment.lower() == "staging"
+            and not settings.medical_document_scan_enabled
+        )
+        if not staging_scan_bypassed:
             try:
                 MedicalDocumentScanner.scan(content)
             except MedicalDocumentMalwareDetectedError:

@@ -81,3 +81,86 @@ def test_http_scanner_wraps_network_errors(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(scanner_module, "urlopen", fake_urlopen)
     with pytest.raises(MedicalDocumentScanUnavailableError):
         MedicalDocumentScanner.scan(b"synthetic test bytes")
+
+
+def test_upload_bypasses_scan_only_when_staging_disables_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+    from app.services import medical_document_service as doc_svc_mod
+    from app.services.medical_document_service import MedicalDocumentService
+
+    class _DummySession:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def get(self, *_args: object) -> object:
+            return SimpleNamespace(id="rec-1", patient_id="pat-1")
+
+        def add(self, *_args: object) -> None:
+            return None
+
+        def commit(self) -> None:
+            return None
+
+        def refresh(self, *_args: object) -> None:
+            return None
+
+    monkeypatch.setattr(doc_svc_mod, "init_db", lambda: None)
+    monkeypatch.setattr(doc_svc_mod, "SessionLocal", lambda: _DummySession())
+    monkeypatch.setattr(MedicalDocumentService, "_authorized_record", classmethod(lambda *_a: None))
+    monkeypatch.setattr(doc_svc_mod.AuditService, "record", lambda *_a, **_kw: None)
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_service_role_key", "service-role-test")
+    monkeypatch.setattr(settings, "medical_document_scan_enabled", False)
+
+    scan_called = {"count": 0}
+    monkeypatch.setattr(
+        doc_svc_mod.MedicalDocumentScanner,
+        "scan",
+        staticmethod(lambda _b: scan_called.__setitem__("count", scan_called["count"] + 1)),
+    )
+    monkeypatch.setattr(
+        doc_svc_mod.MedicalDocumentStorage,
+        "upload",
+        staticmethod(lambda **_kw: None),
+    )
+
+    monkeypatch.setattr(settings, "environment", "staging")
+    patient = SimpleNamespace(id="pat-1", role="patient")
+    MedicalDocumentService.upload(
+        patient,  # type: ignore[arg-type]
+        medical_record_id="rec-1",
+        content_type="image/png",
+        content=b"\x89PNG\r\n\x1a\nsynthetic",
+    )
+    assert scan_called["count"] == 0
+
+    monkeypatch.setattr(settings, "environment", "production")
+    MedicalDocumentService.upload(
+        patient,  # type: ignore[arg-type]
+        medical_record_id="rec-1",
+        content_type="image/png",
+        content=b"\x89PNG\r\n\x1a\nsynthetic",
+    )
+    assert scan_called["count"] == 1
+
+    # Also verify production fails closed when scanner is unavailable
+    monkeypatch.undo()
+    monkeypatch.setattr(doc_svc_mod, "init_db", lambda: None)
+    monkeypatch.setattr(doc_svc_mod, "SessionLocal", lambda: _DummySession())
+    monkeypatch.setattr(MedicalDocumentService, "_authorized_record", classmethod(lambda *_a: None))
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_service_role_key", "service-role-test")
+    monkeypatch.setattr(settings, "medical_document_scan_enabled", False)
+    monkeypatch.setattr(settings, "medical_document_scanner_url", None)
+    monkeypatch.setattr(settings, "medical_document_scanner_host", None)
+    with pytest.raises(MedicalDocumentScanUnavailableError):
+        MedicalDocumentService.upload(
+            patient,  # type: ignore[arg-type]
+            medical_record_id="rec-1",
+            content_type="image/png",
+            content=b"\x89PNG\r\n\x1a\nsynthetic",
+        )

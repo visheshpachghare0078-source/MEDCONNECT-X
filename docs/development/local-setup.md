@@ -65,8 +65,29 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:8000/api
 ```
 
 If a Flutter/Gradle build is already running, wait for that invocation rather
-than starting another. For a physical Android device, use the Mac's LAN address
-instead. Use HTTPS for deployed environments.
+than starting another.
+
+### Physical Android device (LAN debug build)
+
+Debug builds default to `10.0.2.2` for the Android emulator. On a physical
+Android phone on the same Wi-Fi network as your Mac, pass the Mac's LAN IP via
+`--dart-define=API_BASE_URL`:
+
+1. Find your Mac's Wi-Fi LAN IP:
+   ```sh
+   ipconfig getifaddr en0
+   ```
+2. Start the backend bound to all interfaces (`0.0.0.0:8000`) so the phone can reach it:
+   ```sh
+   cd backend && .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+   ```
+3. Run the mobile app pointing to that LAN address:
+   ```sh
+   cd mobile
+   flutter run --dart-define=API_BASE_URL=http://<MAC_LAN_IP>:8000/api/v1
+   ```
+
+Release/deployed builds automatically default to the HTTPS staging API. Use HTTPS for all deployed environments.
 
 ## Firebase Messaging
 
