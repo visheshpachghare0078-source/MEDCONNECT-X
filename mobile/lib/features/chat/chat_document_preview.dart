@@ -207,41 +207,46 @@ class _ChatDocumentPreviewTileState extends State<ChatDocumentPreviewTile> {
       builder: (dialogContext) => Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.title ?? 'Medical Scan',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.title ?? 'Medical Scan',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                    IconButton(
+                      tooltip: 'Open in browser',
+                      icon: const Icon(Icons.open_in_new_rounded, color: Colors.white),
+                      onPressed: () {
+                        final uri = Uri.tryParse(url);
+                        if (uri != null) {
+                          launchUrl(uri, mode: LaunchMode.externalApplication);
+                        }
+                      },
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                      onPressed: () => Navigator.pop(dialogContext),
+                    ),
+                  ],
                 ),
-                IconButton(
-                  tooltip: 'Open in browser',
-                  icon: const Icon(Icons.open_in_new_rounded, color: Colors.white),
-                  onPressed: () {
-                    final uri = Uri.tryParse(url);
-                    if (uri != null) {
-                      launchUrl(uri, mode: LaunchMode.externalApplication);
-                    }
-                  },
-                ),
-                IconButton(
-                  tooltip: 'Close',
-                  icon: const Icon(Icons.close_rounded, color: Colors.white),
-                  onPressed: () => Navigator.pop(dialogContext),
-                ),
-              ],
-            ),
+              ),
             const SizedBox(height: 8),
             Flexible(
               child: ClipRRect(
@@ -281,6 +286,7 @@ class _ChatDocumentPreviewTileState extends State<ChatDocumentPreviewTile> {
               style: TextStyle(color: Colors.white70, fontSize: 12),
             ),
           ],
+        ),
         ),
       ),
     );
