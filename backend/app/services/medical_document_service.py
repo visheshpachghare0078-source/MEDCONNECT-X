@@ -79,19 +79,20 @@ class MedicalDocumentService:
 
         if not settings.medical_document_storage_configured:
             raise MedicalDocumentStorageError("Private document storage is not configured.")
-        try:
-            MedicalDocumentScanner.scan(content)
-        except MedicalDocumentMalwareDetectedError:
-            with SessionLocal() as session:
-                AuditService.record(
-                    session,
-                    actor_user_id=patient.id,
-                    action="medical_record_document.rejected_malware",
-                    resource_type="medical_record",
-                    resource_id=record_id,
-                )
-                session.commit()
-            raise
+        if settings.environment.lower() == "production" or settings.medical_document_scan_enabled:
+            try:
+                MedicalDocumentScanner.scan(content)
+            except MedicalDocumentMalwareDetectedError:
+                with SessionLocal() as session:
+                    AuditService.record(
+                        session,
+                        actor_user_id=patient.id,
+                        action="medical_record_document.rejected_malware",
+                        resource_type="medical_record",
+                        resource_id=record_id,
+                    )
+                    session.commit()
+                raise
         MedicalDocumentStorage.upload(
             storage_key=storage_key,
             content=content,

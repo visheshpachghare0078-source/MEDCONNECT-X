@@ -170,13 +170,27 @@ class _SmartIntakeModalState extends State<SmartIntakeModal> {
               TextField(
                 controller: _controller,
                 maxLines: 3,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
                 decoration: InputDecoration(
                   hintText: 'e.g., "I have a severe headache and mild fever since yesterday" or "मुझे कल से सर दर्द है"',
+                  hintStyle: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                   filled: true,
-                  fillColor: Colors.white.withValues(alpha: 0.7),
+                  fillColor: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerHighest
+                      .withValues(alpha: 0.45),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
+                    borderSide: BorderSide(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .outline
+                          .withValues(alpha: 0.4),
+                    ),
                   ),
                 ),
               ),

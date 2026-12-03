@@ -168,29 +168,34 @@ class _AppointmentCancellationModalState
                 ),
               ],
               const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Keep Appointment'),
-                  ),
-                  const SizedBox(width: 10),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: colors.error,
-                      foregroundColor: colors.onError,
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Keep Appointment'),
                     ),
-                    onPressed: () {
-                      final reason = isOther &&
-                              _customReasonController.text.trim().isNotEmpty
-                          ? _customReasonController.text.trim()
-                          : _selectedReason;
-                      Navigator.pop(context, reason);
-                    },
-                    child: const Text('Confirm Cancellation'),
-                  ),
-                ],
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: colors.error,
+                        foregroundColor: colors.onError,
+                      ),
+                      onPressed: () {
+                        final reason = isOther &&
+                                _customReasonController.text.trim().isNotEmpty
+                            ? _customReasonController.text.trim()
+                            : _selectedReason;
+                        Navigator.pop(context, reason);
+                      },
+                      child: const Text('Confirm Cancellation'),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
