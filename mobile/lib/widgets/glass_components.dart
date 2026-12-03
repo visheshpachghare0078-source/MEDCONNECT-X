@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -42,26 +43,31 @@ class _GlassCardState extends State<GlassCard> {
     final useBlur = widget.blur && !reduceEffects;
     final radius = BorderRadius.circular(widget.borderRadius);
     final tint = widget.tint ?? scheme.surface;
+    final pressed = _pressed && !reduceEffects;
     Widget surface = RepaintBoundary(
-      child: Container(
+      child: AnimatedContainer(
+        duration: reduceEffects ? Duration.zero : MedConnectTokens.fast,
+        curve: MedConnectTokens.appleSpring,
         decoration: BoxDecoration(
           borderRadius: radius,
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              (isDark ? scheme.primary : Colors.white).withValues(
-                alpha: isDark ? .28 : .88,
+              (isDark ? Colors.white : Colors.white).withValues(
+                alpha: isDark ? (pressed ? .32 : .24) : (pressed ? .96 : .90),
               ),
-              scheme.outline.withValues(alpha: isDark ? .30 : .18),
+              scheme.outline.withValues(alpha: isDark ? .26 : .22),
             ],
           ),
-          boxShadow: const [
+          boxShadow: [
             BoxShadow(
-              color: MedConnectTokens.shadow,
-              blurRadius: 26,
+              color: MedConnectTokens.shadow.withValues(
+                alpha: pressed ? .10 : .15,
+              ),
+              blurRadius: pressed ? 16 : 28,
               spreadRadius: -4,
-              offset: Offset(0, 10),
+              offset: Offset(0, pressed ? 5 : 12),
             ),
           ],
         ),
@@ -91,8 +97,16 @@ class _GlassCardState extends State<GlassCard> {
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
-                        tint.withValues(alpha: reduceEffects ? 1 : .93),
-                        tint.withValues(alpha: reduceEffects ? 1 : .76),
+                        tint.withValues(
+                          alpha: reduceEffects
+                              ? 1
+                              : (useBlur ? (isDark ? .70 : .78) : .92),
+                        ),
+                        tint.withValues(
+                          alpha: reduceEffects
+                              ? 1
+                              : (useBlur ? (isDark ? .52 : .60) : .78),
+                        ),
                       ],
                     ),
                     borderRadius: radius,
@@ -108,11 +122,13 @@ class _GlassCardState extends State<GlassCard> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          Colors.white.withValues(alpha: isDark ? .16 : .42),
-                          Colors.white.withValues(alpha: isDark ? .035 : .08),
+                          Colors.white.withValues(
+                            alpha: isDark ? .18 : (pressed ? .52 : .44),
+                          ),
+                          Colors.white.withValues(alpha: isDark ? .04 : .10),
                           Colors.transparent,
                         ],
-                        stops: const [0, .25, 1],
+                        stops: const [0, .28, 1],
                       ),
                     ),
                   ),
@@ -132,17 +148,10 @@ class _GlassCardState extends State<GlassCard> {
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
         child: AnimatedScale(
-          scale: _pressed && !reduceEffects ? .992 : 1,
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutBack,
-          child: Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, .001)
-              ..rotateX(_pressed && !reduceEffects ? .008 : 0)
-              ..rotateY(_pressed && !reduceEffects ? -.008 : 0),
-            child: surface,
-          ),
+          scale: pressed ? .975 : 1,
+          duration: reduceEffects ? Duration.zero : MedConnectTokens.fast,
+          curve: MedConnectTokens.appleSpring,
+          child: surface,
         ),
       );
     }
@@ -150,7 +159,7 @@ class _GlassCardState extends State<GlassCard> {
   }
 }
 
-class GlassButton extends StatelessWidget {
+class GlassButton extends StatefulWidget {
   const GlassButton({
     required this.label,
     required this.onPressed,
@@ -162,18 +171,42 @@ class GlassButton extends StatelessWidget {
   final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => FilledButton.icon(
-    onPressed: onPressed,
-    icon: icon == null ? const SizedBox.shrink() : Icon(icon),
-    label: Text(label),
-    style: FilledButton.styleFrom(
-      minimumSize: const Size(MedConnectTokens.touchTarget, 52),
-      elevation: 0,
-      backgroundColor: Theme.of(context).colorScheme.primary
-          .withValues(alpha: .92),
-      shape: const StadiumBorder(),
-    ),
-  );
+  State<GlassButton> createState() => _GlassButtonState();
+}
+
+class _GlassButtonState extends State<GlassButton> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Listener(
+      onPointerDown: widget.onPressed == null
+          ? null
+          : (_) => setState(() => _pressed = true),
+      onPointerUp: (_) => setState(() => _pressed = false),
+      onPointerCancel: (_) => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed && !reduceMotion ? .965 : 1,
+        duration: reduceMotion ? Duration.zero : MedConnectTokens.fast,
+        curve: MedConnectTokens.appleSpring,
+        child: FilledButton.icon(
+          onPressed: widget.onPressed,
+          icon: widget.icon == null
+              ? const SizedBox.shrink()
+              : Icon(widget.icon),
+          label: Text(widget.label),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(MedConnectTokens.touchTarget, 52),
+            elevation: 0,
+            backgroundColor: Theme.of(context).colorScheme.primary
+                .withValues(alpha: .92),
+            shape: const StadiumBorder(),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -363,18 +396,18 @@ class _EntranceAnimationState extends State<EntranceAnimation>
     vsync: this,
     duration: MedConnectTokens.normal,
   );
-  late final Animation<double> _opacity = CurvedAnimation(
+  late final Animation<double> _progress = CurvedAnimation(
     parent: _controller,
-    curve: MedConnectTokens.easeOut,
+    curve: MedConnectTokens.appleSpring,
   );
-  late final Animation<double> _visibility = Tween<double>(
-    begin: .96,
+  late final Animation<double> _scale = Tween<double>(
+    begin: .975,
     end: 1,
-  ).animate(_opacity);
+  ).animate(_progress);
   late final Animation<Offset> _offset = Tween<Offset>(
-    begin: const Offset(0, .012),
+    begin: const Offset(0, .035),
     end: Offset.zero,
-  ).animate(_opacity);
+  ).animate(_progress);
 
   @override
   void didChangeDependencies() {
@@ -382,7 +415,7 @@ class _EntranceAnimationState extends State<EntranceAnimation>
     if (MediaQuery.disableAnimationsOf(context)) {
       _controller.value = 1;
     } else if (!_controller.isAnimating && !_controller.isCompleted) {
-      final delay = Duration(milliseconds: widget.index.clamp(0, 8) * 20);
+      final delay = Duration(milliseconds: widget.index.clamp(0, 8) * 35);
       Future<void>.delayed(delay, () {
         if (mounted && !_controller.isCompleted) _controller.forward();
       });
@@ -397,8 +430,11 @@ class _EntranceAnimationState extends State<EntranceAnimation>
 
   @override
   Widget build(BuildContext context) => FadeTransition(
-    opacity: _visibility,
-    child: SlideTransition(position: _offset, child: widget.child),
+    opacity: _progress,
+    child: SlideTransition(
+      position: _offset,
+      child: ScaleTransition(scale: _scale, child: widget.child),
+    ),
   );
 }
 
@@ -423,7 +459,7 @@ class _ShimmerSkeletonState extends State<ShimmerSkeleton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: MedConnectTokens.slow,
+    duration: MedConnectTokens.shimmerDuration,
   );
 
   @override
@@ -433,7 +469,7 @@ class _ShimmerSkeletonState extends State<ShimmerSkeleton>
       _controller.stop();
       _controller.value = .5;
     } else if (!_controller.isAnimating) {
-      _controller.repeat(reverse: true);
+      _controller.repeat();
     }
   }
 
@@ -446,23 +482,31 @@ class _ShimmerSkeletonState extends State<ShimmerSkeleton>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: _controller,
-        builder: (context, _) => Container(
-          width: widget.width,
-          height: widget.height,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(widget.borderRadius),
-            gradient: LinearGradient(
-              colors: [
-                scheme.outline.withValues(alpha: .20),
-                scheme.primary.withValues(alpha: .12 + _controller.value * .08),
-                scheme.outline.withValues(alpha: .20),
-              ],
+        builder: (context, _) {
+          final sweep = -1.6 + 3.2 * _controller.value;
+          return Container(
+            width: widget.width,
+            height: widget.height,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(widget.borderRadius),
+              gradient: LinearGradient(
+                begin: Alignment(sweep - 0.8, -0.3),
+                end: Alignment(sweep + 0.8, 0.3),
+                colors: [
+                  scheme.outline.withValues(alpha: isDark ? .18 : .22),
+                  scheme.primary.withValues(alpha: isDark ? .20 : .15),
+                  Colors.white.withValues(alpha: isDark ? .12 : .42),
+                  scheme.outline.withValues(alpha: isDark ? .18 : .22),
+                ],
+                stops: const [0.0, 0.42, 0.52, 1.0],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -554,24 +598,34 @@ class _WellnessBackdropState extends State<WellnessBackdrop>
             child: AnimatedBuilder(
               animation: _controller,
               builder: (context, _) {
-                final t = _controller.value * 2 * 3.141592653589793;
+                final t = _controller.value * 2 * math.pi;
                 return Stack(
                   fit: StackFit.expand,
                   children: [
                     Positioned(
-                      left: -90 + 38 * (1 + _sin(t)),
-                      top: 35 + 50 * _cos(t),
+                      left: -70 + 48 * math.sin(t),
+                      top: 24 + 44 * math.cos(t),
                       child: _GlowBlob(
-                        color: scheme.primary.withValues(alpha: .10),
-                        size: 240,
+                        color: scheme.primary.withValues(alpha: .13),
+                        size: 260,
                       ),
                     ),
                     Positioned(
-                      right: -110 + 34 * _cos(t * .8),
-                      bottom: 50 + 45 * _sin(t * .8),
+                      right: -95 + 42 * math.cos(t * .85),
+                      bottom: 40 + 50 * math.sin(t * .85),
                       child: _GlowBlob(
-                        color: scheme.secondary.withValues(alpha: .08),
-                        size: 270,
+                        color: scheme.secondary.withValues(alpha: .10),
+                        size: 290,
+                      ),
+                    ),
+                    Positioned(
+                      left: 60 + 36 * math.cos(t * 1.15),
+                      bottom: 180 + 32 * math.sin(t * 1.15),
+                      child: _GlowBlob(
+                        color: MedConnectTokens.accentBlue.withValues(
+                          alpha: .08,
+                        ),
+                        size: 210,
                       ),
                     ),
                   ],
@@ -584,9 +638,6 @@ class _WellnessBackdropState extends State<WellnessBackdrop>
       ),
     );
   }
-
-  double _sin(double value) => (value + 1) / 2;
-  double _cos(double value) => (1 - value) / 2;
 }
 
 bool _reduceGlassEffects(BuildContext context) =>

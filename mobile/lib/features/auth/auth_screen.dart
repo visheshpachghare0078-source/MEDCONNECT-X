@@ -392,7 +392,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 440),
                   child: GlassCard(
-                    blur: false,
+                    blur: true,
                     tint: Colors.white,
                     borderRadius: 32,
                     padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),

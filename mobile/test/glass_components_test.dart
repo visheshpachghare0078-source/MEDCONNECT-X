@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:medconnect_mobile/theme/medconnect_design_system.dart';
 import 'package:medconnect_mobile/widgets/glass_components.dart';
+import 'package:medconnect_mobile/widgets/shared_widgets.dart';
 
 void main() {
   testWidgets('glass surfaces skip blur in high-contrast mode', (tester) async {
@@ -145,5 +146,67 @@ void main() {
       ),
     );
     expect(fade.opacity.value, 1);
+  });
+
+  testWidgets('floating dashboard tabs and app bar apply glass blur and fallback', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildMedConnectTheme(brightness: Brightness.light),
+        home: DefaultTabController(
+          length: 2,
+          child: Scaffold(
+            appBar: DashboardAppBar(
+              user: const {'id': 'u1', 'full_name': 'Alex Rivera'},
+              onRefresh: () {},
+              onSignOut: () {},
+            ),
+            body: WellnessBackdrop(
+              child: Center(
+                child: GlassButton(label: 'Continue', onPressed: () {}),
+              ),
+            ),
+            bottomNavigationBar: const DashboardTabs(
+              tabs: [
+                Tab(icon: Icon(Icons.home_rounded), text: 'Home'),
+                Tab(icon: Icon(Icons.event_rounded), text: 'Visits'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(BackdropFilter), findsNWidgets(2));
+    expect(find.text('Continue'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(highContrast: true),
+        child: MaterialApp(
+          theme: buildMedConnectTheme(brightness: Brightness.dark),
+          home: DefaultTabController(
+            length: 2,
+            child: Scaffold(
+              appBar: DashboardAppBar(
+                user: const {'id': 'u1', 'full_name': 'Alex Rivera'},
+                onRefresh: () {},
+                onSignOut: () {},
+              ),
+              bottomNavigationBar: const DashboardTabs(
+                tabs: [
+                  Tab(icon: Icon(Icons.home_rounded), text: 'Home'),
+                  Tab(icon: Icon(Icons.event_rounded), text: 'Visits'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

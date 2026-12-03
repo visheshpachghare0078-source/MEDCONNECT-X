@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 import '../theme/medconnect_design_system.dart';
@@ -51,28 +53,44 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
     final userId = user['id'] as String? ?? '';
     final photoUrl = user['photo_url'] as String?;
     final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'U';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final reduceEffects =
         MediaQuery.highContrastOf(context) ||
         MediaQuery.disableAnimationsOf(context);
     final surface = Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
           colors: [
-            Theme.of(context).colorScheme.surface
-                .withValues(alpha: reduceEffects ? 1 : .96),
-            Theme.of(context).colorScheme.primaryContainer
-                .withValues(alpha: reduceEffects ? 1 : .24),
+            Theme.of(context).colorScheme.surface.withValues(
+              alpha: reduceEffects ? 1 : (isDark ? .74 : .82),
+            ),
+            Theme.of(context).colorScheme.primaryContainer.withValues(
+              alpha: reduceEffects ? 1 : (isDark ? .20 : .26),
+            ),
           ],
         ),
         border: Border(
           bottom: BorderSide(
-            color: Theme.of(context).colorScheme.outline.withValues(alpha: .4),
+            color: (isDark ? Colors.white : Theme.of(context).colorScheme.outline)
+                .withValues(alpha: isDark ? .14 : .42),
           ),
         ),
       ),
     );
     return AppBar(
-      flexibleSpace: surface,
+      flexibleSpace: reduceEffects
+          ? surface
+          : ClipRect(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(
+                  sigmaX: MedConnectTokens.blurSoft,
+                  sigmaY: MedConnectTokens.blurSoft,
+                ),
+                child: surface,
+              ),
+            ),
       titleSpacing: 18,
       title: Row(
         children: [
@@ -176,46 +194,52 @@ class DashboardTabs extends StatelessWidget {
     final reduceEffects =
         MediaQuery.highContrastOf(context) ||
         MediaQuery.disableAnimationsOf(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = Theme.of(context).colorScheme;
-    final surface = Container(
+    const radius = BorderRadius.all(Radius.circular(28));
+    final bar = Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            colors.surface.withValues(alpha: reduceEffects ? 1 : .98),
+            colors.surface.withValues(
+              alpha: reduceEffects ? 1 : (isDark ? .70 : .80),
+            ),
             Color.alphaBlend(
-              colors.primaryContainer.withValues(alpha: .18),
+              colors.primaryContainer.withValues(alpha: .20),
               colors.surface,
-            ).withValues(alpha: reduceEffects ? 1 : .92),
+            ).withValues(alpha: reduceEffects ? 1 : (isDark ? .56 : .68)),
           ],
         ),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(
-          top: BorderSide(
-            color: colors.outline.withValues(alpha: .55),
-            width: 1,
+        borderRadius: radius,
+        border: Border.all(
+          color: (isDark ? Colors.white : Colors.white).withValues(
+            alpha: reduceEffects ? .45 : (isDark ? .18 : .76),
           ),
+          width: 1,
         ),
-        boxShadow: const [
-          BoxShadow(
-            color: MedConnectTokens.shadow,
-            blurRadius: 16,
-            offset: Offset(0, -5),
-          ),
-        ],
       ),
       child: TabBar(
         tabs: tabs,
         isScrollable: false,
+        dividerColor: Colors.transparent,
         indicatorSize: TabBarIndicatorSize.tab,
-        indicator: BoxDecoration(
-          color: colors.primary.withValues(alpha: .14),
-          borderRadius: BorderRadius.circular(16),
+        indicatorPadding: const EdgeInsets.symmetric(
+          horizontal: 2,
+          vertical: 2,
         ),
-        splashBorderRadius: BorderRadius.circular(16),
-        padding: const EdgeInsets.fromLTRB(5, 5, 5, 4),
-        labelPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 5),
+        indicator: BoxDecoration(
+          color: colors.primary.withValues(alpha: .15),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: colors.primary.withValues(alpha: .22),
+            width: 0.8,
+          ),
+        ),
+        splashBorderRadius: BorderRadius.circular(22),
+        padding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
         labelColor: colors.primary,
         unselectedLabelColor: colors.onSurfaceVariant,
         labelStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
@@ -227,10 +251,34 @@ class DashboardTabs extends StatelessWidget {
     );
     return SafeArea(
       top: false,
-      child: RepaintBoundary(
-        child: ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-          child: surface,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        child: RepaintBoundary(
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              borderRadius: radius,
+              boxShadow: [
+                BoxShadow(
+                  color: MedConnectTokens.shadow,
+                  blurRadius: 24,
+                  spreadRadius: -4,
+                  offset: Offset(0, 10),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: reduceEffects
+                  ? bar
+                  : BackdropFilter(
+                      filter: ImageFilter.blur(
+                        sigmaX: MedConnectTokens.blurSoft,
+                        sigmaY: MedConnectTokens.blurSoft,
+                      ),
+                      child: bar,
+                    ),
+            ),
+          ),
         ),
       ),
     );

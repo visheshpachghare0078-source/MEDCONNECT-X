@@ -52,7 +52,7 @@ services:
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
     ports:
-      - "${API_BIND_ADDRESS:-0.0.0.0}:8000:8000"
+      - "${API_BIND_ADDRESS:-0.0.0.0}:${API_HOST_PORT:-8000}:8000"
     depends_on:
       postgres:
         condition: service_healthy

@@ -36,12 +36,15 @@ abstract final class MedConnectTokens {
   static const elevationRaised = 26.0;
   static const shadow = Color(0x26173b52);
 
-  static const fast = Duration(milliseconds: 150);
-  static const normal = Duration(milliseconds: 300);
-  static const slow = Duration(milliseconds: 500);
-  static const backgroundDrift = Duration(seconds: 28);
+  static const fast = Duration(milliseconds: 160);
+  static const normal = Duration(milliseconds: 340);
+  static const slow = Duration(milliseconds: 560);
+  static const shimmerDuration = Duration(milliseconds: 1400);
+  static const backgroundDrift = Duration(seconds: 26);
   static const easeOut = Curves.easeOutCubic;
   static const easeInOut = Curves.easeInOutCubic;
+  static const appleSpring = Cubic(0.22, 1.0, 0.36, 1.0);
+  static const appleBounce = Cubic(0.34, 1.56, 0.64, 1.0);
 }
 
 ThemeData buildMedConnectTheme({required Brightness brightness}) {
@@ -240,8 +243,8 @@ ThemeData buildMedConnectTheme({required Brightness brightness}) {
   );
 }
 
-/// Short fade and horizontal drift for route changes; accessibility motion
-/// preferences return the new screen immediately.
+/// Apple-inspired fluid push, scale, and fade for route changes; accessibility
+/// motion preferences return the new screen immediately.
 class MedConnectPageTransitionsBuilder extends PageTransitionsBuilder {
   const MedConnectPageTransitionsBuilder();
 
@@ -257,17 +260,21 @@ class MedConnectPageTransitionsBuilder extends PageTransitionsBuilder {
 
     final progress = CurvedAnimation(
       parent: animation,
-      curve: MedConnectTokens.easeOut,
+      curve: MedConnectTokens.appleSpring,
       reverseCurve: Curves.easeInCubic,
     );
     final offset = Tween<Offset>(
-      begin: const Offset(.025, 0),
+      begin: const Offset(.055, 0),
       end: Offset.zero,
     ).animate(progress);
+    final scale = Tween<double>(begin: .982, end: 1.0).animate(progress);
 
     return FadeTransition(
       opacity: progress,
-      child: SlideTransition(position: offset, child: child),
+      child: SlideTransition(
+        position: offset,
+        child: ScaleTransition(scale: scale, child: child),
+      ),
     );
   }
 }

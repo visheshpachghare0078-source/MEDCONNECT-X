@@ -41,8 +41,9 @@ flutter run \
 ```
 
 The Android `--dart-define` can be omitted when using the emulator because that
-is the debug default. For a physical Android device, pass the development
-computer's LAN address with `--dart-define=API_BASE_URL=http://<computer-lan-ip>:8000/api/v1`.
+is the debug default. For a physical Android device, connect it to the same
+Wi-Fi network as the development computer and pass the computer's LAN address
+with `--dart-define=API_BASE_URL=http://<computer-lan-ip>:8000/api/v1`.
 Use HTTPS for deployed environments; release builds default to the staging API
 unless `API_BASE_URL` is supplied at build time.
 
