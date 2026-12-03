@@ -70,68 +70,89 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
       builder: (dialogCtx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Record Vital Sign'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                initialValue: vitalType,
-                decoration: const InputDecoration(
-                  labelText: 'Measurement Type',
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: vitalType,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Measurement Type',
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'heart_rate',
+                      child: Text(
+                        'Heart Rate (bpm)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'bp_systolic',
+                      child: Text(
+                        'Systolic BP (mmHg)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'bp_diastolic',
+                      child: Text(
+                        'Diastolic BP (mmHg)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'sp_o2',
+                      child: Text(
+                        'Oxygen Saturation (%)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'blood_glucose',
+                      child: Text(
+                        'Blood Glucose (mg/dL)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'temperature',
+                      child: Text(
+                        'Temperature (°F)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) {
+                      setDialogState(() {
+                        vitalType = val;
+                        unit = switch (val) {
+                          'heart_rate' => 'bpm',
+                          'bp_systolic' || 'bp_diastolic' => 'mmHg',
+                          'sp_o2' => '%',
+                          'blood_glucose' => 'mg/dL',
+                          'temperature' => '°F',
+                          _ => '',
+                        };
+                      });
+                    }
+                  },
                 ),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'heart_rate',
-                    child: Text('Heart Rate (bpm)'),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: valueController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
                   ),
-                  DropdownMenuItem(
-                    value: 'bp_systolic',
-                    child: Text('Systolic BP (mmHg)'),
+                  decoration: InputDecoration(
+                    labelText: 'Value ($unit)',
+                    border: const OutlineInputBorder(),
                   ),
-                  DropdownMenuItem(
-                    value: 'bp_diastolic',
-                    child: Text('Diastolic BP (mmHg)'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'sp_o2',
-                    child: Text('Oxygen Saturation (%)'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'blood_glucose',
-                    child: Text('Blood Glucose (mg/dL)'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'temperature',
-                    child: Text('Temperature (°F)'),
-                  ),
-                ],
-                onChanged: (val) {
-                  if (val != null) {
-                    setDialogState(() {
-                      vitalType = val;
-                      unit = switch (val) {
-                        'heart_rate' => 'bpm',
-                        'bp_systolic' || 'bp_diastolic' => 'mmHg',
-                        'sp_o2' => '%',
-                        'blood_glucose' => 'mg/dL',
-                        'temperature' => '°F',
-                        _ => '',
-                      };
-                    });
-                  }
-                },
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: valueController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
                 ),
-                decoration: InputDecoration(
-                  labelText: 'Value ($unit)',
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
           actions: [
             TextButton(
