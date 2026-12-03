@@ -274,7 +274,11 @@ class _DoctorSlotBookingModalState extends State<DoctorSlotBookingModal> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          Row(
+                          const SizedBox(height: 2),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
                                 widget.specialty ?? 'Verified Doctor',
@@ -282,7 +286,6 @@ class _DoctorSlotBookingModalState extends State<DoctorSlotBookingModal> {
                                   color: colors.onSurfaceVariant,
                                 ),
                               ),
-                              const SizedBox(width: 6),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 6,
