@@ -70,12 +70,13 @@ sequenceDiagram
 
 ## AI, Machine Learning & Deep Learning Capabilities
 
-All AI/ML components are packaged behind explicit service boundaries with **doctor-in-the-loop** guardrails (decision support only, never autonomous diagnoses).
+Clinical AI/ML components are packaged behind explicit service boundaries and are not autonomous diagnoses. The **AI Care Navigator** is limited to non-clinical app help; it does not provide medical advice.
 
 | Domain | Module | Technique / Model | API Endpoint | UI Integration |
 |---|---|---|---|---|
 | **Multilingual Smart Intake** | `backend/app/ai/nlp_engine.py` | Symptom, severity, duration & allergy extraction across **English, Hindi & Marathi** | `POST /api/v1/ai/smart-intake` | `SmartIntakeModal` (Patient) |
 | **Clinical Copilot & LLM** | `backend/app/ai/llm_client.py` | Structured JSON synthesis via Gemini (`gemini-3.1-flash-lite`) / OpenAI-compatible client with heuristic fallback | `POST /api/v1/ai/synthetic-summary`, `/clinical-summaries` | `ClinicalCopilotModal` (Doctor approval) |
+| **AI Care Navigator** | `backend/app/ai/care_navigator.py` + `backend/app/ai/llm_client.py` | Keyword retrieval over reviewed app-help guides, with grounded Gemini/OpenAI-compatible answers; no patient-record retrieval | `POST /api/v1/ai/care-navigator/chat` | Patient dashboard → AI Care Navigator |
 | **Medical RAG Search** | `backend/app/ai/rag_engine.py` | **ChromaDB** vector store with chunking and patient-isolated metadata retrieval | `POST /api/v1/rag/knowledge-search` | Backend API |
 | **Lab Report OCR** | `backend/app/ai/ocr_engine.py` | Image preprocessing (`PIL` / `numpy`) + clinical lab parser (Hb, Glucose, HbA1c, Platelets, Creatinine, Cholesterol) | `POST /api/v1/ocr/analyze-lab-report` | `LabReportOcrModal` (Patient & Doctor) |
 | **Medication Safety** | `backend/app/safety/safety_engine.py` | Drug-drug interaction & allergy cross-reactivity rules | `POST /api/v1/safety/check-medications` | `MedicationSafetyModal` (Patient & Doctor) |

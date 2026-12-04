@@ -20,6 +20,7 @@ import '../doctor/doctor_profile_modal.dart';
 import '../appointments/reschedule_time_picker.dart';
 import '../privacy/privacy_request_screen.dart';
 import '../settings/preferences_screen.dart';
+import 'care_navigator_screen.dart';
 import 'lab_report_ocr_modal.dart';
 import 'medical_timeline_modal.dart';
 import 'request_category_modal.dart';
@@ -805,6 +806,19 @@ class _PatientDashboardState extends State<PatientDashboard>
     }
   }
 
+  Future<void> _openCareNavigator() async {
+    final destination = await Navigator.of(context).push<int>(
+      MaterialPageRoute<int>(
+        builder: (_) => CareNavigatorScreen(
+          api: widget.api,
+          token: widget.token,
+          onOpenTab: (index) => Navigator.of(context).pop(index),
+        ),
+      ),
+    );
+    if (destination != null && mounted) _tabController.animateTo(destination);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -879,6 +893,25 @@ class _PatientDashboardState extends State<PatientDashboard>
             title: 'Find care that fits you',
             subtitle:
                 'Connect with verified doctors and keep your care team close.',
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              onTap: _openCareNavigator,
+              leading: CircleAvatar(
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                foregroundColor: Theme.of(context).colorScheme.primary,
+                child: const Icon(Icons.auto_awesome_rounded),
+              ),
+              title: const Text(
+                'Ask the AI Care Navigator',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: const Text(
+                'Get help finding app features and care workflows',
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+            ),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<int?>(

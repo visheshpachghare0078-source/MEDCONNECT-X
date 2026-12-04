@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     llm_base_url: str | None = None
     llm_model_name: str = "gemini-3.1-flash-lite"
     ai_features_enabled: bool = False
+    care_navigator_enabled: bool = False
     dl_inference_enabled: bool = False
     llm_timeout_seconds: int = Field(default=30, ge=1, le=120)
     llm_max_input_chars: int = Field(default=12000, ge=100, le=100000)
