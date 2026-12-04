@@ -43,7 +43,7 @@ services:
       - key: PROFILE_PHOTOS_BUCKET
         value: profile-photos
       - key: MEDICAL_DOCUMENT_RETENTION_DAYS
-        value: "0"
+        value: "30"
       - key: MEDICAL_DOCUMENT_SCAN_ENABLED
         value: "false"
       - key: MEDICAL_DOCUMENT_SCANNER_HOST
