@@ -32,6 +32,7 @@ from app.ml.request_category_data import REQUEST_CATEGORIES
 REQUIRED_COLUMNS = {
     "example_id",
     "deidentified_text",
+    "source_type",
     "approved_for_ml",
     "permitted_use",
     "reviewer_a_id",
@@ -45,6 +46,7 @@ REQUIRED_COLUMNS = {
 }
 ALLOWED_LABELS = set(REQUEST_CATEGORIES)
 ALLOWED_PERMITTED_USE = {"train_and_evaluation"}
+ALLOWED_SOURCE_TYPES = {"synthetic", "approved_deidentified"}
 
 
 def _new_model() -> Pipeline:
@@ -70,11 +72,17 @@ def _load_rows(path: Path) -> list[dict[str, str]]:
         raise ValueError("The input CSV has no labeled examples.")
 
     seen_ids: set[str] = set()
+    source_types: set[str] = set()
     for row_number, row in enumerate(rows, start=2):
         example_id = row["example_id"].strip()
         if not example_id or example_id in seen_ids:
             raise ValueError(f"Row {row_number} has a missing or duplicate example_id.")
         seen_ids.add(example_id)
+
+        source_type = row["source_type"].strip().lower()
+        if source_type not in ALLOWED_SOURCE_TYPES:
+            raise ValueError(f"Row {row_number} has an unsupported source_type.")
+        source_types.add(source_type)
 
         if row["approved_for_ml"].strip().lower() not in {"true", "yes", "1"}:
             raise ValueError(f"Row {row_number} is not explicitly approved for ML use.")
@@ -100,6 +108,8 @@ def _load_rows(path: Path) -> list[dict[str, str]]:
             raise ValueError(f"Row {row_number} needs an adjudicator distinct from both reviewers.")
         if labels[0] == labels[1] and labels[2] != labels[0]:
             raise ValueError(f"Row {row_number} has an adjudicated label that conflicts with agreeing reviewers.")
+    if len(source_types) != 1:
+        raise ValueError("Keep synthetic and approved real examples in separate evaluation runs.")
     return rows
 
 
@@ -128,6 +138,7 @@ def _group_holdout(rows: list[dict[str, str]], test_size: float) -> tuple[list[i
 
 def evaluate(path: Path, *, test_size: float = 0.2, minimum_score: float = 0.42) -> dict[str, Any]:
     rows = _load_rows(path)
+    source_type = rows[0]["source_type"].strip().lower()
     train_indices, test_indices = _group_holdout(rows, test_size)
     texts = [row["deidentified_text"].strip() for row in rows]
     labels = [row["adjudicated_label"].strip() for row in rows]
@@ -153,7 +164,11 @@ def evaluate(path: Path, *, test_size: float = 0.2, minimum_score: float = 0.42)
     )
 
     return {
-        "dataset_type": "approved_human_reviewed_deidentified",
+        "dataset_type": (
+            "human_reviewed_synthetic_competition_demo"
+            if source_type == "synthetic"
+            else "approved_human_reviewed_deidentified"
+        ),
         "dataset_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         "total_examples": len(rows),
         "training_examples": len(train_indices),
@@ -191,6 +206,7 @@ def evaluate(path: Path, *, test_size: float = 0.2, minimum_score: float = 0.42)
             "This script cannot establish that a source was genuinely approved or fully de-identified; the dataset owner must verify both.",
             "A single group holdout is preliminary evidence, not production validation.",
             "The 0.42 score threshold came from synthetic development data and must be reviewed on approved evaluation data.",
+            "Synthetic competition results are not evidence of real-world performance.",
         ],
     }
 
@@ -226,7 +242,7 @@ def main() -> int:
             dataset_hash = report["dataset_sha256"]
             joblib.dump(
                 {
-                    "model_version": f"request-category-logreg-{dataset_hash[:12]}",
+                    "model_version": f"request-category-logreg-{rows[0]['source_type'].strip().lower()}-{dataset_hash[:12]}",
                     "dataset_sha256": dataset_hash,
                     "training_examples": len(rows),
                     "labels": sorted(ALLOWED_LABELS),

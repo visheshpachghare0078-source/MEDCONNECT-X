@@ -9,3 +9,7 @@ For the request-category classifier, follow
 [`request-routing-labeling-protocol.md`](request-routing-labeling-protocol.md).
 The adjacent CSV is a schema reference only; keep filled copies outside Git
 until the data owner approves collection, storage, and model use.
+
+For a competition-only synthetic review path, see
+[`request-routing-competition-synthetic.v1.md`](request-routing-competition-synthetic.v1.md)
+and its synthetic review sheet. Do not mix its metrics with real-data results.

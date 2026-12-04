@@ -5,19 +5,29 @@ Training workflows remain isolated from backend runtime code and must document d
 ## Request-category evaluation
 
 Follow [`../datasets/request-routing-labeling-protocol.md`](../datasets/request-routing-labeling-protocol.md)
-before preparing any real examples. Keep the completed CSV in approved, secure
-storage outside this repository. The repository CSV is only an empty schema.
+before preparing examples. Keep real-data CSVs only in approved secure storage
+outside this repository. The blank label template is a schema reference; the
+competition review sheet contains synthetic examples only.
+
+For the competition demo, use only synthetic phrases and set `source_type` to
+`synthetic`. Two team reviewers should label them independently. The output
+will be named a synthetic competition demo and must not be presented as
+real-world validation. Start with
+[`../datasets/request-routing-competition-review.csv`](../datasets/request-routing-competition-review.csv)
+and have reviewers annotate separate copies independently before merging their
+labels with non-identifying aliases. Keep any real approved data in a separate
+file and use `approved_deidentified` for that run.
 
 Run the grouped holdout evaluator from the repository root:
 
 ```sh
 python ml/training/evaluate_approved_request_data.py \
-  --input /secure/path/approved-request-labels.csv \
+  --input ml/datasets/request-routing-competition-review.csv \
   --report-output /secure/path/request-routing-report.json \
   --candidate-model-output /secure/path/request-category-candidate.joblib
 ```
 
-The evaluator requires explicit ML approval, permitted training/evaluation use,
+The evaluator requires an allowed source type, permitted training/evaluation use,
 two distinct reviewers, an adjudicated category, and a pseudonymous group key.
 Disagreements require an adjudicator ID and reason code; the report includes
 reviewer agreement and Cohen's kappa.

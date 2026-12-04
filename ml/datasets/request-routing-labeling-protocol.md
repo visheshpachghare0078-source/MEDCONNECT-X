@@ -23,8 +23,17 @@ into a model dataset by default.
 4. Keep approval records in the organization's controlled system. Put only a
    non-sensitive approval reference in the dataset card.
 5. If approval is absent or unclear, use synthetic examples only.
-6. In the CSV, set `approved_for_ml` to `true` and `permitted_use` to
-   `train_and_evaluation` only after that exact use has been approved.
+6. For approved real examples, set `approved_for_ml` to `true` and
+   `permitted_use` to `train_and_evaluation` only after that exact use has been
+   approved. For generated synthetic competition examples, the project team
+   records its own approval for this demo use.
+
+For a competition demonstration using entirely synthetic text, set
+`source_type` to `synthetic`. You do not need patient-data approval for text
+created for the demo; the project team can mark its synthetic set as approved
+for this competition use. Use non-identifying reviewer aliases. Have two team
+members review the examples and labels, then keep synthetic-only results clearly
+separate from any approved real-data result.
 
 ## Privacy-safe handling
 
@@ -84,10 +93,12 @@ into a model dataset by default.
 
 ## Repository handoff
 
-Use `request-routing-label-template.csv` as a schema reference only. Keep any
-filled copy outside this repository until the data owner has approved the
-dataset, storage, and permitted use. Complete a dataset card before an approved
-dataset enters a controlled training workflow. The trained model must remain a
-candidate until evaluation and workflow owners approve its specific use. Model
-artifacts contain learned vocabulary and weights, so store them in the same
-approved secure environment as the dataset.
+Use `request-routing-label-template.csv` as a schema reference. The
+`request-routing-competition-review.csv` sheet contains synthetic examples for
+the competition workflow and may be completed in this repository using
+non-identifying reviewer aliases. Keep any real-data copy outside the
+repository until its owner has approved the dataset, storage, and permitted
+use. Complete a dataset card before approved real data enters a controlled
+training workflow. Any model remains a candidate until its evaluation and
+intended use are reviewed. Model artifacts contain learned vocabulary and
+weights; store them only in an approved secure environment.
