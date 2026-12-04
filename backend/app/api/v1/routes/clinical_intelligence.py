@@ -10,6 +10,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import desc, select
+from sqlalchemy.orm import Session
 
 from app.ai.llm_client import LLMClient
 from app.ai.nlp_engine import NLPEngine, StructuredIntakeResult
@@ -23,6 +24,7 @@ from app.ml.clinical_ml_pipeline import ClinicalMLPipeline
 from app.ml.deep_learning_engine import DeepLearningEngine
 from app.ml.predictive_analytics import HealthcareAnalyticsEngine
 from app.models.appointment import Appointment
+from app.models.care_connection import CareConnection
 from app.models.clinical_intelligence import ClinicalAlert, ClinicalSummary, PatientVital
 from app.models.user import User
 from app.safety.safety_engine import HealthcareSafetyEngine
@@ -30,6 +32,27 @@ from app.safety.safety_engine import HealthcareSafetyEngine
 router = APIRouter()
 rag_engine = MedicalRAGEngine()
 llm_client = LLMClient()
+
+
+def _require_patient_access(session: Session, patient_id: str, current_user: User) -> str | None:
+    """Require patient ownership or an active, consented doctor relationship."""
+    if current_user.role == "patient":
+        if patient_id != current_user.id:
+            raise HTTPException(status_code=403, detail="Cannot access another patient's records.")
+        return None
+
+    connection_id = session.scalar(
+        select(CareConnection.id)
+        .where(
+            CareConnection.patient_id == patient_id,
+            CareConnection.doctor_id == current_user.id,
+            CareConnection.status == "accepted",
+        )
+        .limit(1)
+    )
+    if connection_id is None:
+        raise HTTPException(status_code=403, detail="An active care connection is required.")
+    return connection_id
 
 
 def _require_ai_features() -> None:
@@ -210,10 +233,6 @@ def record_patient_vital(
     current_user: User = Depends(require_roles("patient", "doctor")),
 ) -> VitalReadingResponse:
     """Record patient physiological vital sign with immediate clinical threshold screening."""
-    # Ensure patient only posts for self unless doctor
-    if current_user.role == "patient" and payload.patient_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Cannot record vitals for another patient.")
-
     # Evaluate against healthcare safety threshold engine
     safety_alert = HealthcareSafetyEngine.evaluate_vital(payload.vital_type, payload.value)
     is_abnormal = safety_alert is not None
@@ -223,6 +242,7 @@ def record_patient_vital(
 
     init_db()
     with SessionLocal() as session:
+        _require_patient_access(session, payload.patient_id, current_user)
         vital = PatientVital(
             id=vital_id,
             patient_id=payload.patient_id,
@@ -273,6 +293,7 @@ def list_patient_vitals(
     """Retrieve historical time-series vitals for patient or connected doctor."""
     init_db()
     with SessionLocal() as session:
+        _require_patient_access(session, patient_id, current_user)
         query = select(PatientVital).where(PatientVital.patient_id == patient_id)
         if vital_type:
             query = query.where(PatientVital.vital_type == vital_type)
@@ -308,6 +329,16 @@ def create_clinical_summary(
 
     init_db()
     with SessionLocal() as session:
+        active_connection_id = _require_patient_access(session, payload.patient_id, current_user)
+        if payload.appointment_id:
+            appointment = session.get(Appointment, payload.appointment_id)
+            if (
+                appointment is None
+                or appointment.patient_id != payload.patient_id
+                or appointment.doctor_id != current_user.id
+                or appointment.connection_id != active_connection_id
+            ):
+                raise HTTPException(status_code=403, detail="Appointment is not authorized for this patient.")
         summary = ClinicalSummary(
             id=summary_id,
             patient_id=payload.patient_id,
@@ -357,6 +388,7 @@ def approve_clinical_summary(
             raise HTTPException(status_code=404, detail="Clinical summary not found.")
         if summary.doctor_id and summary.doctor_id != doctor.id:
             raise HTTPException(status_code=403, detail="Only assigned doctor can approve this summary.")
+        _require_patient_access(session, summary.patient_id, doctor)
 
         now = datetime.now(timezone.utc)
         summary.is_doctor_approved = True
@@ -466,6 +498,7 @@ def check_vital_trajectory_anomalies(
     """Analyze time-series vital history for acute physiological deviation."""
     init_db()
     with SessionLocal() as session:
+        _require_patient_access(session, patient_id, current_user)
         records = session.scalars(
             select(PatientVital.value)
             .where(PatientVital.patient_id == patient_id, PatientVital.vital_type == vital_type)
@@ -567,11 +600,9 @@ def get_patient_medical_timeline(
     current_user: User = Depends(require_roles("patient", "doctor")),
 ) -> dict[str, Any]:
     """Assemble chronological patient medical timeline across vitals, clinical summaries, alerts, and visits."""
-    if current_user.role == "patient" and patient_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Cannot access medical timeline for another patient.")
-
     init_db()
     with SessionLocal() as session:
+        _require_patient_access(session, patient_id, current_user)
         events: list[dict[str, Any]] = []
 
         # 1. Vitals

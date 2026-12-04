@@ -213,12 +213,14 @@ def test_deep_learning_sequential_vitals_lstm():
 
 
 def test_patient_medical_timeline_endpoint():
+    from datetime import datetime, timezone
     from uuid import uuid4
     from fastapi.testclient import TestClient
     from app.main import app
     from app.core.security import create_access_token
     from app.db.session import SessionLocal, init_db
     from app.models.clinical_intelligence import ClinicalAlert
+    from app.models.care_connection import CareConnection
     from app.models.user import User
 
     init_db()
@@ -241,6 +243,15 @@ def test_patient_medical_timeline_endpoint():
                 full_name="Test Patient",
                 role="patient",
                 password_hash="test-only-hash",
+            )
+        )
+        session.add(
+            CareConnection(
+                id=f"connection-{uuid4().hex[:8]}",
+                patient_id=pat_id,
+                doctor_id=doc_id,
+                status="accepted",
+                requested_at=datetime.now(timezone.utc),
             )
         )
         session.commit()
