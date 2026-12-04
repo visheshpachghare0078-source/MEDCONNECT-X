@@ -5,6 +5,7 @@ from .appointment_feedback import AppointmentFeedback
 from .appointment_reminder import AppointmentReminder
 from .audit_event import AuditEvent
 from .care_connection import CareConnection
+from .coordination_request import CoordinationRequest
 from .chat_message import ChatMessage
 from .device_token import DeviceToken
 from .notification_delivery import NotificationDelivery
@@ -28,6 +29,7 @@ __all__ = [
     "AppointmentReminder",
     "AuditEvent",
     "CareConnection",
+    "CoordinationRequest",
     "ChatMessage",
     "DeviceToken",
     "NotificationDelivery",

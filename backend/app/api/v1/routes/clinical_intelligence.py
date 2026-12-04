@@ -23,6 +23,8 @@ from app.db.session import SessionLocal, init_db
 from app.ml.clinical_ml_pipeline import ClinicalMLPipeline
 from app.ml.deep_learning_engine import DeepLearningEngine
 from app.ml.predictive_analytics import HealthcareAnalyticsEngine
+from app.ml.request_category_classifier import RequestCategoryClassifier
+from app.ml.request_category_feedback import issue_suggestion_token
 from app.models.appointment import Appointment
 from app.models.care_connection import CareConnection
 from app.models.clinical_intelligence import ClinicalAlert, ClinicalSummary, PatientVital
@@ -77,6 +79,10 @@ def _require_dl_inference() -> None:
 # -------------------------------------------------------------
 class NaturalLanguageIntakeRequest(BaseModel):
     statement: str = Field(min_length=3, max_length=2000)
+
+
+class RequestCategoryRequest(BaseModel):
+    text: str = Field(min_length=4, max_length=1000)
 
 
 class SyntheticSummaryRequest(BaseModel):
@@ -165,6 +171,27 @@ def process_smart_intake(
 ) -> StructuredIntakeResult:
     """Parse unstructured multi-lingual patient complaints into validated clinical structures."""
     return NLPEngine.extract_structured_intake(payload.statement)
+
+
+@router.post("/ai/request-category", tags=["coordination ai"])
+def suggest_request_category(
+    payload: RequestCategoryRequest,
+    patient: User = Depends(require_roles("patient")),
+) -> dict[str, Any]:
+    """Suggest a category for a single, non-clinical coordination request."""
+    _require_ai_features()
+    enforce_user_rate_limit(
+        patient.id,
+        scope="ai.request_category",
+        max_requests=30,
+        window_seconds=3600,
+    )
+    result = RequestCategoryClassifier.classify(payload.text.strip())
+    result["suggestion_token"] = issue_suggestion_token(
+        user_id=patient.id,
+        category=result["category"],
+    )
+    return result
 
 
 @router.post(

@@ -1104,6 +1104,36 @@
         "title": "ConnectionResponse",
         "type": "object"
       },
+      "CreateRequest": {
+        "properties": {
+          "category": {
+            "enum": [
+              "appointment_change",
+              "records_documents",
+              "account_connection",
+              "prescription_records"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "suggestion_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion Token"
+          }
+        },
+        "required": [
+          "category"
+        ],
+        "title": "CreateRequest",
+        "type": "object"
+      },
       "DLEvaluateANNRequest": {
         "properties": {
           "features": {
@@ -2424,6 +2454,39 @@
         "title": "ProfileResponse",
         "type": "object"
       },
+      "RequestCategoryRequest": {
+        "properties": {
+          "text": {
+            "maxLength": 1000,
+            "minLength": 4,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "RequestCategoryRequest",
+        "type": "object"
+      },
+      "ReviewRequest": {
+        "properties": {
+          "status": {
+            "enum": [
+              "in_review",
+              "completed",
+              "declined"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ReviewRequest",
+        "type": "object"
+      },
       "SafetyInteractionCheckRequest": {
         "properties": {
           "medications": {
@@ -3009,6 +3072,51 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/ai-analytics-summary": {
+      "get": {
+        "description": "Return aggregate AI, vitals, clinical summary, and safety alert telemetry.",
+        "operationId": "ai_analytics_summary_api_v1_admin_ai_analytics_summary_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Ai Analytics Summary Api V1 Admin Ai Analytics Summary Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ai Analytics Summary",
+        "tags": [
+          "admin operations"
+        ]
+      }
+    },
     "/api/v1/admin/audit-events": {
       "get": {
         "description": "List recent audit metadata; event payloads never contain clinical content.",
@@ -3184,6 +3292,150 @@
         "summary": "List Audit Events",
         "tags": [
           "audit"
+        ]
+      }
+    },
+    "/api/v1/admin/coordination-requests": {
+      "get": {
+        "operationId": "list_requests_api_v1_admin_coordination_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "received",
+                    "in_review",
+                    "completed",
+                    "declined"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Requests Api V1 Admin Coordination Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Requests",
+        "tags": [
+          "admin coordination"
+        ]
+      }
+    },
+    "/api/v1/admin/coordination-requests/{request_id}": {
+      "patch": {
+        "operationId": "review_request_api_v1_admin_coordination_requests__request_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Review Request Api V1 Admin Coordination Requests  Request Id  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Request",
+        "tags": [
+          "admin coordination"
         ]
       }
     },
@@ -3641,6 +3893,61 @@
         "summary": "Fulfil Privacy Request",
         "tags": [
           "privacy"
+        ]
+      }
+    },
+    "/api/v1/ai/request-category": {
+      "post": {
+        "description": "Suggest a category for a single, non-clinical coordination request.",
+        "operationId": "suggest_request_category_api_v1_ai_request_category_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Suggest Request Category Api V1 Ai Request Category Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggest Request Category",
+        "tags": [
+          "coordination ai"
         ]
       }
     },
@@ -5416,6 +5723,119 @@
         "summary": "Create Visit Summary",
         "tags": [
           "medical records"
+        ]
+      }
+    },
+    "/api/v1/coordination-requests": {
+      "get": {
+        "description": "Return only the authenticated patient's own coordination request statuses.",
+        "operationId": "list_my_requests_api_v1_coordination_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List My Requests Api V1 Coordination Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List My Requests",
+        "tags": [
+          "coordination"
+        ]
+      },
+      "post": {
+        "description": "Persist the patient-confirmed category only; never accept/store their typed text.",
+        "operationId": "create_request_api_v1_coordination_requests_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Request Api V1 Coordination Requests Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Request",
+        "tags": [
+          "coordination"
         ]
       }
     },

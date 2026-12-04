@@ -22,6 +22,7 @@ import '../privacy/privacy_request_screen.dart';
 import '../settings/preferences_screen.dart';
 import 'lab_report_ocr_modal.dart';
 import 'medical_timeline_modal.dart';
+import 'request_category_modal.dart';
 import 'smart_intake_modal.dart';
 import 'vitals_tracker_card.dart';
 
@@ -47,14 +48,17 @@ class PatientDashboard extends StatefulWidget {
   State<PatientDashboard> createState() => _PatientDashboardState();
 }
 
-class _PatientDashboardState extends State<PatientDashboard> {
+class _PatientDashboardState extends State<PatientDashboard>
+    with SingleTickerProviderStateMixin {
   final _search = TextEditingController();
+  late final TabController _tabController;
   CancelToken? _doctorSearchCancelToken;
   int _loadRevision = 0;
   List<Map<String, dynamic>> _doctors = [];
   bool _hasMoreDoctors = false;
   bool _loadingMoreDoctors = false;
   List<Map<String, dynamic>> _requests = [];
+  List<Map<String, dynamic>> _coordinationRequests = [];
   bool _hasMoreRequests = false;
   bool _loadingMoreRequests = false;
   List<Map<String, dynamic>> _connections = [];
@@ -98,6 +102,11 @@ class _PatientDashboardState extends State<PatientDashboard> {
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(
+      length: 6,
+      vsync: this,
+      initialIndex: widget.initialTab,
+    );
     _load();
   }
 
@@ -105,6 +114,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
   void dispose() {
     _doctorSearchCancelToken?.cancel('Patient dashboard disposed.');
     _search.dispose();
+    _tabController.dispose();
     super.dispose();
   }
 
@@ -150,6 +160,11 @@ class _PatientDashboardState extends State<PatientDashboard> {
           'profile',
           token: widget.token,
         ),
+        widget.api.get(
+          'coordination-requests',
+          token: widget.token,
+          query: {'limit': 100},
+        ),
       ]);
       final doctors = await doctorsFuture;
       if (!mounted || revision != _loadRevision) return;
@@ -175,6 +190,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
         if (results.length > 5 && results[5] is Map) {
           _photoUrl = (results[5] as Map)['photo_url'] as String?;
         }
+        _coordinationRequests = _asRecords(results[6]);
       });
     } on ApiException catch (error) {
       if (mounted && revision == _loadRevision) {
@@ -770,12 +786,28 @@ class _PatientDashboardState extends State<PatientDashboard> {
     );
   }
 
+  String _coordinationCategoryLabel(String category) => switch (category) {
+    'appointment_change' => 'Appointment help',
+    'records_documents' => 'Records or document help',
+    'account_connection' => 'Account or doctor-connection help',
+    'prescription_records' => 'Existing prescription-record help',
+    _ => 'Other support',
+  };
+
+  Future<void> _openRequestCategoryHelper() async {
+    final destination = await showDialog<int>(
+      context: context,
+      builder: (_) => RequestCategoryModal(api: widget.api, token: widget.token),
+    );
+    if (destination != null && mounted) {
+      await _load();
+      if (mounted) _tabController.animateTo(destination);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 6,
-      initialIndex: widget.initialTab,
-      child: Scaffold(
+    return Scaffold(
         appBar: DashboardAppBar(
           user: {
             ...widget.user,
@@ -797,7 +829,8 @@ class _PatientDashboardState extends State<PatientDashboard> {
             }
           },
         ),
-        bottomNavigationBar: const DashboardTabs(
+        bottomNavigationBar: DashboardTabs(
+          controller: _tabController,
           tabs: [
             Tab(icon: Icon(Icons.search_rounded), text: 'Find care'),
             Tab(icon: Icon(Icons.outgoing_mail), text: 'Requests'),
@@ -814,6 +847,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
               child: _loading && _doctors.isEmpty
                   ? const LoadingState(message: 'Loading your care dashboard')
                   : TabBarView(
+                      controller: _tabController,
                       children: [
                         _buildDirectory(),
                         _buildRequests(),
@@ -829,7 +863,6 @@ class _PatientDashboardState extends State<PatientDashboard> {
             ),
           ],
         ),
-      ),
     );
   }
 
@@ -1089,6 +1122,34 @@ class _PatientDashboardState extends State<PatientDashboard> {
           title: 'Your requests',
           subtitle: 'Track the status of your care connections',
         ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: _openRequestCategoryHelper,
+          icon: const Icon(Icons.auto_awesome),
+          label: const Text('Sort a support request'),
+        ),
+        const SizedBox(height: 12),
+        const SectionHeading(
+          title: 'Support request status',
+          subtitle: 'Categories you submitted for the care team to review',
+        ),
+        const SizedBox(height: 8),
+        if (_coordinationRequests.isEmpty)
+          const EmptyCard(
+            icon: Icons.support_agent,
+            title: 'No support requests submitted',
+            subtitle: 'Use “Sort a support request” to start one.',
+          )
+        else
+          ..._coordinationRequests.map((request) => Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  leading: const CircleAvatar(child: Icon(Icons.support_agent)),
+                  title: Text(_coordinationCategoryLabel(request['category'] as String)),
+                  subtitle: Text('Submitted ${formatDateLabel(request['created_at'] as String)}'),
+                  trailing: StatusChip(status: request['status'] as String),
+                ),
+              )),
         const SizedBox(height: 16),
         if (_requests.isEmpty)
           const EmptyCard(

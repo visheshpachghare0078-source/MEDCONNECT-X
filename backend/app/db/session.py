@@ -41,6 +41,7 @@ def init_db() -> None:
             appointment_reminder,
         audit_event,
         care_connection,
+        coordination_request,
         chat_message,
         device_token,
         doctor_verification,

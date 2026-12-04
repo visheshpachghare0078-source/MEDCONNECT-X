@@ -1,0 +1,84 @@
+{
+  "abstained_examples": 9,
+  "accuracy": 0.9375,
+  "caveat": "These results measure behavior only on hand-written synthetic examples. They are not real-world accuracy evidence and do not justify automatic routing.",
+  "confusion_matrix": [
+    [
+      4,
+      0,
+      0,
+      0
+    ],
+    [
+      1,
+      3,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      4,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      4
+    ]
+  ],
+  "dataset_type": "hand_authored_synthetic_demo_only",
+  "held_out_examples": 16,
+  "label_order": [
+    "appointment_change",
+    "records_documents",
+    "account_connection",
+    "prescription_records"
+  ],
+  "macro_f1": 0.9365,
+  "minimum_demo_score_for_suggestion": 0.42,
+  "model_version": "request-category-tfidf-logreg-synthetic-v1",
+  "per_category": {
+    "Account or doctor-connection help": {
+      "f1-score": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "support": 4.0
+    },
+    "Appointment help": {
+      "f1-score": 0.8888888888888888,
+      "precision": 0.8,
+      "recall": 1.0,
+      "support": 4.0
+    },
+    "Existing prescription-record help": {
+      "f1-score": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "support": 4.0
+    },
+    "Records or document help": {
+      "f1-score": 0.8571428571428571,
+      "precision": 1.0,
+      "recall": 0.75,
+      "support": 4.0
+    },
+    "accuracy": 0.9375,
+    "macro avg": {
+      "f1-score": 0.9365079365079365,
+      "precision": 0.95,
+      "recall": 0.9375,
+      "support": 16.0
+    },
+    "weighted avg": {
+      "f1-score": 0.9365079365079365,
+      "precision": 0.95,
+      "recall": 0.9375,
+      "support": 16.0
+    }
+  },
+  "suggestion_accuracy_on_covered_examples": 1.0,
+  "suggestion_coverage": 0.4375,
+  "training_examples": 80
+}

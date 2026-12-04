@@ -185,9 +185,10 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
 }
 
 class DashboardTabs extends StatelessWidget {
-  const DashboardTabs({required this.tabs, super.key});
+  const DashboardTabs({required this.tabs, this.controller, super.key});
 
   final List<Widget> tabs;
+  final TabController? controller;
 
   @override
   Widget build(BuildContext context) {
@@ -221,6 +222,7 @@ class DashboardTabs extends StatelessWidget {
         ),
       ),
       child: TabBar(
+        controller: controller,
         tabs: tabs,
         isScrollable: false,
         dividerColor: Colors.transparent,
@@ -518,6 +520,9 @@ class StatusChip extends StatelessWidget {
       'confirmed' => 'Confirmed',
       'declined' => 'Declined',
       'cancelled' => 'Cancelled',
+      'received' => 'Received',
+      'in_review' => 'In review',
+      'completed' => 'Completed',
       _ =>
         status.isEmpty
             ? 'Unknown'
