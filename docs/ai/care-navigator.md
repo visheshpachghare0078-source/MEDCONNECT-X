@@ -46,9 +46,10 @@ Set these environment variables on the API service:
 - `LLM_API_KEY` to a key for the configured provider
 - `LLM_BASE_URL` and `LLM_MODEL_NAME` if using a non-default provider or model
 
-The Render Blueprint leaves `CARE_NAVIGATOR_ENABLED` off by default. The feature
-returns a clear configuration error until it is enabled and the LLM key is set.
-The key must remain a backend secret; it must not be placed in the mobile app.
+The Render Blueprint enables `CARE_NAVIGATOR_ENABLED` for staging. The API still
+needs a valid `LLM_API_KEY` in the Render service environment; without it, matching
+help questions return a configuration error. Keep the key as a backend secret and
+never place it in the mobile app. Check the provider's usage limits before testing.
 
 ## API
 

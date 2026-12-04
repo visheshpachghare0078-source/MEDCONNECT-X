@@ -57,7 +57,7 @@ services:
       - key: LLM_MODEL_NAME
         value: gemini-3.1-flash-lite
       - key: CARE_NAVIGATOR_ENABLED
-        value: "false"
+        value: "true"
   - type: web
     name: medconnect-x-staging-admin
     runtime: static
