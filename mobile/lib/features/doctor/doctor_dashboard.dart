@@ -1043,7 +1043,14 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
               subtitle: 'Patient appointment requests will appear here.',
             )
           else
-            ..._appointments.asMap().entries.map((entry) {
+            ..._appointments
+                .where(
+                  (item) => item['id'] != _nextConfirmedAppointment?['id'],
+                )
+                .toList()
+                .asMap()
+                .entries
+                .map((entry) {
               final appointment = entry.value;
               return EntranceAnimation(
                 index: entry.key,

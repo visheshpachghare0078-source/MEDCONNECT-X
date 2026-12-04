@@ -141,15 +141,16 @@ class UpcomingAppointmentBanner extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 4,
               children: [
                 TextButton.icon(
                   onPressed: onReschedule,
                   icon: const Icon(Icons.calendar_month_outlined, size: 16),
                   label: const Text('Change time'),
                 ),
-                const SizedBox(width: 8),
                 FilledButton.icon(
                   onPressed: onJoinVideoCall,
                   icon: const Icon(Icons.video_call_rounded, size: 18),

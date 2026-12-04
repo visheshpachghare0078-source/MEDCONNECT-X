@@ -1298,7 +1298,14 @@ class _PatientDashboardState extends State<PatientDashboard>
             subtitle: 'Request a 60-minute visit from a connected doctor.',
           )
         else
-          ..._appointments.asMap().entries.map((entry) {
+          ..._appointments
+              .where(
+                (item) => item['id'] != _nextConfirmedAppointment?['id'],
+              )
+              .toList()
+              .asMap()
+              .entries
+              .map((entry) {
             final appointment = entry.value;
             final status = appointment['status'] as String;
             final isConfirmed = status == 'confirmed';
