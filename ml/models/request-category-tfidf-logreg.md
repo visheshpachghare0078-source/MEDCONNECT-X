@@ -48,3 +48,6 @@ have staff label them with a written category guide, use patient-group-aware and
 time-aware evaluation where appropriate, review errors by language and relevant
 groups, assess calibration and abstention, and run a human-reviewed pilot. Do
 not auto-route until the workflow owner approves performance and fallback rules.
+
+The collection, privacy, and double-review process for any real examples is
+documented in [`../datasets/request-routing-labeling-protocol.md`](../datasets/request-routing-labeling-protocol.md).
