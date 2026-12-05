@@ -11,9 +11,12 @@ a fixed response that directs the patient to a doctor or local emergency service
 ## How a reply is made
 
 1. The authenticated patient sends a question from the mobile app.
-2. The API searches a small set of reviewed app-help guides using keyword
-   matching. If none fit, it returns a fixed scope message without calling the
-   language model.
+2. When enabled, a local character n-gram TF-IDF + Linear SVM model classifies
+   the question as one of the app-help topics or out of scope. It uses
+   hand-written synthetic examples and does not call an external provider. If
+   the model is unsure, the API uses the established keyword guide matcher. A
+   high-margin out-of-scope prediction or no guide match returns a fixed scope
+   message without calling the language model.
 3. For a matching guide, the API sends the question, up to six recent turns, and
    the matching guide text to the configured LLM provider. It does not load
    patient records or save a conversation transcript.
@@ -35,21 +38,26 @@ backend does not store chat history.
 
 The endpoint is limited to authenticated patient accounts and uses the existing
 LLM per-user rate limit. Requests and answers are not intended for clinical
-decision-making. The keyword check is a basic guardrail, not a complete medical
-content detector.
+decision-making. The clinical-word check is a basic guardrail, not a complete
+medical-content detector. The intent classifier is app navigation only; its
+decision margin is not a probability and uncertain questions fall back to the
+keyword matcher.
 
 ## Deployment configuration
 
 Set these environment variables on the API service:
 
 - `CARE_NAVIGATOR_ENABLED=true`
+- `CARE_NAVIGATOR_INTENT_MODEL_ENABLED=true` to use the local intent classifier
 - `LLM_API_KEY` to a key for the configured provider
 - `LLM_BASE_URL` and `LLM_MODEL_NAME` if using a non-default provider or model
 
-The Render Blueprint enables `CARE_NAVIGATOR_ENABLED` for staging. The API still
-needs a valid `LLM_API_KEY` in the Render service environment; without it, matching
+The Render Blueprint enables both Care Navigator flags for staging. The API still
+needs a valid `LLM_API_KEY` in the Render service environment; without it, matched
 help questions return a configuration error. Keep the key as a backend secret and
 never place it in the mobile app. Check the provider's usage limits before testing.
+The local intent model itself uses no paid service. See the [intent model card](../ai-ml/care-navigator-intent-model-card.md)
+for its synthetic-data evaluation and limitations.
 
 ## API
 

@@ -76,14 +76,14 @@ Clinical AI/ML components are packaged behind explicit service boundaries and ar
 |---|---|---|---|---|
 | **Multilingual Smart Intake** | `backend/app/ai/nlp_engine.py` | Symptom, severity, duration & allergy extraction across **English, Hindi & Marathi** | `POST /api/v1/ai/smart-intake` | `SmartIntakeModal` (Patient) |
 | **Clinical Copilot & LLM** | `backend/app/ai/llm_client.py` | Structured JSON synthesis via Gemini (`gemini-3.1-flash-lite`) / OpenAI-compatible client with heuristic fallback | `POST /api/v1/ai/synthetic-summary`, `/clinical-summaries` | `ClinicalCopilotModal` (Doctor approval) |
-| **AI Care Navigator** | `backend/app/ai/care_navigator.py` + `backend/app/ai/llm_client.py` | Keyword retrieval over reviewed app-help guides, with grounded Gemini/OpenAI-compatible answers; no patient-record retrieval | `POST /api/v1/ai/care-navigator/chat` | Patient dashboard → AI Care Navigator |
+| **AI Care Navigator** | `backend/app/ml/care_navigator_intent_classifier.py`, `backend/app/ai/care_navigator.py`, `backend/app/ai/llm_client.py` | Character n-gram TF-IDF + Linear SVM selects a reviewed app-help guide from synthetic examples; low-margin questions use the existing keyword fallback; grounded LLM answers; no patient-record retrieval | `POST /api/v1/ai/care-navigator/chat` | Patient dashboard → AI Care Navigator |
 | **Medical RAG Search** | `backend/app/ai/rag_engine.py` | **ChromaDB** vector store with chunking and patient-isolated metadata retrieval | `POST /api/v1/rag/knowledge-search` | Backend API |
 | **Lab Report OCR** | `backend/app/ai/ocr_engine.py` | Image preprocessing (`PIL` / `numpy`) + clinical lab parser (Hb, Glucose, HbA1c, Platelets, Creatinine, Cholesterol) | `POST /api/v1/ocr/analyze-lab-report` | `LabReportOcrModal` (Patient & Doctor) |
 | **Medication Safety** | `backend/app/safety/safety_engine.py` | Drug-drug interaction & allergy cross-reactivity rules | `POST /api/v1/safety/check-medications` | `MedicationSafetyModal` (Patient & Doctor) |
 | **Vital Anomaly Detection** | `backend/app/ml/predictive_analytics.py` | Baseline **Z-score** outlier detection (`z > 2.5`) + Framingham/ASCVD cardiovascular risk scoring | `GET /api/v1/patients/{id}/analytics/anomaly-detection` | `VitalsTrackerCard` (Patient) |
 | **ML Doctor Ranking** | `backend/app/ml/doctor_discovery_ranker.py` | **TF-IDF character n-grams** (`2–5`) + cosine similarity for spelling-tolerant doctor search | `GET /api/v1/doctors` | Patient Doctor Discovery |
 | **Clinical ML Pipeline** | `backend/app/ml/clinical_ml_pipeline.py` | **scikit-learn** supervised (LogReg, RF, GBDT, SVM, DT) & unsupervised (K-Means, DBSCAN, PCA) | `POST /api/v1/ml/train-and-evaluate`, `/ml/cluster-cohort` | Backend API |
-| **Deep Learning Risk** | `backend/app/ml/deep_learning_engine.py` | **PyTorch** `ClinicalANN` (tabular risk), `ClinicalLSTM` (bidirectional vitals sequence), `Clinical1DCNN` | `POST /api/v1/dl/evaluate-risk-ann`, `/dl/evaluate-vitals-sequence-lstm` | Backend API |
+| **Deep Learning Risk experiment** | `backend/app/ml/deep_learning_engine.py` | PyTorch architectures have no trained weights and are not valid for risk prediction; endpoints are disabled in staging and production | `POST /api/v1/dl/evaluate-risk-ann`, `/dl/evaluate-vitals-sequence-lstm` | Backend API (disabled) |
 
 ---
 

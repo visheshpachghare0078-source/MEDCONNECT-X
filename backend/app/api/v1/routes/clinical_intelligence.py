@@ -318,7 +318,10 @@ async def chat_with_care_navigator(
     ):
         return CareNavigatorResponse(answer=clinical_redirect)
 
-    guides = retrieve_care_guides(payload.message)
+    guides = retrieve_care_guides(
+        payload.message,
+        use_intent_model=settings.care_navigator_intent_model_enabled,
+    )
     if not guides:
         return CareNavigatorResponse(
             answer=(

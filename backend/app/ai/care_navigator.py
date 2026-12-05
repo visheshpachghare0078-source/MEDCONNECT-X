@@ -6,6 +6,11 @@ import re
 from dataclasses import dataclass
 from math import sqrt
 
+from app.ml.care_navigator_intent_classifier import (
+    CareNavigatorIntentClassifier,
+    OUT_OF_SCOPE_INTENT,
+)
+
 
 @dataclass(frozen=True)
 class CareGuide:
@@ -167,8 +172,24 @@ def is_clinical_request(text: str) -> bool:
     return bool(tokens & _CLINICAL_TERMS)
 
 
-def retrieve_care_guides(query: str, *, limit: int = 2) -> list[CareGuide]:
-    """Rank the short, reviewed app-help articles using lexical overlap."""
+def retrieve_care_guides(
+    query: str,
+    *,
+    limit: int = 2,
+    use_intent_model: bool = False,
+) -> list[CareGuide]:
+    """Select a reviewed help article with ML, falling back to lexical retrieval."""
+    if use_intent_model:
+        prediction = CareNavigatorIntentClassifier.classify(query)
+        if prediction["intent"] == OUT_OF_SCOPE_INTENT:
+            return []
+        predicted_intent = prediction["intent"]
+        if predicted_intent:
+            guide = next((item for item in CARE_GUIDES if item.key == predicted_intent), None)
+            if guide is not None:
+                return [guide]
+
+    # Keep the established guide matching as the rollback and low-margin path.
     terms = set(_TOKEN_PATTERN.findall(query.lower())) - _STOP_WORDS
     if not terms:
         return []

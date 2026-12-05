@@ -39,15 +39,29 @@ flag is independent from `AI_FEATURES_ENABLED` so enabling an approved LLM
 experiment cannot expose the untrained PyTorch models. The current deep-learning
 implementation has no approved production weights and must remain disabled.
 
-The Render staging blueprint explicitly sets both AI flags to `false`. It also
-configures a per-user synthetic LLM request budget of 10 requests per hour.
-Changing these values requires an approved experiment, synthetic or approved
-de-identified data, provider-cost review, and a rollback plan.
+The Render staging blueprint enables the non-clinical Care Navigator and its
+synthetic intent model, sets `AI_FEATURES_ENABLED=true`, and keeps
+`DL_INFERENCE_ENABLED=false`. It also configures a per-user LLM request budget of
+10 requests per hour. The production environment template keeps AI and deep
+learning flags disabled. Changing these values requires an approved experiment,
+synthetic or approved de-identified data, provider-cost review, and a rollback
+plan.
 
-The staging and production environment templates keep the same flags disabled
-and include the timeout, input-size, and request-budget settings. Operators
-must change these values through the deployment secret/configuration manager,
-not by editing runtime containers or committing populated environment files.
+The staging and production environment templates keep AI features disabled by
+default and include the timeout, input-size, and request-budget settings.
+Operators must change these values through the deployment
+secret/configuration manager, not by editing runtime containers or committing
+populated environment files.
+
+The Care Navigator intent model classifies only the current app-help question
+into a reviewed guide topic or an out-of-scope class. It uses a character
+n-gram TF-IDF vectorizer and Linear SVM trained on hand-written synthetic
+questions. It does not classify symptoms, read account records, or make care
+decisions. A low decision margin falls back to the existing lexical matcher;
+out-of-scope questions receive no guide. Its margin is not a calibrated
+probability. See the [model card](care-navigator-intent-model-card.md). The
+`CARE_NAVIGATOR_INTENT_MODEL_ENABLED` setting defaults to false and is enabled
+only in the Render staging Blueprint.
 
 The doctor discovery workflow now includes conservative, rule-based natural
 language specialty matching alongside an experimental lexical ranker for
