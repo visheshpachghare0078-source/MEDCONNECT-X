@@ -26,6 +26,9 @@ study or proof of model accuracy.
 4. Mark whether the shown guide matches the expected guide and whether its
    navigation button opens the relevant section.
 5. Record only anonymous test IDs such as `R1` and `R2`; do not record names.
+6. If you want aggregate metrics, put only the invented question and its
+   expected guide in a separate CSV with columns `question,expected_guide`.
+   Never include tester IDs or notes in that file.
 
 ## Tasks and results
 
@@ -47,3 +50,21 @@ the number of unrelated questions that received no app guide, and any section
 buttons that failed to open. Keep the sample size beside every result. A small
 volunteer review is useful feedback, but it does not establish real-world
 accuracy, fairness, clinical safety, or improved healthcare outcomes.
+
+## Optional offline scoring
+
+After collecting fresh volunteer wording, save the CSV outside the repository
+and run the evaluator from the backend directory:
+
+```sh
+python3 -m app.ml.care_navigator_evaluation /path/to/care-navigator-review.csv
+```
+
+Run this from the backend directory in a Python environment with the backend
+requirements installed.
+
+The expected guide values are `find_care`, `requests`, `account_help`,
+`appointments`, `doctor_chat`, `records`, `privacy`, or `out_of_scope`. The
+evaluator rejects blank, duplicated, or previously used prompts; it prints only
+aggregate metrics and never writes the questions. Keep this volunteer set
+separate from model training and label every result as a small pilot sample.

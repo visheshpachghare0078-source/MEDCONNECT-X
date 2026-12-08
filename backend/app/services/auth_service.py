@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.security import create_access_token, decode_access_token, hash_password, verify_password
 from app.db.session import SessionLocal, init_db
+from app.models.profile import Profile
 from app.models.revoked_access_token import RevokedAccessToken
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
@@ -36,14 +37,25 @@ class AuthService:
             if repository.get_by_email(email):
                 raise ValueError("A user with this email already exists.")
 
+            full_name = payload.full_name or email.split("@")[0]
+            user = User(
+                id=str(uuid4()),
+                email=email,
+                full_name=full_name,
+                role=payload.role,
+                password_hash=hash_password(payload.password),
+            )
+            profile = Profile(
+                id=f"profile-{user.id}",
+                user_id=user.id,
+                display_name=full_name,
+            )
             try:
-                user = repository.create(
-                    user_id=str(uuid4()),
-                    email=email,
-                    full_name=payload.full_name or email.split("@")[0],
-                    role=payload.role,
-                    password_hash=hash_password(payload.password),
-                )
+                session.add(user)
+                session.flush()
+                session.add(profile)
+                session.commit()
+                session.refresh(user)
             except IntegrityError as exc:
                 session.rollback()
                 if repository.get_by_email(email) is not None:

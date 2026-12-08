@@ -17,8 +17,10 @@ a fixed response that directs the patient to a doctor or local emergency service
    the model is unsure, the API uses the established keyword guide matcher. A
    high-margin out-of-scope prediction or no guide match returns a fixed scope
    message without calling the language model.
-3. For a matching guide, the API sends the question, up to six recent turns, and
-   the matching guide text to the configured LLM provider. It does not load
+3. For a matching guide, the API attempts to remove recognizable email
+   addresses and phone-like number sequences from the question and up to six
+   recent turns, then sends them with the matching guide text to the configured
+   LLM provider. This pattern-based removal is incomplete. The API does not load
    patient records or save a conversation transcript.
 4. The API returns the reply and guide titles. The app also offers a button to
    open the relevant dashboard section.
@@ -31,10 +33,12 @@ not invented by the model.
 
 The chat is held in mobile screen memory and disappears when the screen closes.
 When a question matches an app-help guide, the current message and up to six
-earlier turns are sent to the LLM provider configured for the backend. Clinical
-or unmatched questions are handled without calling the model. Patients are shown
-a reminder not to enter symptoms, record details, or personal identifiers. The
-backend does not store chat history.
+earlier turns are sent to the LLM provider configured for the backend after the
+API attempts to remove recognizable email addresses and phone-like number
+sequences. This does not remove names, medical details, or every identifier.
+Clinical or unmatched questions are handled without calling the external LLM
+provider. Patients are told not to enter symptoms, record details, or personal
+identifiers. The backend does not store chat history.
 
 The endpoint is limited to authenticated patient accounts and uses the existing
 LLM per-user rate limit. Requests and answers are not intended for clinical

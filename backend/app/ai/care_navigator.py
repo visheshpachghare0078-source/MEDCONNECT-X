@@ -146,6 +146,11 @@ CARE_GUIDES = (
 )
 
 _TOKEN_PATTERN = re.compile(r"[a-z0-9]+")
+_EMAIL_PATTERN = re.compile(
+    r"(?<![\w.+-])[\w.!#$%&'*+/=?^`{|}~-]+@[\w.-]+\.[A-Za-z]{2,}(?![\w.-])",
+    re.IGNORECASE,
+)
+_PHONE_PATTERN = re.compile(r"(?<![A-Za-z0-9])\+?\d[\d\s().-]{5,}\d(?![A-Za-z0-9])")
 _STOP_WORDS = frozenset(
     {
         "a", "about", "an", "and", "are", "can", "do", "for", "from", "get",
@@ -170,6 +175,17 @@ def is_clinical_request(text: str) -> bool:
     """Conservatively keep symptom, diagnosis, and treatment questions out of chat."""
     tokens = set(_TOKEN_PATTERN.findall(text.lower()))
     return bool(tokens & _CLINICAL_TERMS)
+
+
+def redact_contact_details(text: str) -> str:
+    """Remove recognizable email and phone-like strings before external LLM use."""
+    without_emails = _EMAIL_PATTERN.sub("[email removed]", text)
+
+    def redact_phone(match: re.Match[str]) -> str:
+        digits = re.sub(r"\D", "", match.group(0))
+        return "[phone number removed]" if 8 <= len(digits) <= 15 else match.group(0)
+
+    return _PHONE_PATTERN.sub(redact_phone, without_emails)
 
 
 def retrieve_care_guides(

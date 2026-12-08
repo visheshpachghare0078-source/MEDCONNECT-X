@@ -13,7 +13,11 @@ from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.ai.llm_client import LLMClient
-from app.ai.care_navigator import is_clinical_request, retrieve_care_guides
+from app.ai.care_navigator import (
+    is_clinical_request,
+    redact_contact_details,
+    retrieve_care_guides,
+)
 from app.ai.nlp_engine import NLPEngine, StructuredIntakeResult
 from app.ai.ocr_engine import ClinicalOCREngine
 from app.ai.rag_engine import MedicalRAGEngine
@@ -342,13 +346,13 @@ async def chat_with_care_navigator(
         )
 
     conversation = [
-        {"role": turn.role, "content": turn.content.strip()}
+        {"role": turn.role, "content": redact_contact_details(turn.content.strip())}
         for turn in payload.history[-6:]
     ]
     user_prompt = json.dumps(
         {
             "conversation_history": conversation,
-            "current_question": payload.message.strip(),
+            "current_question": redact_contact_details(payload.message.strip()),
             "approved_app_help_articles": [
                 {"title": guide.title, "content": guide.content} for guide in guides
             ],

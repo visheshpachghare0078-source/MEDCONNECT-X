@@ -156,6 +156,7 @@ class _CareNavigatorScreenState extends State<CareNavigatorScreen> {
                       'Ask how to use the app. This assistant cannot give medical advice. '
                       'Do not enter symptoms, record details, or personal identifiers. '
                       'When a help guide matches, your question and recent turns go to the configured AI provider. '
+                      'Recognizable email addresses and phone-like numbers are removed first, but this may miss details. '
                       'MEDCONNECT X does not save this chat.',
                       style: TextStyle(fontSize: 12, height: 1.35),
                     ),

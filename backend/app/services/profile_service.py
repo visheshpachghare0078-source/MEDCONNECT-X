@@ -6,10 +6,12 @@ from io import BytesIO
 from uuid import uuid4
 
 from PIL import Image, ImageOps, UnidentifiedImageError
+from sqlalchemy.exc import IntegrityError
 
 from app.db.session import SessionLocal, init_db
 from app.core.config import settings
 from app.models.profile import Profile
+from app.models.user import User
 from app.repositories.profile_repository import ProfileRepository
 from app.schemas.profile import ProfileCreate, ProfileResponse
 from app.services.errors import MedicalDocumentStorageError
@@ -35,9 +37,27 @@ class ProfileService:
     def get_profile(cls, user_id: str) -> ProfileResponse:
         cls.initialize()
         with SessionLocal() as session:
-            profile = ProfileRepository(session).get_by_user_id(user_id)
+            repository = ProfileRepository(session)
+            profile = repository.get_by_user_id(user_id)
             if profile is None:
-                raise ValueError("Profile not found.")
+                user = session.get(User, user_id)
+                if user is None:
+                    raise ValueError("Profile not found.")
+                profile = Profile(
+                    id=f"profile-{user_id}",
+                    user_id=user_id,
+                    display_name=user.full_name,
+                )
+                session.add(profile)
+                try:
+                    session.commit()
+                    session.refresh(profile)
+                except IntegrityError:
+                    # A concurrent request may have initialized this profile first.
+                    session.rollback()
+                    profile = repository.get_by_user_id(user_id)
+                    if profile is None:
+                        raise
             return cls._response(profile)
 
     @classmethod

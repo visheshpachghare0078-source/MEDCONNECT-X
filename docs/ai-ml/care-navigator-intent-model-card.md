@@ -80,6 +80,12 @@ user performance. Do not present them as clinical accuracy or proof of improved
 clinic outcomes. The holdout includes only English phrasing and does not test
 Hindi or Marathi.
 
+For a separate volunteer wording pilot, use the [review sheet](care-navigator-review-sheet.md)
+and the offline evaluator at `backend/app/ml/care_navigator_evaluation.py`.
+That evaluator rejects overlap with the existing synthetic sets, prints
+aggregate metrics only, and does not write prompts or retrain the model. A
+volunteer pilot is still not representative real-world validation.
+
 ## Known errors and limitations
 
 - Two appointment prompts fell back to keyword retrieval and surfaced the
