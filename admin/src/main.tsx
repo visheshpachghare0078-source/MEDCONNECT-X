@@ -17,6 +17,7 @@ type Verification = {
   specialty: string;
   license_number: string;
   issuing_region: string;
+  has_verification_document: boolean;
   status: 'pending' | 'approved' | 'rejected';
   submitted_at: string;
   reviewed_at: string | null;
@@ -179,6 +180,8 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
   const [loadingMoreRequests, setLoadingMoreRequests] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
+  const [documentBusyId, setDocumentBusyId] = useState('');
+  const [documentLinks, setDocumentLinks] = useState<Record<string, { url: string; expiresAt: string }>>({});
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -309,6 +312,26 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
     }
   }
 
+  async function getVerificationDocumentLink(request: Verification) {
+    setDocumentBusyId(request.id);
+    setError('');
+    setNotice('');
+    try {
+      const link = await api<{ url: string; expires_at: string }>(
+        `/admin/doctor-verifications/${encodeURIComponent(request.id)}/document-link`,
+        { method: 'POST', token: session.accessToken },
+      );
+      setDocumentLinks((current) => ({
+        ...current,
+        [request.id]: { url: link.url, expiresAt: link.expires_at },
+      }));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to open this verification document.');
+    } finally {
+      setDocumentBusyId('');
+    }
+  }
+
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Skip to main content</a>
@@ -412,6 +435,33 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
                     <div><dt>Issuing region</dt><dd>{request.issuing_region}</dd></div>
                     <div><dt>Submitted</dt><dd>{new Date(request.submitted_at).toLocaleDateString()}</dd></div>
                   </dl>
+                  <div className="verification-document">
+                    {request.has_verification_document ? (
+                      <>
+                        <button
+                          className="button button-secondary"
+                          type="button"
+                          onClick={() => { void getVerificationDocumentLink(request); }}
+                          disabled={documentBusyId === request.id}
+                        >
+                          {documentBusyId === request.id ? 'Preparing secure link…' : 'Get secure document link'}
+                        </button>
+                        {documentLinks[request.id] && (
+                          <p className="muted" role="status">
+                            <a href={documentLinks[request.id].url} target="_blank" rel="noreferrer noopener">
+                              Download license document
+                            </a>
+                            {' · Link expires '}
+                            {new Date(documentLinks[request.id].expiresAt).toLocaleTimeString()}
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="notice notice-error" role="status">
+                        No license document is stored with this request. Attach proof before approving a pending request.
+                      </p>
+                    )}
+                  </div>
                   {request.status === 'pending' ? (
                     <div className="review-actions">
                       <label className="note-field">Review note <span className="muted">(optional)</span>
@@ -419,7 +469,7 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
                       </label>
                       <div className="button-row">
                         <button className="button button-danger" onClick={() => review(request, 'rejected')} disabled={busyId === request.id}>{busyId === request.id ? 'Saving…' : 'Reject'}</button>
-                        <button className="button button-primary" onClick={() => review(request, 'approved')} disabled={busyId === request.id}>{busyId === request.id ? 'Saving…' : 'Approve doctor'}</button>
+                        <button className="button button-primary" onClick={() => review(request, 'approved')} disabled={busyId === request.id || !request.has_verification_document}>{busyId === request.id ? 'Saving…' : 'Approve doctor'}</button>
                       </div>
                     </div>
                   ) : request.reviewer_note ? <p className="review-note"><b>Review note:</b> {request.reviewer_note}</p> : null}

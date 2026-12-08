@@ -115,15 +115,26 @@ class MedConnectApi {
     required List<int> bytes,
     required String filename,
     required String contentType,
+    Map<String, String>? fields,
   }) {
     final form = FormData.fromMap({
+      ...?fields,
       'file': MultipartFile.fromBytes(
         bytes,
         filename: filename,
         contentType: DioMediaType.parse(contentType),
       ),
     });
-    return _send('POST', path, token: token, body: form);
+    return _send(
+      'POST',
+      path,
+      token: token,
+      body: form,
+      sendTimeout: const Duration(minutes: 6),
+      receiveTimeout: const Duration(minutes: 2),
+      networkFailureMessage:
+          'The upload could not finish. Check your connection and try again.',
+    );
   }
 
   Future<dynamic> patch(String path, {String? token, Object? body}) =>

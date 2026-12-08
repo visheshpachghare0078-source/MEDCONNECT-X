@@ -1,7 +1,18 @@
 """Verified doctor discovery and credential review endpoints."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
 from datetime import datetime
+
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
 
 from app.core.config import settings
 from app.core.deps import require_roles
@@ -12,11 +23,19 @@ from app.schemas.verification import (
     DoctorVerificationQueueItem,
     DoctorVerificationResponse,
     VerificationDecision,
+    VerificationDocumentLinkResponse,
     VerificationStatus,
     VerificationSubmission,
 )
 from app.services.doctor_verification_service import DoctorVerificationService
-from app.services.errors import ConflictError, ResourceNotFoundError
+from app.services.errors import (
+    ConflictError,
+    InvalidMedicalDocumentError,
+    MedicalDocumentMalwareDetectedError,
+    MedicalDocumentStorageError,
+    MedicalDocumentTooLargeError,
+    ResourceNotFoundError,
+)
 
 router = APIRouter()
 
@@ -71,6 +90,116 @@ def submit_doctor_verification(
         return DoctorVerificationService.submit(current_user, payload)
     except ConflictError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.post(
+    "/doctor-verifications/with-document",
+    response_model=DoctorVerificationResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["doctor verification"],
+)
+def submit_doctor_verification_with_document(
+    specialty: str = Form(..., min_length=1, max_length=255),
+    license_number: str = Form(..., min_length=1, max_length=128),
+    issuing_region: str = Form(..., min_length=1, max_length=128),
+    file: UploadFile = File(...),
+    current_user: User = Depends(require_roles("doctor")),
+) -> DoctorVerificationResponse:
+    """Submit professional details and the required license proof together."""
+    enforce_user_rate_limit(
+        current_user.id,
+        scope="doctor_verification.document_upload",
+        max_requests=settings.medical_document_upload_user_rate_limit,
+        window_seconds=settings.medical_document_upload_user_rate_window_seconds,
+    )
+    try:
+        values = (specialty.strip(), license_number.strip(), issuing_region.strip())
+        if not all(values):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Complete all credential fields before submitting.",
+            )
+        payload = VerificationSubmission(
+            specialty=values[0],
+            license_number=values[1],
+            issuing_region=values[2],
+        )
+        content = file.file.read(settings.medical_document_max_bytes + 1)
+        return DoctorVerificationService.submit_with_document(
+            current_user,
+            payload,
+            content_type=file.content_type,
+            content=content,
+        )
+    except ConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except MedicalDocumentTooLargeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=str(exc)
+        ) from exc
+    except InvalidMedicalDocumentError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail=str(exc)
+        ) from exc
+    except MedicalDocumentMalwareDetectedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
+    except MedicalDocumentStorageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Private verification-document storage is temporarily unavailable.",
+        ) from exc
+    finally:
+        file.file.close()
+
+
+@router.post(
+    "/doctor-verifications/me/document",
+    response_model=DoctorVerificationResponse,
+    tags=["doctor verification"],
+)
+def attach_doctor_verification_document(
+    file: UploadFile = File(...),
+    current_user: User = Depends(require_roles("doctor")),
+) -> DoctorVerificationResponse:
+    """Attach proof to a pending request created before document uploads were added."""
+    enforce_user_rate_limit(
+        current_user.id,
+        scope="doctor_verification.document_upload",
+        max_requests=settings.medical_document_upload_user_rate_limit,
+        window_seconds=settings.medical_document_upload_user_rate_window_seconds,
+    )
+    try:
+        content = file.file.read(settings.medical_document_max_bytes + 1)
+        return DoctorVerificationService.attach_document(
+            current_user,
+            content_type=file.content_type,
+            content=content,
+        )
+    except ResourceNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except MedicalDocumentTooLargeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=str(exc)
+        ) from exc
+    except InvalidMedicalDocumentError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail=str(exc)
+        ) from exc
+    except MedicalDocumentMalwareDetectedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
+    except MedicalDocumentStorageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Private verification-document storage is temporarily unavailable.",
+        ) from exc
+    finally:
+        file.file.close()
 
 
 @router.get(
@@ -142,3 +271,35 @@ def review_doctor_verification(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ConflictError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.post(
+    "/admin/doctor-verifications/{request_id}/document-link",
+    response_model=VerificationDocumentLinkResponse,
+    tags=["doctor verification"],
+)
+def create_doctor_verification_document_link(
+    request_id: str,
+    response: Response,
+    admin: User = Depends(require_roles("admin")),
+) -> VerificationDocumentLinkResponse:
+    """Issue a short-lived private link for an authorized reviewer."""
+    response.headers["Cache-Control"] = "no-store, private"
+    response.headers["Pragma"] = "no-cache"
+    enforce_user_rate_limit(
+        admin.id,
+        scope="doctor_verification.document_link",
+        max_requests=settings.medical_document_link_user_rate_limit,
+        window_seconds=settings.medical_document_link_user_rate_window_seconds,
+    )
+    try:
+        return DoctorVerificationService.create_document_link(
+            request_id, admin_id=admin.id
+        )
+    except ResourceNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except MedicalDocumentStorageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Private verification-document storage is temporarily unavailable.",
+        ) from exc

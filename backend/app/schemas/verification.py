@@ -34,6 +34,7 @@ class DoctorVerificationResponse(BaseModel):
     specialty: str
     license_number: str
     issuing_region: str
+    has_verification_document: bool = False
     status: VerificationStatus
     submitted_at: datetime
     reviewed_at: datetime | None = None
@@ -43,6 +44,11 @@ class DoctorVerificationResponse(BaseModel):
 class DoctorVerificationQueueItem(DoctorVerificationResponse):
     doctor_name: str
     doctor_email: str
+
+
+class VerificationDocumentLinkResponse(BaseModel):
+    url: str
+    expires_at: datetime
 
 
 class DoctorDirectoryItem(BaseModel):

@@ -30,6 +30,16 @@ class DoctorVerificationRepository:
             .first()
         )
 
+    def get_latest_for_doctor_for_update(self, doctor_id: str) -> DoctorVerification | None:
+        return (
+            self.session.query(DoctorVerification)
+            .populate_existing()
+            .filter(DoctorVerification.doctor_id == doctor_id)
+            .order_by(DoctorVerification.submitted_at.desc())
+            .with_for_update()
+            .first()
+        )
+
     def get_active_for_doctor(self, doctor_id: str) -> DoctorVerification | None:
         return (
             self.session.query(DoctorVerification)
@@ -88,6 +98,7 @@ class DoctorVerificationRepository:
         specialty: str,
         license_number: str,
         issuing_region: str,
+        document_storage_key: str | None = None,
     ) -> DoctorVerification:
         request = DoctorVerification(
             id=request_id,
@@ -95,6 +106,7 @@ class DoctorVerificationRepository:
             specialty=specialty.strip(),
             license_number=license_number.strip(),
             issuing_region=issuing_region.strip(),
+            document_storage_key=document_storage_key,
         )
         self.session.add(request)
         self.session.commit()

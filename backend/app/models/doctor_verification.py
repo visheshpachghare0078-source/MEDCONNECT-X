@@ -32,6 +32,7 @@ class DoctorVerification(Base):
     specialty: Mapped[str] = mapped_column(String(255), nullable=False)
     license_number: Mapped[str] = mapped_column(String(128), nullable=False)
     issuing_region: Mapped[str] = mapped_column(String(128), nullable=False)
+    document_storage_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)
     submitted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False

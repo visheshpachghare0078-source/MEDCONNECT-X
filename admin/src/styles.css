@@ -67,6 +67,8 @@ input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px #087e781b; }
 .button-secondary { color: var(--teal-dark); border-color: #b6d6d1; background: #eff8f6; }
 .button-quiet { color: #586b69; background: transparent; }
 .button-danger { color: #a33636; border-color: #efd0ce; background: #fff7f6; }
+.verification-document { display: grid; justify-items: start; gap: 8px; margin: 0 0 18px; }
+.verification-document p { margin-bottom: 0; }
 .app-shell { min-height: 100vh; }
 .topbar { position: sticky; top: 0; z-index: 5; height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 0 clamp(20px, 5vw, 76px); border-bottom: 1px solid var(--glass-border); background: var(--glass-surface); box-shadow: 0 8px 28px rgb(23 59 82 / 5%); backdrop-filter: blur(var(--glass-blur-strong)); -webkit-backdrop-filter: blur(var(--glass-blur-strong)); }
 .wordmark { display: flex; align-items: center; gap: 11px; color: var(--ink); font: 800 13px 'Manrope', sans-serif; letter-spacing: .08em; text-decoration: none; }

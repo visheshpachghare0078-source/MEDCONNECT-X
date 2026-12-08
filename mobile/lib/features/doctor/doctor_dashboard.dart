@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/care_models.dart';
@@ -46,6 +47,9 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   final _license = TextEditingController();
   final _region = TextEditingController();
   final _bio = TextEditingController();
+  List<int>? _verificationDocumentBytes;
+  String? _verificationDocumentName;
+  String? _verificationDocumentContentType;
   Map<String, dynamic>? _verification;
   Map<String, dynamic>? _profile;
   bool _bioPublic = false;
@@ -75,6 +79,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     _license.dispose();
     _region.dispose();
     _bio.dispose();
+    _verificationDocumentBytes = null;
     super.dispose();
   }
 
@@ -186,18 +191,108 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       _showMessage('Complete all credential fields.', isError: true);
       return;
     }
+    if (_verificationDocumentBytes == null) {
+      final selected = await _pickVerificationDocument();
+      if (!selected) return;
+    }
+    final documentBytes = _verificationDocumentBytes;
+    final documentName = _verificationDocumentName;
+    final documentType = _verificationDocumentContentType;
+    if (documentBytes == null || documentName == null || documentType == null) {
+      _showMessage('Choose a license document before submitting.', isError: true);
+      return;
+    }
     setState(() => _submitting = true);
     try {
-      await widget.api.post(
-        'doctor-verifications',
+      await widget.api.postMultipart(
+        path: 'doctor-verifications/with-document',
         token: widget.token,
-        body: {
+        bytes: documentBytes,
+        filename: documentName,
+        contentType: documentType,
+        fields: {
           'specialty': _specialty.text.trim(),
           'license_number': _license.text.trim(),
           'issuing_region': _region.text.trim(),
         },
       );
-      if (mounted) _showMessage('Credentials submitted for review.');
+      if (mounted) {
+        setState(() {
+          _verificationDocumentBytes = null;
+          _verificationDocumentName = null;
+          _verificationDocumentContentType = null;
+        });
+        _showMessage('Credentials and license document submitted for review.');
+      }
+      await _load();
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<bool> _pickVerificationDocument() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return false;
+    final file = result.files.first;
+    if (file.size > 20 * 1024 * 1024) {
+      _showMessage('Choose a PDF, JPG, or PNG smaller than 20 MB.', isError: true);
+      return false;
+    }
+    final bytes = file.bytes;
+    if (bytes == null || bytes.isEmpty) {
+      _showMessage('This file could not be read. Please choose it again.', isError: true);
+      return false;
+    }
+    final extension = (file.extension ?? '').toLowerCase();
+    final contentType = switch (extension) {
+      'pdf' => 'application/pdf',
+      'jpg' || 'jpeg' => 'image/jpeg',
+      'png' => 'image/png',
+      _ => null,
+    };
+    if (contentType == null) {
+      _showMessage('Choose a PDF, JPG, or PNG document.', isError: true);
+      return false;
+    }
+    if (!mounted) return false;
+    setState(() {
+      _verificationDocumentBytes = bytes;
+      _verificationDocumentName = file.name;
+      _verificationDocumentContentType = contentType;
+    });
+    return true;
+  }
+
+  Future<void> _attachPendingVerificationDocument() async {
+    final selected = await _pickVerificationDocument();
+    if (!selected || !mounted) return;
+    final bytes = _verificationDocumentBytes;
+    final name = _verificationDocumentName;
+    final contentType = _verificationDocumentContentType;
+    if (bytes == null || name == null || contentType == null) return;
+    setState(() => _submitting = true);
+    try {
+      await widget.api.postMultipart(
+        path: 'doctor-verifications/me/document',
+        token: widget.token,
+        bytes: bytes,
+        filename: name,
+        contentType: contentType,
+      );
+      if (mounted) {
+        setState(() {
+          _verificationDocumentBytes = null;
+          _verificationDocumentName = null;
+          _verificationDocumentContentType = null;
+        });
+        _showMessage('License document uploaded for review.');
+      }
       await _load();
     } on ApiException catch (error) {
       if (mounted) _showMessage(error.message, isError: true);
@@ -636,9 +731,34 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                   ),
                   subtitle: const Text('Issuing region'),
                 ),
+                ListTile(
+                  leading: Icon(
+                    _verification?['has_verification_document'] == true
+                        ? Icons.verified_outlined
+                        : Icons.upload_file_outlined,
+                  ),
+                  title: Text(
+                    _verification?['has_verification_document'] == true
+                        ? 'License document received'
+                        : 'License document required',
+                  ),
+                  subtitle: Text(
+                    _verification?['has_verification_document'] == true
+                        ? 'Your proof is stored privately for administrator review.'
+                        : 'Upload a PDF, JPG, or PNG so an administrator can review your license.',
+                  ),
+                ),
               ],
             ),
           ),
+          if (_verification?['has_verification_document'] != true) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _submitting ? null : _attachPendingVerificationDocument,
+              icon: const Icon(Icons.upload_file_outlined),
+              label: Text(_submitting ? 'Uploading…' : 'Upload license document'),
+            ),
+          ],
         ],
       );
     }
@@ -685,6 +805,25 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             prefixIcon: Icon(Icons.location_on_outlined),
           ),
         ),
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          onPressed: _submitting ? null : _pickVerificationDocument,
+          icon: const Icon(Icons.upload_file_outlined),
+          label: Text(
+            _verificationDocumentName == null
+                ? 'Choose license verification document'
+                : 'Change document: $_verificationDocumentName',
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Required for review. PDF, JPG, or PNG; maximum 20 MB. Visible only to you and authorized administrators.',
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 12,
+            height: 1.4,
+          ),
+        ),
         const SizedBox(height: 18),
         FilledButton.icon(
           onPressed: _submitting ? null : _submitVerification,
@@ -712,7 +851,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             SizedBox(width: 7),
             Expanded(
               child: Text(
-                'Your license details are visible only to you and authorized administrators.',
+                'Your license details and proof are visible only to you and authorized administrators.',
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 12,

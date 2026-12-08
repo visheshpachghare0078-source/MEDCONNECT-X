@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from sqlalchemy import func
@@ -24,11 +24,27 @@ from app.schemas.verification import (
     DoctorVerificationQueueItem,
     DoctorVerificationResponse,
     VerificationSubmission,
+    VerificationDocumentLinkResponse,
 )
 from app.services.audit_service import AuditService
-from app.services.errors import ConflictError, ResourceNotFoundError
+from app.services.errors import (
+    ConflictError,
+    InvalidMedicalDocumentError,
+    MedicalDocumentMalwareDetectedError,
+    MedicalDocumentStorageError,
+    MedicalDocumentTooLargeError,
+    ResourceNotFoundError,
+)
+from app.services.medical_document_scanner import MedicalDocumentScanner
+from app.services.medical_document_storage import MedicalDocumentStorage
 from app.services.profile_photo_storage import ProfilePhotoStorage
-from app.services.errors import MedicalDocumentStorageError
+
+
+_SUPPORTED_VERIFICATION_DOCUMENTS = {
+    "application/pdf": (b"%PDF-", ".pdf"),
+    "image/jpeg": (b"\xff\xd8\xff", ".jpg"),
+    "image/png": (b"\x89PNG\r\n\x1a\n", ".png"),
+}
 
 
 class DoctorVerificationService:
@@ -67,6 +83,143 @@ class DoctorVerificationService:
                 session.rollback()
                 raise ConflictError("A pending or approved verification already exists.") from exc
             return cls._response(request)
+
+    @classmethod
+    def submit_with_document(
+        cls,
+        doctor: User,
+        payload: VerificationSubmission,
+        *,
+        content_type: str | None,
+        content: bytes,
+    ) -> DoctorVerificationResponse:
+        """Create a verification request and store its required proof privately."""
+        cls.initialize()
+        with SessionLocal() as session:
+            if DoctorVerificationRepository(session).get_active_for_doctor(doctor.id):
+                raise ConflictError("A pending or approved verification already exists.")
+        normalized_type, extension = cls._validate_document(content_type, content)
+        if not settings.medical_document_storage_configured:
+            raise MedicalDocumentStorageError("Private document storage is not configured.")
+        cls._scan_document(doctor.id, content)
+
+        request_id = str(uuid4())
+        storage_key = f"doctor-verifications/{uuid4().hex}{extension}"
+
+        MedicalDocumentStorage.upload(
+            storage_key=storage_key,
+            content=content,
+            content_type=normalized_type,
+        )
+        try:
+            with SessionLocal() as session:
+                repository = DoctorVerificationRepository(session)
+                if repository.get_active_for_doctor(doctor.id):
+                    raise ConflictError("A pending or approved verification already exists.")
+                AuditService.record(
+                    session,
+                    actor_user_id=doctor.id,
+                    action="doctor_verification.submitted",
+                    resource_type="doctor_verification",
+                    resource_id=request_id,
+                )
+                request = repository.create(
+                    request_id=request_id,
+                    doctor_id=doctor.id,
+                    specialty=payload.specialty,
+                    license_number=payload.license_number,
+                    issuing_region=payload.issuing_region,
+                    document_storage_key=storage_key,
+                )
+                return cls._response(request)
+        except IntegrityError as exc:
+            cls._remove_uploaded_document(storage_key)
+            raise ConflictError("A pending or approved verification already exists.") from exc
+        except Exception:
+            cls._remove_uploaded_document(storage_key)
+            raise
+
+    @classmethod
+    def attach_document(
+        cls,
+        doctor: User,
+        *,
+        content_type: str | None,
+        content: bytes,
+    ) -> DoctorVerificationResponse:
+        """Attach proof to an older pending request that predates document upload."""
+        cls.initialize()
+        with SessionLocal() as session:
+            request = DoctorVerificationRepository(session).get_latest_for_doctor(doctor.id)
+            if request is None:
+                raise ResourceNotFoundError("No doctor verification request was found.")
+            if request.status != "pending":
+                raise ConflictError("A document can only be attached to a pending request.")
+            if request.document_storage_key:
+                raise ConflictError("A verification document has already been uploaded.")
+
+        normalized_type, extension = cls._validate_document(content_type, content)
+        if not settings.medical_document_storage_configured:
+            raise MedicalDocumentStorageError("Private document storage is not configured.")
+        cls._scan_document(doctor.id, content)
+        storage_key = f"doctor-verifications/{uuid4().hex}/{uuid4().hex}{extension}"
+
+        MedicalDocumentStorage.upload(
+            storage_key=storage_key,
+            content=content,
+            content_type=normalized_type,
+        )
+        try:
+            with SessionLocal() as session:
+                repository = DoctorVerificationRepository(session)
+                request = repository.get_latest_for_doctor_for_update(doctor.id)
+                if request is None:
+                    raise ResourceNotFoundError("No doctor verification request was found.")
+                if request.status != "pending":
+                    raise ConflictError("A document can only be attached to a pending request.")
+                if request.document_storage_key:
+                    raise ConflictError("A verification document has already been uploaded.")
+                request.document_storage_key = storage_key
+                AuditService.record(
+                    session,
+                    actor_user_id=doctor.id,
+                    action="doctor_verification.document_uploaded",
+                    resource_type="doctor_verification",
+                    resource_id=request.id,
+                )
+                session.commit()
+                session.refresh(request)
+                return cls._response(request)
+        except Exception:
+            cls._remove_uploaded_document(storage_key)
+            raise
+
+    @classmethod
+    def create_document_link(
+        cls, request_id: str, *, admin_id: str
+    ) -> VerificationDocumentLinkResponse:
+        cls.initialize()
+        with SessionLocal() as session:
+            request = DoctorVerificationRepository(session).get_by_id(request_id)
+            if request is None or not request.document_storage_key:
+                raise ResourceNotFoundError("Verification document not found.")
+            ttl = settings.medical_document_signed_url_ttl_seconds
+            url = MedicalDocumentStorage.create_download_url(
+                storage_key=request.document_storage_key,
+                expires_in=ttl,
+            )
+            AuditService.record(
+                session,
+                actor_user_id=admin_id,
+                action="doctor_verification.document_download_link_created",
+                resource_type="doctor_verification",
+                resource_id=request.id,
+            )
+            session.commit()
+            return VerificationDocumentLinkResponse(
+                url=url,
+                expires_at=datetime.now(timezone.utc) + timedelta(seconds=ttl),
+            )
 
     @classmethod
     def get_mine(cls, doctor_id: str) -> DoctorVerificationResponse:
@@ -143,6 +296,10 @@ class DoctorVerificationService:
                 raise ResourceNotFoundError("Doctor verification request not found.")
             if request.status != "pending":
                 raise ConflictError("Only pending verification requests can be reviewed.")
+            if decision == "approved" and not request.document_storage_key:
+                raise ConflictError(
+                    "Upload the doctor’s license verification document before approval."
+                )
             AuditService.record(
                 session,
                 actor_user_id=reviewer_id,
@@ -288,8 +445,56 @@ class DoctorVerificationService:
             specialty=request.specialty,
             license_number=request.license_number,
             issuing_region=request.issuing_region,
+            has_verification_document=bool(request.document_storage_key),
             status=request.status,
             submitted_at=request.submitted_at,
             reviewed_at=request.reviewed_at,
             reviewer_note=request.reviewer_note,
         )
+
+    @staticmethod
+    def _validate_document(content_type: str | None, content: bytes) -> tuple[str, str]:
+        normalized_type = (content_type or "").lower().strip()
+        supported = _SUPPORTED_VERIFICATION_DOCUMENTS.get(normalized_type)
+        if supported is None:
+            raise InvalidMedicalDocumentError(
+                "Upload a license document as a PDF, JPEG, or PNG file."
+            )
+        if len(content) > settings.medical_document_max_bytes:
+            raise MedicalDocumentTooLargeError("Document exceeds the configured size limit.")
+        signature, extension = supported
+        if not content.startswith(signature):
+            raise InvalidMedicalDocumentError(
+                "The file content does not match its declared format."
+            )
+        return normalized_type, extension
+
+    @staticmethod
+    def _scan_document(doctor_id: str, content: bytes) -> None:
+        staging_scan_bypassed = (
+            settings.environment.lower() == "staging"
+            and not settings.medical_document_scan_enabled
+        )
+        if staging_scan_bypassed:
+            return
+        try:
+            MedicalDocumentScanner.scan(content)
+        except MedicalDocumentMalwareDetectedError:
+            with SessionLocal() as session:
+                AuditService.record(
+                    session,
+                    actor_user_id=doctor_id,
+                    action="doctor_verification.document_rejected_malware",
+                    resource_type="doctor_verification_document",
+                )
+                session.commit()
+            raise
+
+    @staticmethod
+    def _remove_uploaded_document(storage_key: str) -> None:
+        try:
+            MedicalDocumentStorage.remove(storage_key=storage_key)
+        except MedicalDocumentStorageError:
+            # Keep the original submission error. A failed cleanup can be handled
+            # from the storage bucket without exposing the object key to clients.
+            pass

@@ -2,7 +2,7 @@
 
 The API records privacy-minimized audit events for sensitive workflows. Current
 events cover authentication sign-out, administrator audit-feed reads, medical-record creation and reads, medical-document uploads, malware rejections, metadata reads and download-link requests, prescription creation and reads,
-doctor-verification submission, review and reads, chat-message creation,
+doctor-verification submission, document upload, administrator document-link creation, review and reads, chat-message creation,
 care-connection requests, decisions and revocation, appointment requests,
 decisions and cancellation, and video-session requests.
 

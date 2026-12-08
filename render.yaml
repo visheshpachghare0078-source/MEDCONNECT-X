@@ -44,6 +44,7 @@ services:
         value: profile-photos
       - key: MEDICAL_DOCUMENT_RETENTION_DAYS
         value: "30"
+      # Staging only: enable scanning and configure ClamAV before real documents.
       - key: MEDICAL_DOCUMENT_SCAN_ENABLED
         value: "false"
       - key: MEDICAL_DOCUMENT_SCANNER_HOST

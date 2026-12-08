@@ -1,21 +1,26 @@
 # Medical-document storage
 
 The API supports patient-owned PDF, JPEG, and PNG attachments to medical-record
-summaries. File bytes are stored outside the relational database in the private
+summaries, plus doctor license proof attached to a credential-verification
+request. File bytes are stored outside the relational database in the private
 Supabase Storage bucket `medical-record-documents`; the database stores only an
-opaque random object key, content type, byte size, timestamps, and record link.
+opaque random object key and the associated record or verification request.
 
 ## Access and validation
 
 - Patients can upload only to their own record summaries. Patients and doctors
   with a current accepted care connection can list attachments and request a
-  download link. Administrators have no document download route.
+  download link. Administrators have no download route for patient attachments.
+  An administrator can request a short-lived link for a doctor's license proof
+  only through the doctor-verification review endpoint.
 - Upload is limited to 20 MiB by default and 10 uploads per patient per hour.
   Both limits are configurable. The API checks the declared MIME type and file
-  signature and accepts only PDF, JPEG, or PNG. The API streams accepted bytes
-  to a private ClamAV daemon and stores them only after a clean scan. A missing,
-  timed-out, or invalid scanner response fails closed; infected uploads are
-  rejected. The bucket also enforces the size and MIME allowlist.
+  signature and accepts only PDF, JPEG, or PNG. When scanning is enabled, the
+  API streams accepted bytes to a private ClamAV daemon and stores them only
+  after a clean scan. A missing, timed-out, or invalid scanner response fails
+  closed; infected uploads are rejected. The staging Render blueprint disables
+  scanning, so use synthetic files there until a scanner is configured. The
+  bucket also enforces the size and MIME allowlist.
 - The API server uses `SUPABASE_SERVICE_ROLE_KEY` for storage operations. Keep
   that secret server-side: it bypasses Storage RLS, so application authorization
   checks are the access boundary. Do not add client access or public-bucket
@@ -26,8 +31,9 @@ opaque random object key, content type, byte size, timestamps, and record link.
   logs or audit events. CDN caches may outlive a token's expiry, so review the
   storage/CDN cache behavior and use object deletion for urgent revocation.
 - Original filenames are discarded. Object paths are random and do not contain
-  patient or record identifiers. Audit events record upload, collection read,
-  and link creation without storing file content or storage paths.
+  patient, doctor, or record identifiers. Audit events record upload,
+  collection read, and link creation without storing file content or storage
+  paths.
 
 ## Storage setup
 
@@ -83,6 +89,17 @@ liveness-only check.
   for the record owner or a doctor with an accepted connection.
 - `POST /api/v1/medical-records/{medical_record_id}/documents/{document_id}/download-link`
   — issue a short-lived link after the same access check.
+- `POST /api/v1/doctor-verifications/with-document` — submit doctor credentials
+  and required license proof together using multipart fields and `file`.
+- `POST /api/v1/doctor-verifications/me/document` — attach proof to an older
+  pending verification that was created before document uploads were added.
+- `POST /api/v1/admin/doctor-verifications/{request_id}/document-link` — issue
+  a short-lived link for an administrator reviewing that doctor's proof.
+
+The medical-document purge command currently handles patient-record attachments;
+it does not yet expire doctor license proof. Decide and implement a separate
+retention period for credential evidence before using this workflow with real
+license documents.
 
 The API deliberately does not accept SVG, HTML, archives, office documents, or
 arbitrary binary formats. ClamAV scanning detects known signatures; it does not
