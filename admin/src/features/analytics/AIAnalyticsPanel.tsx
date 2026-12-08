@@ -9,7 +9,6 @@ type SystemMetrics = {
   approved_summaries: number;
   unresolved_alerts_count: number;
   ai_features_enabled: boolean;
-  dl_inference_enabled: boolean;
   doctor_discovery_ranking_enabled: boolean;
   generated_at: string;
 };
@@ -98,7 +97,6 @@ export function AIAnalyticsPanel({ token }: { token: string }) {
         <h4 style={{ margin: '0 0 8px 0', fontSize: '15px' }}>Runtime AI/ML Capability Status</h4>
         <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#444', lineHeight: 1.6 }}>
           <li>Clinical AI &amp; LLM/RAG/OCR: <strong>{metrics?.ai_features_enabled ? 'Enabled' : 'Disabled'}</strong></li>
-          <li>Deep Learning Inference (ANN / LSTM): <strong>{metrics?.dl_inference_enabled ? 'Enabled' : 'Disabled'}</strong></li>
           <li>ML Doctor Discovery Ranking: <strong>{metrics?.doctor_discovery_ranking_enabled ? 'Enabled' : 'Disabled'}</strong></li>
         </ul>
       </div>

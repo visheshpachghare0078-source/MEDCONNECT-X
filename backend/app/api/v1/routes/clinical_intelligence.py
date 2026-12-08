@@ -26,7 +26,6 @@ from app.core.deps import require_roles
 from app.core.rate_limit import enforce_user_rate_limit
 from app.db.session import SessionLocal, init_db
 from app.ml.clinical_ml_pipeline import ClinicalMLPipeline
-from app.ml.deep_learning_engine import DeepLearningEngine
 from app.ml.predictive_analytics import HealthcareAnalyticsEngine
 from app.ml.request_category_classifier import RequestCategoryClassifier
 from app.ml.request_category_feedback import issue_suggestion_token
@@ -68,15 +67,6 @@ def _require_ai_features() -> None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="AI features are not enabled.",
-        )
-
-
-def _require_dl_inference() -> None:
-    _require_ai_features()
-    if not settings.dl_inference_enabled:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Deep-learning inference is not enabled.",
         )
 
 
@@ -707,14 +697,6 @@ class MLClusterRequest(BaseModel):
     algorithm: str = Field(default="kmeans")
 
 
-class DLEvaluateANNRequest(BaseModel):
-    features: list[float] = Field(..., min_length=1)
-
-
-class DLEvaluateLSTMRequest(BaseModel):
-    vital_sequences: list[list[float]] = Field(..., min_length=2)
-
-
 @router.post("/ml/train-and-evaluate", tags=["analytics & ml"])
 def train_and_evaluate_ml_model(
     payload: MLTrainRequest,
@@ -748,33 +730,7 @@ def cluster_patient_cohort(
 
 
 # -------------------------------------------------------------
-# 9. PyTorch Deep Learning Inferences (ANN & LSTM)
-# -------------------------------------------------------------
-@router.post("/dl/evaluate-risk-ann", tags=["analytics & ml"])
-def evaluate_risk_ann(
-    payload: DLEvaluateANNRequest,
-    current_user: User = Depends(require_roles("doctor", "admin")),
-) -> dict[str, Any]:
-    """Evaluate multidimensional biomarkers via PyTorch Artificial Neural Network."""
-    _require_dl_inference()
-    return DeepLearningEngine.evaluate_tabular_risk_ann(patient_features=payload.features)
-
-
-@router.post("/dl/evaluate-vitals-sequence-lstm", tags=["analytics & ml"])
-def evaluate_vitals_sequence_lstm(
-    payload: DLEvaluateLSTMRequest,
-    current_user: User = Depends(require_roles("doctor", "admin")),
-) -> dict[str, Any]:
-    """Evaluate sequential time-series vitals trend via Bidirectional LSTM."""
-    _require_dl_inference()
-    result = DeepLearningEngine.evaluate_sequential_vitals_lstm(vital_sequences=payload.vital_sequences)
-    if not result.get("success"):
-        raise HTTPException(status_code=400, detail=result.get("error", "LSTM evaluation failed."))
-    return result
-
-
-# -------------------------------------------------------------
-# 10. Patient Unified Medical Timeline
+# 9. Patient Unified Medical Timeline
 # -------------------------------------------------------------
 @router.get("/patients/{patient_id}/timeline", tags=["clinical ai"])
 def get_patient_medical_timeline(

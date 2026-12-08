@@ -174,7 +174,16 @@ def test_prescription_creation_and_collection_reads_are_audited() -> None:
     assert "Private test instruction" not in str(created_events + patient_reads + doctor_reads)
 
 
-def test_doctor_verification_submission_reads_and_review_are_audited() -> None:
+def test_doctor_verification_submission_reads_and_review_are_audited(monkeypatch) -> None:
+    from app.core.config import settings
+    from app.services.medical_document_scanner import MedicalDocumentScanner
+    from app.services.medical_document_storage import MedicalDocumentStorage
+
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_service_role_key", "test-service-role-key")
+    monkeypatch.setattr(MedicalDocumentScanner, "scan", staticmethod(lambda content: None))
+    monkeypatch.setattr(MedicalDocumentStorage, "upload", staticmethod(lambda **kwargs: None))
+
     doctor_id, doctor_headers = _create_user("doctor")
     license_number = "PRIVATE-LICENSE-7a92"
     submitted = client.post(
@@ -188,6 +197,13 @@ def test_doctor_verification_submission_reads_and_review_are_audited() -> None:
     )
     assert submitted.status_code == 201
     request_id = submitted.json()["id"]
+
+    attached = client.post(
+        "/api/v1/doctor-verifications/me/document",
+        headers=doctor_headers,
+        files={"file": ("license.pdf", b"%PDF-1.4\n%audit-license\n", "application/pdf")},
+    )
+    assert attached.status_code == 200
 
     fetched = client.get("/api/v1/doctor-verifications/me", headers=doctor_headers)
     assert fetched.status_code == 200

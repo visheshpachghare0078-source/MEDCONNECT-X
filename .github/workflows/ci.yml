@@ -43,10 +43,18 @@ jobs:
           DATABASE_URL: ""
         run: python -m pytest -q tests
 
+      - name: Run end-to-end lifecycle tests
+        env:
+          DATABASE_URL: ""
+        run: python -m pytest -q ../tests/e2e
+
       - name: Verify migrations on SQLite
         env:
           DATABASE_URL: sqlite:////tmp/medconnect-ci.sqlite
         run: alembic upgrade head
+
+      - name: Validate clinical ML datasets
+        run: python ../ml/evaluation/validate_clinical_ml.py
 
       - name: Evaluate synthetic doctor-name ranking
         run: python ../ml/evaluation/evaluate_doctor_discovery.py --output ../ml/evaluation/current-report.json

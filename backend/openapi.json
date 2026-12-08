@@ -502,6 +502,55 @@
         "title": "Body_analyze_lab_report_api_v1_ocr_analyze_lab_report_post",
         "type": "object"
       },
+      "Body_attach_doctor_verification_document_api_v1_doctor_verifications_me_document_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_attach_doctor_verification_document_api_v1_doctor_verifications_me_document_post",
+        "type": "object"
+      },
+      "Body_submit_doctor_verification_with_document_api_v1_doctor_verifications_with_document_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "issuing_region": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Issuing Region",
+            "type": "string"
+          },
+          "license_number": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "License Number",
+            "type": "string"
+          },
+          "specialty": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Specialty",
+            "type": "string"
+          }
+        },
+        "required": [
+          "specialty",
+          "license_number",
+          "issuing_region",
+          "file"
+        ],
+        "title": "Body_submit_doctor_verification_with_document_api_v1_doctor_verifications_with_document_post",
+        "type": "object"
+      },
       "Body_upload_medical_document_api_v1_medical_records__medical_record_id__documents_post": {
         "properties": {
           "file": {
@@ -528,6 +577,118 @@
           "file"
         ],
         "title": "Body_upload_profile_photo_api_v1_profile_photo_post",
+        "type": "object"
+      },
+      "CareNavigatorRequest": {
+        "properties": {
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/CareNavigatorTurn"
+            },
+            "maxItems": 8,
+            "title": "History",
+            "type": "array"
+          },
+          "message": {
+            "maxLength": 1000,
+            "minLength": 2,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "CareNavigatorRequest",
+        "type": "object"
+      },
+      "CareNavigatorResponse": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CareNavigatorSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "CareNavigatorResponse",
+        "type": "object"
+      },
+      "CareNavigatorSource": {
+        "properties": {
+          "action_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Label"
+          },
+          "action_tab": {
+            "anyOf": [
+              {
+                "enum": [
+                  "find_care",
+                  "requests",
+                  "connected",
+                  "visits",
+                  "records",
+                  "privacy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Tab"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "action_tab",
+          "action_label"
+        ],
+        "title": "CareNavigatorSource",
+        "type": "object"
+      },
+      "CareNavigatorTurn": {
+        "properties": {
+          "content": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "CareNavigatorTurn",
         "type": "object"
       },
       "ChatAttachmentOption": {
@@ -1134,43 +1295,6 @@
         "title": "CreateRequest",
         "type": "object"
       },
-      "DLEvaluateANNRequest": {
-        "properties": {
-          "features": {
-            "items": {
-              "type": "number"
-            },
-            "minItems": 1,
-            "title": "Features",
-            "type": "array"
-          }
-        },
-        "required": [
-          "features"
-        ],
-        "title": "DLEvaluateANNRequest",
-        "type": "object"
-      },
-      "DLEvaluateLSTMRequest": {
-        "properties": {
-          "vital_sequences": {
-            "items": {
-              "items": {
-                "type": "number"
-              },
-              "type": "array"
-            },
-            "minItems": 2,
-            "title": "Vital Sequences",
-            "type": "array"
-          }
-        },
-        "required": [
-          "vital_sequences"
-        ],
-        "title": "DLEvaluateLSTMRequest",
-        "type": "object"
-      },
       "DataExportResponse": {
         "description": "A portable JSON representation of a user's data for an access request.",
         "properties": {
@@ -1478,6 +1602,11 @@
             "title": "Doctor Name",
             "type": "string"
           },
+          "has_verification_document": {
+            "default": false,
+            "title": "Has Verification Document",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -1551,6 +1680,11 @@
           "doctor_id": {
             "title": "Doctor Id",
             "type": "string"
+          },
+          "has_verification_document": {
+            "default": false,
+            "title": "Has Verification Document",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -2882,6 +3016,25 @@
         "title": "VerificationDecision",
         "type": "object"
       },
+      "VerificationDocumentLinkResponse": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "VerificationDocumentLinkResponse",
+        "type": "object"
+      },
       "VerificationSubmission": {
         "properties": {
           "issuing_region": {
@@ -3616,6 +3769,58 @@
         ]
       }
     },
+    "/api/v1/admin/doctor-verifications/{request_id}/document-link": {
+      "post": {
+        "description": "Issue a short-lived private link for an authorized reviewer.",
+        "operationId": "create_doctor_verification_document_link_api_v1_admin_doctor_verifications__request_id__document_link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationDocumentLinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Doctor Verification Document Link",
+        "tags": [
+          "doctor verification"
+        ]
+      }
+    },
     "/api/v1/admin/operations-summary": {
       "get": {
         "description": "Return aggregate queue and delivery counts without user or clinical data.",
@@ -3893,6 +4098,59 @@
         "summary": "Fulfil Privacy Request",
         "tags": [
           "privacy"
+        ]
+      }
+    },
+    "/api/v1/ai/care-navigator/chat": {
+      "post": {
+        "description": "Answer patient app-navigation questions from reviewed help articles only.",
+        "operationId": "chat_with_care_navigator_api_v1_ai_care_navigator_chat_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareNavigatorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareNavigatorResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat With Care Navigator",
+        "tags": [
+          "care navigation ai"
         ]
       }
     },
@@ -5839,116 +6097,6 @@
         ]
       }
     },
-    "/api/v1/dl/evaluate-risk-ann": {
-      "post": {
-        "description": "Evaluate multidimensional biomarkers via PyTorch Artificial Neural Network.",
-        "operationId": "evaluate_risk_ann_api_v1_dl_evaluate_risk_ann_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": true,
-            "schema": {
-              "title": "Authorization",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DLEvaluateANNRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Evaluate Risk Ann Api V1 Dl Evaluate Risk Ann Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Evaluate Risk Ann",
-        "tags": [
-          "analytics & ml"
-        ]
-      }
-    },
-    "/api/v1/dl/evaluate-vitals-sequence-lstm": {
-      "post": {
-        "description": "Evaluate sequential time-series vitals trend via Bidirectional LSTM.",
-        "operationId": "evaluate_vitals_sequence_lstm_api_v1_dl_evaluate_vitals_sequence_lstm_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": true,
-            "schema": {
-              "title": "Authorization",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DLEvaluateLSTMRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Evaluate Vitals Sequence Lstm Api V1 Dl Evaluate Vitals Sequence Lstm Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Evaluate Vitals Sequence Lstm",
-        "tags": [
-          "analytics & ml"
-        ]
-      }
-    },
     "/api/v1/doctor-verifications": {
       "post": {
         "description": "Submit license details for administrator review.",
@@ -6040,6 +6188,112 @@
           }
         },
         "summary": "Get My Doctor Verification",
+        "tags": [
+          "doctor verification"
+        ]
+      }
+    },
+    "/api/v1/doctor-verifications/me/document": {
+      "post": {
+        "description": "Attach proof to a pending request created before document uploads were added.",
+        "operationId": "attach_doctor_verification_document_api_v1_doctor_verifications_me_document_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_attach_doctor_verification_document_api_v1_doctor_verifications_me_document_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoctorVerificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attach Doctor Verification Document",
+        "tags": [
+          "doctor verification"
+        ]
+      }
+    },
+    "/api/v1/doctor-verifications/with-document": {
+      "post": {
+        "description": "Submit professional details and the required license proof together.",
+        "operationId": "submit_doctor_verification_with_document_api_v1_doctor_verifications_with_document_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_submit_doctor_verification_with_document_api_v1_doctor_verifications_with_document_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoctorVerificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Doctor Verification With Document",
         "tags": [
           "doctor verification"
         ]

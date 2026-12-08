@@ -4,7 +4,6 @@ from app.ai.nlp_engine import NLPEngine
 from app.safety.safety_engine import HealthcareSafetyEngine
 from app.ai.ocr_engine import ClinicalOCREngine
 from app.ml.clinical_ml_pipeline import ClinicalMLPipeline
-from app.ml.deep_learning_engine import DeepLearningEngine
 from app.ml.predictive_analytics import HealthcareAnalyticsEngine
 
 
@@ -181,35 +180,6 @@ def test_ml_pipeline_unsupervised_clustering_and_pca():
     dbscan_res = ClinicalMLPipeline.cluster_patient_cohort(features, algorithm="dbscan")
     assert dbscan_res["success"] is True
     assert len(dbscan_res["patient_points"]) == 6
-
-
-def test_deep_learning_ann_biomarker_evaluation():
-    # Single patient feature vector [age, sys, dia, hr, glucose, bmi, spo2]
-    patient_biomarkers = [55.0, 142.0, 90.0, 82.0, 130.0, 28.5, 96.0]
-    res = DeepLearningEngine.evaluate_tabular_risk_ann(patient_biomarkers)
-
-    assert res["model_architecture"] == "PyTorch-ClinicalANN"
-    assert 0.0 <= res["risk_probability"] <= 1.0
-    assert res["risk_tier"] in ["low", "moderate", "high"]
-    assert "clinical_disclaimer" in res
-
-
-def test_deep_learning_sequential_vitals_lstm():
-    # Sequence of 5 consecutive vital sets: [heart_rate, systolic_bp, diastolic_bp, sp_o2]
-    trajectory = [
-        [72.0, 120.0, 80.0, 98.0],
-        [75.0, 124.0, 82.0, 97.0],
-        [82.0, 132.0, 86.0, 96.0],
-        [90.0, 145.0, 92.0, 94.0],
-        [105.0, 160.0, 98.0, 91.0],
-    ]
-    res = DeepLearningEngine.evaluate_sequential_vitals_lstm(trajectory)
-
-    assert res["success"] is True
-    assert res["model_architecture"] == "PyTorch-BiLSTM"
-    assert res["sequence_length"] == 5
-    assert 0.0 <= res["acute_trajectory_risk"] <= 1.0
-    assert res["clinical_trend_status"] in ["stable", "subtle_drift", "deteriorating_trajectory"]
 
 
 def test_patient_medical_timeline_endpoint():

@@ -51,7 +51,6 @@ class Settings(BaseSettings):
     ai_features_enabled: bool = False
     care_navigator_enabled: bool = False
     care_navigator_intent_model_enabled: bool = False
-    dl_inference_enabled: bool = False
     llm_timeout_seconds: int = Field(default=30, ge=1, le=120)
     llm_max_input_chars: int = Field(default=12000, ge=100, le=100000)
     llm_user_rate_limit: int = Field(default=10, ge=1, le=100)

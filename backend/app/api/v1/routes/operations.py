@@ -100,7 +100,6 @@ def ai_analytics_summary(_: User = Depends(require_roles("admin"))) -> dict[str,
         "approved_summaries": approved_summaries,
         "unresolved_alerts_count": unresolved_alerts_count,
         "ai_features_enabled": settings.ai_features_enabled,
-        "dl_inference_enabled": settings.dl_inference_enabled,
         "doctor_discovery_ranking_enabled": settings.doctor_discovery_ranking_enabled,
         "generated_at": now,
     }

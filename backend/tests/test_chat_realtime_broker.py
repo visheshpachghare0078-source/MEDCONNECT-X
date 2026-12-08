@@ -1,4 +1,3 @@
-import asyncio
 import pytest
 from app.services.chat_realtime import (
     ChatRealtimeManager,
