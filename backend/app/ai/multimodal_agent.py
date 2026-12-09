@@ -122,11 +122,33 @@ class PreventiveInsightsEngine:
         confidence = round(min(0.95, 0.45 + 0.08 * min(data_points, 6)), 2)
         lang = locale if locale in _PREVENTIVE_TRANSLATIONS else "en"
 
+        disease_risk_profiles = [
+            {
+                "condition": "Hypertension & Cardiovascular",
+                "risk_tier": risk_level,
+                "confidence": confidence,
+                "key_signal": f"Systolic BP {systolic_bp} mmHg",
+            },
+            {
+                "condition": "Metabolic & Diabetes",
+                "risk_tier": "high" if glucose >= 126 else ("moderate" if glucose >= 100 else "low"),
+                "confidence": round(min(0.92, 0.4 + (0.3 if "glucose" in latest_by_type else 0.05)), 2),
+                "key_signal": f"Glucose {glucose} mg/dL",
+            },
+            {
+                "condition": "Respiratory & Oxygenation",
+                "risk_tier": "high" if spo2 < 92 else ("moderate" if spo2 < 95 else "low"),
+                "confidence": round(min(0.92, 0.4 + (0.3 if "spo2" in latest_by_type else 0.05)), 2),
+                "key_signal": f"SpO2 {spo2}%",
+            },
+        ]
+
         return {
             "risk_level": risk_level,
             "confidence": confidence,
             "localized_summary": _PREVENTIVE_TRANSLATIONS[lang][risk_level],
             "locale": lang,
+            "disease_risk_profiles": disease_risk_profiles,
             "cardiovascular_risk": cvd,
             "vital_anomalies": anomalies,
             "contributing_factors": contributing_factors,

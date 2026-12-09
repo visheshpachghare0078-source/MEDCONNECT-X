@@ -106,13 +106,25 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
       final risk = (insights['risk_level'] ?? 'low').toString().toUpperCase();
       final confidencePct = (((insights['confidence'] as num?) ?? 0.7) * 100).round();
       final summary = (insights['localized_summary'] ?? '').toString();
+      final profiles = (insights['disease_risk_profiles'] as List? ?? []);
       final factors = (insights['contributing_factors'] as List? ?? []);
       final recs = (insights['recommendations'] as List? ?? []);
+
+      Color riskColor(String tier) {
+        switch (tier.toLowerCase()) {
+          case 'high':
+            return Colors.redAccent;
+          case 'moderate':
+            return Colors.orange;
+          default:
+            return MedConnectTokens.brand;
+        }
+      }
 
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Preventive AI Insights'),
+          title: const Text('Predictive Health & Risk AI'),
           content: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,12 +134,74 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    Chip(label: Text('Risk: $risk')),
+                    Chip(label: Text('Overall Risk: $risk')),
                     Chip(label: Text('Confidence: $confidencePct%')),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Text(summary, style: const TextStyle(fontWeight: FontWeight.w600)),
+                if (profiles.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Early Disease Risk Screening',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  const SizedBox(height: 6),
+                  ...profiles.map((p) {
+                    final m = p as Map;
+                    final tier = (m['risk_tier'] ?? 'low').toString();
+                    final conf = ((m['confidence'] as num?) ?? 0.5).toDouble();
+                    final color = riskColor(tier);
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: color.withValues(alpha: 0.35)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  (m['condition'] ?? '').toString(),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                tier.toUpperCase(),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 11.5,
+                                  color: color,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${m['key_signal']} • ${(conf * 100).round()}% confidence',
+                            style: const TextStyle(fontSize: 11.5, color: Colors.blueGrey),
+                          ),
+                          const SizedBox(height: 4),
+                          LinearProgressIndicator(
+                            value: conf.clamp(0.0, 1.0),
+                            minHeight: 4,
+                            color: color,
+                            backgroundColor: color.withValues(alpha: 0.15),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
                 if (factors.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   const Text(

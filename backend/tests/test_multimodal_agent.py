@@ -73,6 +73,7 @@ def test_wearable_sync_and_preventive_insights() -> None:
     assert data["doctor_review_required"] is True
     assert len(data["contributing_factors"]) >= 1
     assert len(data["recommendations"]) >= 1
+    assert len(data["disease_risk_profiles"]) == 3
 
     insights_hi = client.get(
         f"/api/v1/patients/{patient_id}/preventive-insights",
