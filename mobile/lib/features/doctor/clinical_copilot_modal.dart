@@ -32,6 +32,8 @@ class _ClinicalCopilotModalState extends State<ClinicalCopilotModal> {
 
   bool _drafting = false;
   bool _approving = false;
+  bool _runningAgent = false;
+  Map<String, dynamic>? _agentResult;
   String? _summaryId;
   String? _statusMessage;
   String? _error;
@@ -89,6 +91,51 @@ class _ClinicalCopilotModalState extends State<ClinicalCopilotModal> {
           _drafting = false;
         });
       }
+    }
+  }
+
+  Future<void> _runWorkflowAgent() async {
+    final statement = [
+      _chiefComplaint.text.trim(),
+      _symptoms.text.trim(),
+    ].where((s) => s.isNotEmpty).join('. ');
+    if (statement.length < 3) {
+      setState(() => _error = 'Enter a chief complaint or symptoms first.');
+      return;
+    }
+    setState(() {
+      _runningAgent = true;
+      _error = null;
+    });
+    try {
+      final res = await widget.api.post(
+        'ai/workflow-agent',
+        token: widget.token,
+        body: {'statement': statement},
+      );
+      if (!mounted || res is! Map) return;
+      final data = Map<String, dynamic>.from(res);
+      setState(() {
+        _agentResult = data;
+        final intake = data['intake'] as Map?;
+        final extracted = (intake?['symptoms'] as List? ?? [])
+            .map((s) => (s as Map)['name']?.toString() ?? '')
+            .where((n) => n.isNotEmpty)
+            .toList();
+        if (_symptoms.text.trim().isEmpty && extracted.isNotEmpty) {
+          _symptoms.text = extracted.join(', ');
+        }
+        final actions = (data['recommended_workflow_actions'] as List? ?? []);
+        if (_plan.text.trim().isEmpty && actions.isNotEmpty) {
+          _plan.text = actions.join(' ');
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Unable to run clinical workflow agent.');
+      }
+    } finally {
+      if (mounted) setState(() => _runningAgent = false);
     }
   }
 
@@ -211,6 +258,52 @@ class _ClinicalCopilotModalState extends State<ClinicalCopilotModal> {
                   ),
                 ),
               ],
+              if (_agentResult != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: MedConnectTokens.brand.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: MedConnectTokens.brand.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Agentic Workflow Trace (${(((_agentResult!['confidence'] as num?) ?? 0.8) * 100).round()}% confidence)',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      ...((_agentResult!['explainability_trace'] as List? ?? []).map((step) {
+                        final s = step as Map;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 3),
+                          child: Text(
+                            'Step ${s['step']} [${s['tool']}]: ${s['output_summary']}',
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                        );
+                      })),
+                      const SizedBox(height: 4),
+                      ...((_agentResult!['recommended_workflow_actions'] as List? ?? []).map(
+                        (a) => Text(
+                          '→ $a',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      )),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               if (_statusMessage != null)
                 Padding(
@@ -225,27 +318,30 @@ class _ClinicalCopilotModalState extends State<ClinicalCopilotModal> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Text(_error!, style: const TextStyle(color: Colors.red)),
                 ),
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  if (_summaryId == null)
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _drafting ? null : _createDraftSummary,
-                        icon: _drafting
-                            ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                            : const Icon(Icons.auto_awesome),
-                        label: Text(_drafting ? 'Synthesizing…' : 'Synthesize Draft'),
-                      ),
-                    )
-                  else
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _approving ? null : _approveSummary,
-                        icon: _approving
-                            ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                            : const Icon(Icons.check_circle_outline),
-                        label: Text(_approving ? 'Signing & Approving…' : 'Clinically Approve & Sign'),
-                      ),
+                  if (_summaryId == null) ...[
+                    OutlinedButton.icon(
+                      onPressed: _runningAgent ? null : _runWorkflowAgent,
+                      icon: const Icon(Icons.account_tree_outlined, size: 18),
+                      label: Text(_runningAgent ? 'Running Agent…' : 'Agentic Workflow'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: _drafting ? null : _createDraftSummary,
+                      icon: _drafting
+                          ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.auto_awesome),
+                      label: Text(_drafting ? 'Synthesizing…' : 'Synthesize Draft'),
+                    ),
+                  ] else
+                    FilledButton.icon(
+                      onPressed: _approving ? null : _approveSummary,
+                      icon: _approving
+                          ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.check_circle_outline),
+                      label: Text(_approving ? 'Signing & Approving…' : 'Clinically Approve & Sign'),
                     ),
                 ],
               ),
