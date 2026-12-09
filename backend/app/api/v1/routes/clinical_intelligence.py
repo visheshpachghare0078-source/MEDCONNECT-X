@@ -18,6 +18,11 @@ from app.ai.care_navigator import (
     redact_contact_details,
     retrieve_care_guides,
 )
+from app.ai.multimodal_agent import (
+    AudioConsultationSummarizer,
+    ClinicalWorkflowAgent,
+    PreventiveInsightsEngine,
+)
 from app.ai.nlp_engine import NLPEngine, StructuredIntakeResult
 from app.ai.ocr_engine import ClinicalOCREngine
 from app.ai.rag_engine import MedicalRAGEngine
@@ -32,6 +37,7 @@ from app.ml.request_category_feedback import issue_suggestion_token
 from app.models.appointment import Appointment
 from app.models.care_connection import CareConnection
 from app.models.clinical_intelligence import ClinicalAlert, ClinicalSummary, PatientVital
+from app.models.prescription import Prescription
 from app.models.user import User
 from app.safety.safety_engine import HealthcareSafetyEngine
 
@@ -824,3 +830,159 @@ def get_patient_medical_timeline(
             "total_events": len(events),
             "timeline": events[:limit],
         }
+
+
+# -------------------------------------------------------------
+# 10. Wearable Telemetry, Preventive Insights & Agentic Workflows
+# -------------------------------------------------------------
+class WearableReadingItem(BaseModel):
+    vital_type: str = Field(min_length=2, max_length=64)
+    value: float
+    unit: str = Field(min_length=1, max_length=32)
+
+
+class WearableSyncRequest(BaseModel):
+    device_name: str = Field(default="Wearable Monitor", min_length=2, max_length=120)
+    readings: list[WearableReadingItem] = Field(min_length=1, max_length=30)
+
+
+class WorkflowAgentRequest(BaseModel):
+    statement: str = Field(min_length=3, max_length=2000)
+    medications: list[str] = Field(default_factory=list, max_length=20)
+    allergies: list[str] = Field(default_factory=list, max_length=20)
+    recent_vitals: list[float] = Field(default_factory=list, max_length=50)
+
+
+class AudioConsultationSummaryRequest(BaseModel):
+    transcript: str = Field(min_length=10, max_length=8000)
+    duration_seconds: int = Field(default=0, ge=0, le=7200)
+    language: str | None = Field(default=None, max_length=8)
+
+
+@router.post(
+    "/patients/vitals/wearable-sync",
+    status_code=status.HTTP_201_CREATED,
+    tags=["vitals & safety"],
+)
+def sync_wearable_vitals(
+    payload: WearableSyncRequest,
+    current_user: User = Depends(require_roles("patient")),
+) -> dict[str, Any]:
+    """Ingest real-time wearable device readings and trigger intelligent safety alerts."""
+    now = datetime.now(timezone.utc)
+    synced_count = 0
+    alerts_triggered = 0
+
+    init_db()
+    with SessionLocal() as session:
+        for item in payload.readings:
+            safety_alert = HealthcareSafetyEngine.evaluate_vital(item.vital_type, item.value)
+            is_abnormal = safety_alert is not None
+            vital = PatientVital(
+                id=str(uuid4()),
+                patient_id=current_user.id,
+                vital_type=item.vital_type,
+                value=item.value,
+                unit=item.unit,
+                recorded_at=now,
+                is_abnormal=is_abnormal,
+                notes=f"Synced from {payload.device_name}",
+            )
+            session.add(vital)
+            synced_count += 1
+
+            if safety_alert:
+                alerts_triggered += 1
+                session.add(
+                    ClinicalAlert(
+                        id=str(uuid4()),
+                        patient_id=current_user.id,
+                        alert_type="wearable_vital_range",
+                        severity=safety_alert["severity"],
+                        title=f"{payload.device_name}: {safety_alert['title']}",
+                        description=safety_alert["description"],
+                        supporting_data_json=json.dumps(safety_alert),
+                        created_at=now,
+                    )
+                )
+        session.commit()
+
+    return {
+        "patient_id": current_user.id,
+        "device_name": payload.device_name,
+        "synced_count": synced_count,
+        "alerts_triggered": alerts_triggered,
+        "synced_at": now.isoformat(),
+    }
+
+
+@router.get(
+    "/patients/{patient_id}/preventive-insights",
+    tags=["analytics & ml"],
+)
+def get_patient_preventive_insights(
+    patient_id: str,
+    locale: str = Query(default="en", max_length=8),
+    age: int = Query(default=40, ge=1, le=120),
+    current_user: User = Depends(require_roles("patient", "doctor")),
+) -> dict[str, Any]:
+    """Return explainable preventive care insights, risk tier, and confidence."""
+    init_db()
+    with SessionLocal() as session:
+        _require_patient_access(session, patient_id, current_user)
+        vitals = session.scalars(
+            select(PatientVital)
+            .where(PatientVital.patient_id == patient_id)
+            .order_by(PatientVital.recorded_at.asc())
+            .limit(50)
+        ).all()
+        prescriptions = session.scalars(
+            select(Prescription)
+            .where(Prescription.patient_id == patient_id)
+            .limit(25)
+        ).all()
+
+        vital_dicts = [
+            {
+                "vital_type": v.vital_type,
+                "value": v.value,
+                "unit": v.unit,
+                "is_abnormal": v.is_abnormal,
+            }
+            for v in vitals
+        ]
+        med_names = [rx.medication_name for rx in prescriptions]
+
+    return PreventiveInsightsEngine.generate_insights(
+        vitals=vital_dicts,
+        active_medications=med_names,
+        age=age,
+        locale=locale,
+    )
+
+
+@router.post("/ai/workflow-agent", tags=["clinical ai"])
+def run_clinical_workflow_agent(
+    payload: WorkflowAgentRequest,
+    current_user: User = Depends(require_roles("patient", "doctor", "admin")),
+) -> dict[str, Any]:
+    """Run multi-step agentic clinical workflow orchestration with explainable trace."""
+    return ClinicalWorkflowAgent.run(
+        statement=payload.statement,
+        medications=payload.medications,
+        allergies=payload.allergies,
+        recent_vitals=payload.recent_vitals,
+    )
+
+
+@router.post("/ai/audio-consultation-summary", tags=["clinical ai"])
+def summarize_audio_consultation(
+    payload: AudioConsultationSummaryRequest,
+    current_user: User = Depends(require_roles("doctor", "admin")),
+) -> dict[str, Any]:
+    """Summarize an audio consultation transcript into a SOAP-style draft for doctor approval."""
+    return AudioConsultationSummarizer.summarize(
+        transcript=payload.transcript,
+        duration_seconds=payload.duration_seconds,
+        language=payload.language,
+    )

@@ -23,6 +23,8 @@ class VitalsTrackerCard extends StatefulWidget {
 class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
   List<Map<String, dynamic>> _vitals = [];
   bool _loading = false;
+  bool _syncingWearable = false;
+  bool _loadingInsights = false;
   String? _error;
 
   @override
@@ -57,6 +59,120 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
       if (mounted) setState(() => _error = 'Unable to load vitals');
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _syncWearable() async {
+    setState(() => _syncingWearable = true);
+    try {
+      await widget.api.post(
+        'patients/vitals/wearable-sync',
+        token: widget.token,
+        body: {
+          'device_name': 'Smartwatch Sync',
+          'readings': [
+            {'vital_type': 'heart_rate', 'value': 76.0, 'unit': 'bpm'},
+            {'vital_type': 'spo2', 'value': 98.0, 'unit': '%'},
+            {'vital_type': 'steps', 'value': 6420.0, 'unit': 'steps'},
+          ],
+        },
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Wearable readings synced.')),
+        );
+      }
+      await _loadVitals();
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _syncingWearable = false);
+    }
+  }
+
+  Future<void> _showPreventiveInsights() async {
+    setState(() => _loadingInsights = true);
+    try {
+      final res = await widget.api.get(
+        'patients/${widget.patientId}/preventive-insights',
+        token: widget.token,
+      );
+      if (!mounted || res is! Map) return;
+      final insights = Map<String, dynamic>.from(res);
+      final risk = (insights['risk_level'] ?? 'low').toString().toUpperCase();
+      final confidencePct = (((insights['confidence'] as num?) ?? 0.7) * 100).round();
+      final summary = (insights['localized_summary'] ?? '').toString();
+      final factors = (insights['contributing_factors'] as List? ?? []);
+      final recs = (insights['recommendations'] as List? ?? []);
+
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Preventive AI Insights'),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Chip(label: Text('Risk: $risk')),
+                    Chip(label: Text('Confidence: $confidencePct%')),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(summary, style: const TextStyle(fontWeight: FontWeight.w600)),
+                if (factors.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Contributing Factors',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  const SizedBox(height: 4),
+                  ...factors.map((f) {
+                    final m = f as Map;
+                    return Text('• ${m['factor']}: ${m['value']} (${m['impact']})');
+                  }),
+                ],
+                if (recs.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Preventive Recommendations',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  const SizedBox(height: 4),
+                  ...recs.map((r) => Text('• $r')),
+                ],
+                const SizedBox(height: 10),
+                Text(
+                  (insights['disclaimer'] ?? 'Requires clinician supervision.').toString(),
+                  style: const TextStyle(fontSize: 11, color: Colors.blueGrey),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingInsights = false);
     }
   }
 
@@ -311,6 +427,23 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
                 );
               }).toList(),
             ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _syncingWearable ? null : _syncWearable,
+                icon: const Icon(Icons.watch_outlined, size: 16),
+                label: Text(_syncingWearable ? 'Syncing…' : 'Sync Wearable'),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: _loadingInsights ? null : _showPreventiveInsights,
+                icon: const Icon(Icons.insights_outlined, size: 16),
+                label: Text(_loadingInsights ? 'Analyzing…' : 'AI Insights'),
+              ),
+            ],
+          ),
         ],
       ),
     );

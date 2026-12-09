@@ -1,0 +1,288 @@
+"""Multimodal, preventive health, audio consultation, and agentic workflow AI helpers."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from app.ai.nlp_engine import NLPEngine
+from app.ml.predictive_analytics import HealthcareAnalyticsEngine
+from app.ml.request_category_classifier import RequestCategoryClassifier
+from app.safety.safety_engine import HealthcareSafetyEngine
+
+
+_PREVENTIVE_TRANSLATIONS: dict[str, dict[str, str]] = {
+    "en": {
+        "low": "Vitals and risk markers are currently within stable preventive ranges.",
+        "moderate": "Moderate cardiometabolic trend detected; schedule a preventive clinician check-in.",
+        "high": "Elevated risk indicators observed; prioritize prompt doctor review.",
+    },
+    "hi": {
+        "low": "आपके वाइटल्स और जोखिम संकेतक वर्तमान में सामान्य निवारक सीमा में हैं।",
+        "moderate": "मध्यम जोखिम प्रवृत्ति देखी गई है; डॉक्टर से निवारक परामर्श लें।",
+        "high": "उच्च जोखिम संकेतक पाए गए हैं; कृपया शीघ्र डॉक्टर की समीक्षा कराएं।",
+    },
+    "mr": {
+        "low": "तुमचे व्हायटल्स आणि जोखीम निर्देशक सध्या सामान्य मर्यादेत आहेत.",
+        "moderate": "मध्यम जोखीम प्रवृत्ती आढळली आहे; डॉक्टरांचा प्रतिबंधात्मक सल्ला घ्या.",
+        "high": "उच्च जोखीम निर्देशक आढळले आहेत; कृपया त्वरित डॉक्टरांची तपासणी करा.",
+    },
+}
+
+
+class PreventiveInsightsEngine:
+    """Generates explainable, personalized preventive care insights from vitals and history."""
+
+    @classmethod
+    def generate_insights(
+        cls,
+        *,
+        vitals: list[dict[str, Any]],
+        active_medications: list[str],
+        age: int = 40,
+        locale: str = "en",
+    ) -> dict[str, Any]:
+        """Compute explainable risk tier, confidence, contributing factors, and preventive tips."""
+        latest_by_type: dict[str, float] = {}
+        series_by_type: dict[str, list[float]] = {}
+        abnormal_count = 0
+
+        for item in vitals:
+            v_type = str(item.get("vital_type", "")).lower()
+            val = float(item.get("value", 0.0))
+            latest_by_type[v_type] = val
+            series_by_type.setdefault(v_type, []).append(val)
+            if item.get("is_abnormal"):
+                abnormal_count += 1
+
+        systolic_bp = latest_by_type.get("bp_systolic", latest_by_type.get("systolic_bp", 120.0))
+        heart_rate = latest_by_type.get("heart_rate", 75.0)
+        spo2 = latest_by_type.get("spo2", 98.0)
+        glucose = latest_by_type.get("glucose", 95.0)
+        steps = latest_by_type.get("steps")
+        sleep_hours = latest_by_type.get("sleep_hours")
+
+        cvd = HealthcareAnalyticsEngine.calculate_cardiovascular_risk_score(
+            age=age,
+            systolic_bp=systolic_bp,
+            has_diabetes=glucose >= 126.0,
+        )
+        anomalies = {
+            v_type: HealthcareAnalyticsEngine.detect_vital_anomalies(vals)
+            for v_type, vals in series_by_type.items()
+            if len(vals) >= 4
+        }
+
+        contributing_factors: list[dict[str, Any]] = []
+        recommendations: list[str] = []
+
+        if systolic_bp >= 130:
+            contributing_factors.append(
+                {
+                    "factor": "Elevated Systolic BP",
+                    "value": systolic_bp,
+                    "impact": "high" if systolic_bp >= 140 else "moderate",
+                }
+            )
+            recommendations.append("Monitor home blood pressure twice daily and reduce dietary sodium.")
+        if glucose >= 126:
+            contributing_factors.append(
+                {"factor": "Elevated Blood Glucose", "value": glucose, "impact": "high"}
+            )
+            recommendations.append("Schedule an HbA1c lab check and review carbohydrate intake with your doctor.")
+        if spo2 < 95:
+            contributing_factors.append(
+                {"factor": "Reduced SpO2", "value": spo2, "impact": "high"}
+            )
+            recommendations.append("Re-check oxygen saturation at rest and contact your clinician if shortness of breath occurs.")
+        if heart_rate > 100 or heart_rate < 50:
+            contributing_factors.append(
+                {"factor": "Out-of-range Heart Rate", "value": heart_rate, "impact": "moderate"}
+            )
+            recommendations.append("Log resting heart rate after 5 minutes seated and share trends in your next visit.")
+        if steps is not None and steps < 5000:
+            contributing_factors.append(
+                {"factor": "Low Daily Activity (Wearable)", "value": steps, "impact": "low"}
+            )
+            recommendations.append("Aim for a gradual increase toward 7,000+ daily steps if cleared by your doctor.")
+        if sleep_hours is not None and sleep_hours < 6.5:
+            contributing_factors.append(
+                {"factor": "Short Sleep Duration (Wearable)", "value": sleep_hours, "impact": "low"}
+            )
+            recommendations.append("Target 7–8 hours of consistent sleep to support blood pressure and metabolic recovery.")
+
+        if not recommendations:
+            recommendations.append("Maintain regular wearable/vital tracking, hydration, and scheduled preventive check-ups.")
+
+        risk_level = cvd["risk_category"]
+        if abnormal_count > 0 or any(a.get("has_anomaly") for a in anomalies.values()):
+            if risk_level == "low":
+                risk_level = "moderate"
+
+        data_points = len(vitals)
+        confidence = round(min(0.95, 0.45 + 0.08 * min(data_points, 6)), 2)
+        lang = locale if locale in _PREVENTIVE_TRANSLATIONS else "en"
+
+        return {
+            "risk_level": risk_level,
+            "confidence": confidence,
+            "localized_summary": _PREVENTIVE_TRANSLATIONS[lang][risk_level],
+            "locale": lang,
+            "cardiovascular_risk": cvd,
+            "vital_anomalies": anomalies,
+            "contributing_factors": contributing_factors,
+            "recommendations": recommendations,
+            "active_medications_count": len(active_medications),
+            "doctor_review_required": True,
+            "disclaimer": "Preventive insights are decision-support aids and require clinician supervision.",
+        }
+
+
+class ClinicalWorkflowAgent:
+    """Multi-step agentic workflow orchestrator with explainable reasoning trace."""
+
+    @classmethod
+    def run(
+        cls,
+        *,
+        statement: str,
+        medications: list[str] | None = None,
+        allergies: list[str] | None = None,
+        recent_vitals: list[float] | None = None,
+    ) -> dict[str, Any]:
+        """Execute intake NLP -> request routing -> safety check -> anomaly check."""
+        trace: list[dict[str, Any]] = []
+        actions: list[str] = []
+
+        # Step 1: Multilingual NLP intake
+        intake = NLPEngine.extract_structured_intake(statement)
+        has_severe = any(s.severity == "severe" for s in intake.symptoms)
+        urgency_hint = "urgent" if has_severe else "routine"
+        trace.append(
+            {
+                "step": 1,
+                "tool": "NLPEngine.extract_structured_intake",
+                "output_summary": f"Detected language={intake.detected_language}, symptoms={len(intake.symptoms)}, urgency={urgency_hint}",
+            }
+        )
+        if urgency_hint == "urgent":
+            actions.append("Prioritize same-day clinician triage queue.")
+        else:
+            actions.append("Attach structured intake to patient pre-visit chart.")
+
+        # Step 2: ML Request Category Routing
+        routing = RequestCategoryClassifier.classify(statement)
+        routed_category = routing.get("category") or "general_coordination"
+        trace.append(
+            {
+                "step": 2,
+                "tool": "RequestCategoryClassifier.classify",
+                "output_summary": f"Routed category={routed_category} (score={routing.get('score')})",
+            }
+        )
+        actions.append(f"Route workflow ticket to '{routed_category}' queue.")
+
+        # Step 3: Medication & Allergy Safety Check
+        safety_result = None
+        if medications:
+            interactions = HealthcareSafetyEngine.check_medication_interactions(medications)
+            allergy_warnings: list[dict[str, Any]] = []
+            merged_allergies = allergies or intake.allergies_mentioned
+            for med in medications:
+                allergy_warnings.extend(
+                    HealthcareSafetyEngine.check_allergies(med, merged_allergies)
+                )
+            all_warnings = interactions + allergy_warnings
+            safety_result = {
+                "warnings": all_warnings,
+                "has_warnings": len(all_warnings) > 0,
+            }
+            trace.append(
+                {
+                    "step": 3,
+                    "tool": "HealthcareSafetyEngine.check_medication_interactions",
+                    "output_summary": f"Warnings={len(all_warnings)}",
+                }
+            )
+            if all_warnings:
+                actions.append("Flag medication/allergy interaction warning for doctor review.")
+
+        # Step 4: Vitals Anomaly Check
+        anomaly_result = None
+        if recent_vitals and len(recent_vitals) >= 4:
+            anomaly_result = HealthcareAnalyticsEngine.detect_vital_anomalies(recent_vitals)
+            trace.append(
+                {
+                    "step": len(trace) + 1,
+                    "tool": "HealthcareAnalyticsEngine.detect_vital_anomalies",
+                    "output_summary": f"has_anomaly={anomaly_result.get('has_anomaly')}, z_score={anomaly_result.get('z_score')}",
+                }
+            )
+            if anomaly_result.get("has_anomaly"):
+                actions.append("Create clinical vital-anomaly alert for connected physician.")
+
+        confidence = round(min(0.95, 0.6 + 0.1 * len(trace)), 2)
+        return {
+            "agent": "MEDCONNECT-WorkflowAgent-v1",
+            "confidence": confidence,
+            "intake": intake.model_dump(),
+            "routing": {
+                "category": routed_category,
+                "category_label": routing.get("category_label"),
+                "score": routing.get("score"),
+            },
+            "safety": safety_result,
+            "vitals_anomaly": anomaly_result,
+            "recommended_workflow_actions": actions,
+            "explainability_trace": trace,
+            "requires_doctor_approval": True,
+        }
+
+
+class AudioConsultationSummarizer:
+    """Summarizes audio consultation transcripts into SOAP-style draft notes."""
+
+    @classmethod
+    def summarize(
+        cls,
+        *,
+        transcript: str,
+        duration_seconds: int = 0,
+        language: str | None = None,
+    ) -> dict[str, Any]:
+        """Convert consultation transcript into structured clinical SOAP draft."""
+        intake = NLPEngine.extract_structured_intake(transcript)
+        detected_lang = language or intake.detected_language
+        has_severe = any(s.severity == "severe" for s in intake.symptoms)
+        urgency_hint = "urgent" if has_severe else "routine"
+        symptom_names = [s.name for s in intake.symptoms]
+        severities = [s.severity for s in intake.symptoms if s.severity]
+
+        subjective = (
+            f"Patient reported: {', '.join(symptom_names)}"
+            if symptom_names
+            else transcript[:280].strip()
+        )
+        objective = f"Audio consultation duration: {duration_seconds}s; severity hint: {severities[0] if severities else 'unspecified'}."
+        assessment = (
+            f"Draft clinical triage impression ({urgency_hint}); pending physician verification."
+        )
+        plan = [
+            "Confirm reported symptoms and medication history with patient.",
+            "Review any uploaded lab reports or wearable vital trends.",
+        ]
+        if intake.missing_information:
+            plan.append(f"Clarify: {intake.missing_information[0]}")
+
+        return {
+            "detected_language": detected_lang,
+            "confidence": 0.82 if intake.symptoms else 0.65,
+            "soap_draft": {
+                "subjective": subjective,
+                "objective": objective,
+                "assessment": assessment,
+                "plan": plan,
+            },
+            "extracted_symptoms": symptom_names,
+            "urgency_hint": urgency_hint,
+            "requires_doctor_approval": True,
+        }

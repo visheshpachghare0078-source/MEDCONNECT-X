@@ -343,6 +343,40 @@
         "title": "AppointmentSlot",
         "type": "object"
       },
+      "AudioConsultationSummaryRequest": {
+        "properties": {
+          "duration_seconds": {
+            "default": 0,
+            "maximum": 7200.0,
+            "minimum": 0.0,
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "maxLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "transcript": {
+            "maxLength": 8000,
+            "minLength": 10,
+            "title": "Transcript",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transcript"
+        ],
+        "title": "AudioConsultationSummaryRequest",
+        "type": "object"
+      },
       "AuditEventResponse": {
         "properties": {
           "action": {
@@ -3215,6 +3249,97 @@
         ],
         "title": "VitalReadingResponse",
         "type": "object"
+      },
+      "WearableReadingItem": {
+        "properties": {
+          "unit": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          },
+          "vital_type": {
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Vital Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vital_type",
+          "value",
+          "unit"
+        ],
+        "title": "WearableReadingItem",
+        "type": "object"
+      },
+      "WearableSyncRequest": {
+        "properties": {
+          "device_name": {
+            "default": "Wearable Monitor",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Device Name",
+            "type": "string"
+          },
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/WearableReadingItem"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Readings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "readings"
+        ],
+        "title": "WearableSyncRequest",
+        "type": "object"
+      },
+      "WorkflowAgentRequest": {
+        "properties": {
+          "allergies": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Allergies",
+            "type": "array"
+          },
+          "medications": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Medications",
+            "type": "array"
+          },
+          "recent_vitals": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 50,
+            "title": "Recent Vitals",
+            "type": "array"
+          },
+          "statement": {
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement"
+        ],
+        "title": "WorkflowAgentRequest",
+        "type": "object"
       }
     }
   },
@@ -4101,6 +4226,61 @@
         ]
       }
     },
+    "/api/v1/ai/audio-consultation-summary": {
+      "post": {
+        "description": "Summarize an audio consultation transcript into a SOAP-style draft for doctor approval.",
+        "operationId": "summarize_audio_consultation_api_v1_ai_audio_consultation_summary_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudioConsultationSummaryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Summarize Audio Consultation Api V1 Ai Audio Consultation Summary Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Summarize Audio Consultation",
+        "tags": [
+          "clinical ai"
+        ]
+      }
+    },
     "/api/v1/ai/care-navigator/chat": {
       "post": {
         "description": "Answer patient app-navigation questions from reviewed help articles only.",
@@ -4310,6 +4490,61 @@
           }
         },
         "summary": "Generate Synthetic Summary",
+        "tags": [
+          "clinical ai"
+        ]
+      }
+    },
+    "/api/v1/ai/workflow-agent": {
+      "post": {
+        "description": "Run multi-step agentic clinical workflow orchestration with explainable trace.",
+        "operationId": "run_clinical_workflow_agent_api_v1_ai_workflow_agent_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowAgentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Run Clinical Workflow Agent Api V1 Ai Workflow Agent Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Clinical Workflow Agent",
         "tags": [
           "clinical ai"
         ]
@@ -7551,6 +7786,61 @@
         ]
       }
     },
+    "/api/v1/patients/vitals/wearable-sync": {
+      "post": {
+        "description": "Ingest real-time wearable device readings and trigger intelligent safety alerts.",
+        "operationId": "sync_wearable_vitals_api_v1_patients_vitals_wearable_sync_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WearableSyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Sync Wearable Vitals Api V1 Patients Vitals Wearable Sync Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sync Wearable Vitals",
+        "tags": [
+          "vitals & safety"
+        ]
+      }
+    },
     "/api/v1/patients/{patient_id}/analytics/anomaly-detection": {
       "get": {
         "description": "Analyze time-series vital history for acute physiological deviation.",
@@ -7610,6 +7900,83 @@
           }
         },
         "summary": "Check Vital Trajectory Anomalies",
+        "tags": [
+          "analytics & ml"
+        ]
+      }
+    },
+    "/api/v1/patients/{patient_id}/preventive-insights": {
+      "get": {
+        "description": "Return explainable preventive care insights, risk tier, and confidence.",
+        "operationId": "get_patient_preventive_insights_api_v1_patients__patient_id__preventive_insights_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "title": "Patient Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "maxLength": 8,
+              "title": "Locale",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "age",
+            "required": false,
+            "schema": {
+              "default": 40,
+              "maximum": 120,
+              "minimum": 1,
+              "title": "Age",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Patient Preventive Insights Api V1 Patients  Patient Id  Preventive Insights Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Patient Preventive Insights",
         "tags": [
           "analytics & ml"
         ]
