@@ -29,6 +29,7 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
   bool _loadedDocuments = false;
   bool _loadingDocuments = false;
   bool _uploading = false;
+  bool _analyzingReport = false;
   String? _documentError;
   String? _openingDocumentId;
 
@@ -195,6 +196,105 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
     );
   }
 
+  Future<void> _analyzeReport() async {
+    if (_analyzingReport) return;
+    setState(() => _analyzingReport = true);
+    try {
+      final res = await widget.api.post(
+        'ai/analyze-medical-report',
+        token: widget.token,
+        body: {
+          'record_id': widget.record['id'],
+        },
+      );
+      if (!mounted || res is! Map) return;
+      final data = Map<String, dynamic>.from(res);
+      final confidencePct = (((data['confidence'] as num?) ?? 0.7) * 100).round();
+      final summary = (data['plain_language_summary'] ?? '').toString();
+      final abnormal = (data['abnormal_findings'] as List? ?? []);
+      final biomarkers = (data['biomarkers'] as List? ?? []);
+      final followUps = (data['follow_up_questions'] as List? ?? []);
+
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('AI Medical Report Summary'),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Chip(label: Text('Confidence: $confidencePct%')),
+                const SizedBox(height: 8),
+                Text(summary, style: const TextStyle(fontWeight: FontWeight.w600)),
+                if (abnormal.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Out-of-Range Findings',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: Colors.redAccent,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  ...abnormal.map((item) {
+                    final m = item as Map;
+                    return Text(
+                      '• ${m['marker']}: ${m['value']} ${m['unit']} (${m['status']})',
+                    );
+                  }),
+                ],
+                if (biomarkers.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Extracted Biomarkers',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  const SizedBox(height: 4),
+                  ...biomarkers.map((item) {
+                    final m = item as Map;
+                    return Text(
+                      '• ${m['test_name']}: ${m['measured_value']} ${m['unit']} (Ref: ${m['reference_range']})',
+                    );
+                  }),
+                ],
+                if (followUps.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Suggested Follow-Up Questions',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  const SizedBox(height: 4),
+                  ...followUps.map((q) => Text('• $q')),
+                ],
+                const SizedBox(height: 10),
+                Text(
+                  (data['disclaimer'] ?? 'Requires clinician verification.').toString(),
+                  style: const TextStyle(fontSize: 11, color: Colors.blueGrey),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } on ApiException catch (error) {
+      if (mounted) _showDocumentMessage(error.message, isError: true);
+    } catch (_) {
+      if (mounted) {
+        _showDocumentMessage('Unable to summarize this report.', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _analyzingReport = false);
+    }
+  }
+
   String _documentSize(dynamic value) {
     final bytes = value is int ? value : 0;
     if (bytes >= 1024 * 1024) {
@@ -297,6 +397,11 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
                   label: Text(
                     _showDocuments ? 'Hide attachments' : 'Attachments',
                   ),
+                ),
+                TextButton.icon(
+                  onPressed: _analyzingReport ? null : _analyzeReport,
+                  icon: const Icon(Icons.auto_awesome_outlined),
+                  label: Text(_analyzingReport ? 'Summarizing…' : 'AI Summarize'),
                 ),
                 if (widget.allowUpload)
                   FilledButton.tonalIcon(

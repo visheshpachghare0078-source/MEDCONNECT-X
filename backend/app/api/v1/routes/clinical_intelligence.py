@@ -21,6 +21,7 @@ from app.ai.care_navigator import (
 from app.ai.multimodal_agent import (
     AudioConsultationSummarizer,
     ClinicalWorkflowAgent,
+    MedicalReportAnalyzer,
     PreventiveInsightsEngine,
 )
 from app.ai.nlp_engine import NLPEngine, StructuredIntakeResult
@@ -37,6 +38,8 @@ from app.ml.request_category_feedback import issue_suggestion_token
 from app.models.appointment import Appointment
 from app.models.care_connection import CareConnection
 from app.models.clinical_intelligence import ClinicalAlert, ClinicalSummary, PatientVital
+from app.models.medical_record import MedicalRecord
+from app.models.medical_record_document import MedicalRecordDocument
 from app.models.prescription import Prescription
 from app.models.user import User
 from app.safety.safety_engine import HealthcareSafetyEngine
@@ -859,6 +862,14 @@ class AudioConsultationSummaryRequest(BaseModel):
     language: str | None = Field(default=None, max_length=8)
 
 
+class MedicalReportAnalyzeRequest(BaseModel):
+    record_id: str | None = Field(default=None, max_length=64)
+    title: str | None = Field(default=None, max_length=255)
+    category: str = Field(default="lab_result", max_length=64)
+    raw_text: str | None = Field(default=None, max_length=12000)
+    locale: str = Field(default="en", max_length=8)
+
+
 @router.post(
     "/patients/vitals/wearable-sync",
     status_code=status.HTTP_201_CREATED,
@@ -985,4 +996,50 @@ def summarize_audio_consultation(
         transcript=payload.transcript,
         duration_seconds=payload.duration_seconds,
         language=payload.language,
+    )
+
+
+@router.post("/ai/analyze-medical-report", tags=["clinical ai"])
+def analyze_medical_report(
+    payload: MedicalReportAnalyzeRequest,
+    current_user: User = Depends(require_roles("patient", "doctor", "admin")),
+) -> dict[str, Any]:
+    """Intelligently analyze and summarize a medical record or raw clinical report."""
+    title = payload.title or "Medical Report"
+    category = payload.category
+    notes: str | None = None
+    attachment_count = 0
+
+    if payload.record_id:
+        init_db()
+        with SessionLocal() as session:
+            record = session.get(MedicalRecord, payload.record_id)
+            if record is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Medical record not found.",
+                )
+            _require_patient_access(session, record.patient_id, current_user)
+            title = record.title
+            category = record.category
+            notes = record.notes
+            docs = session.scalars(
+                select(MedicalRecordDocument).where(
+                    MedicalRecordDocument.medical_record_id == record.id
+                )
+            ).all()
+            attachment_count = len(docs)
+    elif not payload.raw_text:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Provide either record_id or raw_text to analyze.",
+        )
+
+    return MedicalReportAnalyzer.analyze(
+        title=title,
+        category=category,
+        notes=notes,
+        raw_text=payload.raw_text,
+        attachment_count=attachment_count,
+        locale=payload.locale,
     )

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.ai.nlp_engine import NLPEngine
+from app.ai.ocr_engine import ClinicalOCREngine
 from app.ml.predictive_analytics import HealthcareAnalyticsEngine
 from app.ml.request_category_classifier import RequestCategoryClassifier
 from app.safety.safety_engine import HealthcareSafetyEngine
@@ -307,4 +308,122 @@ class AudioConsultationSummarizer:
             "extracted_symptoms": symptom_names,
             "urgency_hint": urgency_hint,
             "requires_doctor_approval": True,
+        }
+
+
+_REPORT_SUMMARY_INTRO: dict[str, str] = {
+    "en": "Report analysis summary",
+    "hi": "चिकित्सा रिपोर्ट का सारांश",
+    "mr": "वैद्यकीय अहवालाचा सारांश",
+}
+
+
+class MedicalReportAnalyzer:
+    """Intelligent analysis and plain-language + clinical summarization of medical reports."""
+
+    _REFERENCE_BOUNDS: dict[str, tuple[float, float]] = {
+        "Hemoglobin": (12.0, 17.5),
+        "Fasting Blood Glucose": (70.0, 100.0),
+        "HbA1c": (0.0, 5.69),
+        "Platelet Count": (150000.0, 450000.0),
+        "Serum Creatinine": (0.6, 1.3),
+        "Total Cholesterol": (0.0, 200.0),
+    }
+
+    @classmethod
+    def analyze(
+        cls,
+        *,
+        title: str,
+        category: str,
+        notes: str | None = None,
+        raw_text: str | None = None,
+        attachment_count: int = 0,
+        locale: str = "en",
+    ) -> dict[str, Any]:
+        """Extract biomarkers, flag abnormal findings, and summarize report for doctor & patient."""
+        combined = "\n".join(
+            part.strip()
+            for part in (title, notes or "", raw_text or "")
+            if part and part.strip()
+        )
+        biomarkers = ClinicalOCREngine.parse_lab_values(combined)
+        intake = NLPEngine.extract_structured_intake(combined)
+
+        abnormal_findings: list[dict[str, Any]] = []
+        for marker in biomarkers:
+            name = marker["test_name"]
+            val = float(marker["measured_value"])
+            bounds = cls._REFERENCE_BOUNDS.get(name)
+            status_flag = "normal"
+            if bounds:
+                low, high = bounds
+                if val < low:
+                    status_flag = "low"
+                elif val > high:
+                    status_flag = "high"
+            marker["status"] = status_flag
+            if status_flag != "normal":
+                abnormal_findings.append(
+                    {
+                        "marker": name,
+                        "value": val,
+                        "unit": marker["unit"],
+                        "status": status_flag,
+                        "reference_range": marker["reference_range"],
+                    }
+                )
+
+        symptom_names = [s.name for s in intake.symptoms]
+        lang = locale if locale in _REPORT_SUMMARY_INTRO else "en"
+        intro = _REPORT_SUMMARY_INTRO[lang]
+
+        if abnormal_findings:
+            flagged_str = ", ".join(
+                f"{f['marker']} ({f['value']} {f['unit']}, {f['status']})"
+                for f in abnormal_findings
+            )
+            plain_summary = (
+                f"{intro} for '{title}': {len(biomarkers)} lab marker(s) detected; "
+                f"out-of-range finding(s): {flagged_str}. Please review with your doctor."
+            )
+        elif biomarkers:
+            plain_summary = (
+                f"{intro} for '{title}': {len(biomarkers)} lab marker(s) parsed within standard reference bounds."
+            )
+        else:
+            plain_summary = (
+                f"{intro} for '{title}' ({category}): clinical note captured with "
+                f"{attachment_count} attachment(s)."
+            )
+
+        clinician_bullets = [
+            f"Record: {title} ({category}) | Attachments: {attachment_count}",
+            f"Parsed biomarkers: {len(biomarkers)} | Out-of-range: {len(abnormal_findings)}",
+        ]
+        if symptom_names:
+            clinician_bullets.append(f"Clinical entities: {', '.join(symptom_names)}")
+
+        follow_up_questions = list(intake.missing_information[:2])
+        if abnormal_findings:
+            follow_up_questions.insert(
+                0,
+                f"Confirm clinical context for {abnormal_findings[0]['marker']} ({abnormal_findings[0]['value']} {abnormal_findings[0]['unit']}).",
+            )
+
+        confidence = 0.88 if biomarkers else (0.74 if notes else 0.58)
+
+        return {
+            "title": title,
+            "category": category,
+            "locale": lang,
+            "confidence": confidence,
+            "plain_language_summary": plain_summary,
+            "clinician_summary": clinician_bullets,
+            "biomarkers": biomarkers,
+            "abnormal_findings": abnormal_findings,
+            "extracted_symptoms": symptom_names,
+            "follow_up_questions": follow_up_questions,
+            "requires_doctor_approval": True,
+            "disclaimer": "AI report summary is a decision-support aid and requires clinician verification.",
         }

@@ -2122,6 +2122,60 @@
         "title": "MedicalRecordResponse",
         "type": "object"
       },
+      "MedicalReportAnalyzeRequest": {
+        "properties": {
+          "category": {
+            "default": "lab_result",
+            "maxLength": 64,
+            "title": "Category",
+            "type": "string"
+          },
+          "locale": {
+            "default": "en",
+            "maxLength": 8,
+            "title": "Locale",
+            "type": "string"
+          },
+          "raw_text": {
+            "anyOf": [
+              {
+                "maxLength": 12000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Text"
+          },
+          "record_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "MedicalReportAnalyzeRequest",
+        "type": "object"
+      },
       "NaturalLanguageIntakeRequest": {
         "properties": {
           "statement": {
@@ -4223,6 +4277,61 @@
         "summary": "Fulfil Privacy Request",
         "tags": [
           "privacy"
+        ]
+      }
+    },
+    "/api/v1/ai/analyze-medical-report": {
+      "post": {
+        "description": "Intelligently analyze and summarize a medical record or raw clinical report.",
+        "operationId": "analyze_medical_report_api_v1_ai_analyze_medical_report_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MedicalReportAnalyzeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Analyze Medical Report Api V1 Ai Analyze Medical Report Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analyze Medical Report",
+        "tags": [
+          "clinical ai"
         ]
       }
     },

@@ -117,3 +117,25 @@ def test_clinical_workflow_agent_and_audio_summary() -> None:
     assert audio_data["requires_doctor_approval"] is True
     assert "subjective" in audio_data["soap_draft"]
     assert "plan" in audio_data["soap_draft"]
+
+
+def test_analyze_medical_report_endpoint() -> None:
+    _, doctor_headers = _seed_user("doctor")
+
+    res = client.post(
+        "/api/v1/ai/analyze-medical-report",
+        headers=doctor_headers,
+        json={
+            "title": "Annual Metabolic Panel",
+            "category": "lab_result",
+            "raw_text": "Hemoglobin: 11.2 g/dL, Fasting Blood Glucose: 142 mg/dL, HbA1c: 7.1%, mild fatigue.",
+            "locale": "en",
+        },
+    )
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["requires_doctor_approval"] is True
+    assert len(data["biomarkers"]) == 3
+    assert len(data["abnormal_findings"]) == 3
+    assert data["confidence"] >= 0.8
+    assert "out-of-range" in data["plain_language_summary"].lower()
