@@ -550,6 +550,31 @@
         "title": "Body_attach_doctor_verification_document_api_v1_doctor_verifications_me_document_post",
         "type": "object"
       },
+      "Body_send_connection_audio_message_api_v1_connections__connection_id__audio_messages_post": {
+        "properties": {
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_send_connection_audio_message_api_v1_connections__connection_id__audio_messages_post",
+        "type": "object"
+      },
       "Body_submit_doctor_verification_with_document_api_v1_doctor_verifications_with_document_post": {
         "properties": {
           "file": {
@@ -852,6 +877,28 @@
             ],
             "title": "Attachment Size Bytes"
           },
+          "audio_content_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Content Type"
+          },
+          "audio_duration_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Duration Seconds"
+          },
           "body": {
             "anyOf": [
               {
@@ -875,6 +922,11 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "is_audio_message": {
+            "default": false,
+            "title": "Is Audio Message",
+            "type": "boolean"
           },
           "read_at": {
             "anyOf": [
@@ -5713,6 +5765,127 @@
         "summary": "Revoke Connection",
         "tags": [
           "connections"
+        ]
+      }
+    },
+    "/api/v1/connections/{connection_id}/audio-messages": {
+      "post": {
+        "description": "Upload and send an audio voice message inside an accepted care connection.",
+        "operationId": "send_connection_audio_message_api_v1_connections__connection_id__audio_messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_send_connection_audio_message_api_v1_connections__connection_id__audio_messages_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatMessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Connection Audio Message",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/connections/{connection_id}/audio-messages/{message_id}": {
+      "get": {
+        "description": "Stream an audio voice message for an authorized connection participant.",
+        "operationId": "download_connection_audio_message_api_v1_connections__connection_id__audio_messages__message_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "title": "Message Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Connection Audio Message",
+        "tags": [
+          "chat"
         ]
       }
     },

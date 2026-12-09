@@ -4,7 +4,7 @@ import json
 from datetime import datetime
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, WebSocket, WebSocketDisconnect, status
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
@@ -14,7 +14,7 @@ from app.core.rate_limit import enforce_user_rate_limit
 from app.models.user import User
 from app.schemas.chat import ChatAttachmentOption, ChatMessageCreate, ChatMessageResponse, ChatReadResponse
 from app.services.chat_realtime import chat_realtime
-from app.services.chat_service import ChatService
+from app.services.chat_service import ChatService, MAX_AUDIO_MESSAGE_BYTES
 from app.services.errors import ResourceNotFoundError
 
 router = APIRouter()
@@ -164,5 +164,62 @@ def mark_messages_read(
     )
     try:
         return ChatReadResponse(updated_count=ChatService.mark_read(user, connection_id))
+    except ResourceNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.post(
+    "/connections/{connection_id}/audio-messages",
+    response_model=ChatMessageResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["chat"],
+)
+async def send_connection_audio_message(
+    connection_id: str,
+    file: UploadFile = File(...),
+    duration_seconds: int | None = Form(default=None),
+    user: User = Depends(require_roles("patient", "doctor")),
+) -> ChatMessageResponse:
+    """Upload and send an audio voice message inside an accepted care connection."""
+    enforce_user_rate_limit(
+        user.id,
+        scope="chat.send",
+        max_requests=settings.chat_send_user_rate_limit,
+        window_seconds=settings.chat_send_user_rate_window_seconds,
+    )
+    try:
+        content = file.file.read(MAX_AUDIO_MESSAGE_BYTES + 1)
+        message = ChatService.send_audio_message(
+            user,
+            connection_id,
+            content=content,
+            content_type=file.content_type,
+            duration_seconds=duration_seconds,
+        )
+    except ResourceNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+    finally:
+        file.file.close()
+
+    await chat_realtime.publish(
+        connection_id, message.model_dump(mode="json")
+    )
+    return message
+
+
+@router.get("/connections/{connection_id}/audio-messages/{message_id}", tags=["chat"])
+def download_connection_audio_message(
+    connection_id: str,
+    message_id: str,
+    user: User = Depends(require_roles("patient", "doctor")),
+) -> Response:
+    """Stream an audio voice message for an authorized connection participant."""
+    try:
+        audio_bytes, media_type = ChatService.get_audio_message(
+            user, connection_id, message_id
+        )
+        return Response(content=audio_bytes, media_type=media_type)
     except ResourceNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

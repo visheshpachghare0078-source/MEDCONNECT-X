@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../services/medconnect_api.dart';
 import '../../widgets/shared_widgets.dart';
@@ -45,6 +47,64 @@ class _ChatScreenState extends State<ChatScreen> {
   String? _error;
 
   String get _messagesPath => 'connections/${widget.connectionId}/messages';
+
+  String _audioContentType(String? ext) {
+    switch ((ext ?? '').toLowerCase()) {
+      case 'mp3':
+        return 'audio/mpeg';
+      case 'm4a':
+      case 'mp4':
+        return 'audio/mp4';
+      case 'wav':
+        return 'audio/wav';
+      case 'aac':
+        return 'audio/aac';
+      case 'ogg':
+        return 'audio/ogg';
+      case 'webm':
+        return 'audio/webm';
+      default:
+        return 'audio/mpeg';
+    }
+  }
+
+  Future<void> _sendAudioMessage() async {
+    if (_sending) return;
+    try {
+      final picked = await FilePicker.platform.pickFiles(type: FileType.audio);
+      if (picked == null || !mounted) return;
+      final file = picked.files.single;
+      final bytes = file.bytes ?? await file.xFile.readAsBytes();
+      if (!mounted) return;
+      if (bytes.length > 2 * 1024 * 1024) {
+        setState(() => _error = 'Voice message must be 2 MiB or smaller.');
+        return;
+      }
+      setState(() {
+        _sending = true;
+        _error = null;
+      });
+      final sent = await widget.api.postMultipart(
+        path: 'connections/${widget.connectionId}/audio-messages',
+        token: widget.token,
+        bytes: bytes,
+        filename: file.name,
+        contentType: _audioContentType(file.extension),
+      );
+      if (!mounted) return;
+      if (sent is Map) {
+        setState(() {
+          _mergeMessages([Map<String, dynamic>.from(sent)]);
+        });
+      }
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to send audio message.');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
 
   @override
   void initState() {
@@ -423,6 +483,9 @@ class _ChatScreenState extends State<ChatScreen> {
                         return _ChatMessageBubble(
                           api: widget.api,
                           token: widget.token,
+                          connectionId: widget.connectionId,
+                          messageId: message['id'] as String?,
+                          isAudioMessage: message['is_audio_message'] == true,
                           body: message['body'] as String? ?? '',
                           hasAttachment:
                               message['attachment_document_id'] != null,
@@ -498,6 +561,12 @@ class _ChatScreenState extends State<ChatScreen> {
                     onPressed: _sending ? null : _attachMedicalDocument,
                     icon: const Icon(Icons.attach_file_rounded),
                   ),
+                  const SizedBox(width: 4),
+                  IconButton.filledTonal(
+                    tooltip: 'Send audio message',
+                    onPressed: _sending ? null : _sendAudioMessage,
+                    icon: const Icon(Icons.mic_rounded),
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: TextField(
@@ -549,6 +618,9 @@ class _ChatMessageBubble extends StatelessWidget {
   const _ChatMessageBubble({
     required this.api,
     required this.token,
+    this.connectionId,
+    this.messageId,
+    this.isAudioMessage = false,
     required this.body,
     required this.hasAttachment,
     this.attachmentDocumentId,
@@ -567,6 +639,9 @@ class _ChatMessageBubble extends StatelessWidget {
 
   final MedConnectApi api;
   final String token;
+  final String? connectionId;
+  final String? messageId;
+  final bool isAudioMessage;
   final String body;
   final bool hasAttachment;
   final String? attachmentDocumentId;
@@ -624,7 +699,17 @@ class _ChatMessageBubble extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 3),
-            if (body.isNotEmpty)
+            if (isAudioMessage && connectionId != null && messageId != null)
+              _AudioMessagePlayer(
+                api: api,
+                token: token,
+                connectionId: connectionId!,
+                messageId: messageId!,
+                label: body.isNotEmpty ? body : 'Voice message',
+                textColor: textColor,
+                onError: onError,
+              )
+            else if (body.isNotEmpty)
               Text(body, style: TextStyle(color: textColor, height: 1.35)),
             if (hasAttachment && attachmentDocumentId != null) ...[
               ChatDocumentPreviewTile(
@@ -687,6 +772,125 @@ class _ChatMessageBubble extends StatelessWidget {
                     ),
                   ],
                 ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AudioMessagePlayer extends StatefulWidget {
+  const _AudioMessagePlayer({
+    required this.api,
+    required this.token,
+    required this.connectionId,
+    required this.messageId,
+    required this.label,
+    required this.textColor,
+    this.onError,
+  });
+
+  final MedConnectApi api;
+  final String token;
+  final String connectionId;
+  final String messageId;
+  final String label;
+  final Color textColor;
+  final ValueChanged<String>? onError;
+
+  @override
+  State<_AudioMessagePlayer> createState() => _AudioMessagePlayerState();
+}
+
+class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
+  VideoPlayerController? _controller;
+  bool _loading = false;
+  bool _playing = false;
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _togglePlay() async {
+    if (_loading) return;
+    if (_controller == null) {
+      setState(() => _loading = true);
+      try {
+        final uri = Uri.parse(
+          '${widget.api.baseUrl}connections/${Uri.encodeComponent(widget.connectionId)}/audio-messages/${Uri.encodeComponent(widget.messageId)}',
+        );
+        final ctrl = VideoPlayerController.networkUrl(
+          uri,
+          httpHeaders: {'Authorization': 'Bearer ${widget.token}'},
+        );
+        await ctrl.initialize();
+        ctrl.addListener(() {
+          if (!mounted) return;
+          final playing = ctrl.value.isPlaying;
+          if (playing != _playing) {
+            setState(() => _playing = playing);
+          }
+        });
+        _controller = ctrl;
+        await ctrl.play();
+      } catch (_) {
+        widget.onError?.call('Unable to play audio message.');
+      } finally {
+        if (mounted) setState(() => _loading = false);
+      }
+      return;
+    }
+
+    if (_controller!.value.isPlaying) {
+      await _controller!.pause();
+    } else {
+      await _controller!.play();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: _togglePlay,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _loading
+                ? SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: widget.textColor,
+                    ),
+                  )
+                : Icon(
+                    _playing
+                        ? Icons.pause_circle_filled_rounded
+                        : Icons.play_circle_filled_rounded,
+                    size: 28,
+                    color: widget.textColor,
+                  ),
+            const SizedBox(width: 8),
+            Icon(
+              Icons.graphic_eq_rounded,
+              size: 18,
+              color: widget.textColor.withValues(alpha: 0.8),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                widget.label,
+                style: TextStyle(
+                  color: widget.textColor,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 from datetime import datetime, timezone
+import json
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
@@ -19,6 +21,21 @@ from app.schemas.chat import ChatAttachmentOption, ChatMessageResponse
 from app.services.audit_service import AuditService
 from app.services.errors import ResourceNotFoundError
 from app.services.notification_service import NotificationService
+
+AUDIO_MESSAGE_PREFIX = "__AUDIO_MSG__:"
+MAX_AUDIO_MESSAGE_BYTES = 2 * 1024 * 1024
+ALLOWED_AUDIO_CONTENT_TYPES = {
+    "audio/mpeg",
+    "audio/mp3",
+    "audio/mp4",
+    "audio/m4a",
+    "audio/x-m4a",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/aac",
+    "audio/ogg",
+    "audio/webm",
+}
 
 
 class ChatService:
@@ -120,6 +137,88 @@ class ChatService:
         return response
 
     @classmethod
+    def send_audio_message(
+        cls,
+        user: User,
+        connection_id: str,
+        *,
+        content: bytes,
+        content_type: str | None,
+        duration_seconds: int | None = None,
+    ) -> ChatMessageResponse:
+        """Validate, store, and notify an audio voice message in a care connection."""
+        normalized_type = (content_type or "").split(";")[0].strip().lower()
+        if normalized_type not in ALLOWED_AUDIO_CONTENT_TYPES:
+            raise ValueError("Unsupported audio format. Use MP3, M4A, WAV, AAC, OGG, or WebM.")
+        if not content:
+            raise ValueError("Audio message file is empty.")
+        if len(content) > MAX_AUDIO_MESSAGE_BYTES:
+            raise ValueError("Audio message exceeds the 2 MiB size limit.")
+
+        payload = json.dumps(
+            {
+                "content_type": normalized_type,
+                "duration_seconds": duration_seconds,
+                "data": base64.b64encode(content).decode("ascii"),
+            }
+        )
+
+        init_db()
+        with SessionLocal() as session:
+            connection = cls._require_active_participant(session, user.id, connection_id)
+            message = ChatMessage(
+                id=str(uuid4()),
+                connection_id=connection_id,
+                sender_id=user.id,
+                body=f"{AUDIO_MESSAGE_PREFIX}{payload}",
+            )
+            AuditService.record(
+                session,
+                actor_user_id=user.id,
+                action="chat.message_sent",
+                resource_type="chat_message",
+                resource_id=message.id,
+            )
+            message = ChatMessageRepository(session).create(message)
+            response = cls._response(session, message)
+            recipient_id = (
+                connection.doctor_id
+                if user.id == connection.patient_id
+                else connection.patient_id
+            )
+
+        NotificationService.send_to_user(
+            recipient_id,
+            title="New care-team voice message",
+            body="You have a new voice message.",
+            event="chat_message",
+        )
+        return response
+
+    @classmethod
+    def get_audio_message(
+        cls,
+        user: User,
+        connection_id: str,
+        message_id: str,
+    ) -> tuple[bytes, str]:
+        """Return raw audio bytes and MIME type for an authorized connection participant."""
+        init_db()
+        with SessionLocal() as session:
+            cls._require_active_participant(session, user.id, connection_id)
+            message = session.get(ChatMessage, message_id)
+            if (
+                message is None
+                or message.connection_id != connection_id
+                or not (message.body or "").startswith(AUDIO_MESSAGE_PREFIX)
+            ):
+                raise ResourceNotFoundError("Audio message not found.")
+            raw_json = message.body[len(AUDIO_MESSAGE_PREFIX) :]
+            parsed = json.loads(raw_json)
+            audio_bytes = base64.b64decode(parsed["data"])
+            return audio_bytes, parsed["content_type"]
+
+    @classmethod
     def list_attachable_documents(cls, user: User, connection_id: str) -> list[ChatAttachmentOption]:
         init_db()
         with SessionLocal() as session:
@@ -190,12 +289,31 @@ class ChatService:
             if doc and doc.medical_record_id
             else None
         )
+        raw_body = message.body or ""
+        is_audio = False
+        audio_duration: int | None = None
+        audio_type: str | None = None
+        display_body: str | None = raw_body or None
+        if raw_body.startswith(AUDIO_MESSAGE_PREFIX):
+            is_audio = True
+            try:
+                parsed_audio = json.loads(raw_body[len(AUDIO_MESSAGE_PREFIX) :])
+                audio_duration = parsed_audio.get("duration_seconds")
+                audio_type = parsed_audio.get("content_type")
+            except (ValueError, TypeError):
+                pass
+            if audio_duration is not None:
+                mins, secs = divmod(int(audio_duration), 60)
+                display_body = f"Voice message ({mins}:{secs:02d})"
+            else:
+                display_body = "Voice message"
+
         return ChatMessageResponse(
             id=message.id,
             connection_id=message.connection_id,
             sender_id=message.sender_id,
             sender_name=sender.full_name or ("Doctor" if sender.role == "doctor" else "Patient"),
-            body=message.body or None,
+            body=display_body,
             created_at=created_at.astimezone(timezone.utc),
             read_at=cls._utc(message.read_at) if message.read_at else None,
             attachment_document_id=message.attachment_document_id,
@@ -203,6 +321,9 @@ class ChatService:
             attachment_content_type=doc.content_type if doc else None,
             attachment_record_title=rec.title if rec else None,
             attachment_size_bytes=doc.size_bytes if doc else None,
+            is_audio_message=is_audio,
+            audio_duration_seconds=audio_duration,
+            audio_content_type=audio_type,
         )
 
     @staticmethod

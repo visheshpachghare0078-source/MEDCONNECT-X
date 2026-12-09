@@ -37,6 +37,9 @@ class ChatMessageResponse(BaseModel):
     attachment_content_type: str | None = None
     attachment_record_title: str | None = None
     attachment_size_bytes: int | None = None
+    is_audio_message: bool = False
+    audio_duration_seconds: int | None = None
+    audio_content_type: str | None = None
 
 
 class ChatAttachmentOption(BaseModel):
