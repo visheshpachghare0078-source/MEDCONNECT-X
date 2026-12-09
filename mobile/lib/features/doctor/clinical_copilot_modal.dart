@@ -33,7 +33,9 @@ class _ClinicalCopilotModalState extends State<ClinicalCopilotModal> {
   bool _drafting = false;
   bool _approving = false;
   bool _runningAgent = false;
+  bool _summarizingAudio = false;
   Map<String, dynamic>? _agentResult;
+  Map<String, dynamic>? _audioSoapResult;
   String? _summaryId;
   String? _statusMessage;
   String? _error;
@@ -139,6 +141,74 @@ class _ClinicalCopilotModalState extends State<ClinicalCopilotModal> {
     }
   }
 
+  Future<void> _summarizeAudioConsultation() async {
+    final transcriptController = TextEditingController();
+    final transcript = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Audio Consultation Transcript'),
+        content: TextField(
+          controller: transcriptController,
+          maxLines: 5,
+          decoration: const InputDecoration(
+            hintText: 'Paste audio consultation transcript or voice note…',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(transcriptController.text.trim()),
+            child: const Text('Generate SOAP'),
+          ),
+        ],
+      ),
+    );
+    transcriptController.dispose();
+    if (transcript == null || transcript.length < 10) return;
+
+    setState(() {
+      _summarizingAudio = true;
+      _error = null;
+    });
+    try {
+      final res = await widget.api.post(
+        'ai/audio-consultation-summary',
+        token: widget.token,
+        body: {'transcript': transcript, 'duration_seconds': 300},
+      );
+      if (!mounted || res is! Map) return;
+      final data = Map<String, dynamic>.from(res);
+      final soap = (data['soap_draft'] as Map?) ?? {};
+      setState(() {
+        _audioSoapResult = data;
+        if (_chiefComplaint.text.trim().isEmpty) {
+          _chiefComplaint.text = (soap['subjective'] ?? 'Audio Consultation').toString();
+        }
+        final symptoms = (data['extracted_symptoms'] as List? ?? []);
+        if (_symptoms.text.trim().isEmpty && symptoms.isNotEmpty) {
+          _symptoms.text = symptoms.join(', ');
+        }
+        if (_assessment.text.trim().isEmpty && soap['assessment'] != null) {
+          _assessment.text = soap['assessment'].toString();
+        }
+        final plan = (soap['plan'] as List? ?? []);
+        if (_plan.text.trim().isEmpty && plan.isNotEmpty) {
+          _plan.text = plan.join(' ');
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Unable to summarize audio consultation.');
+      }
+    } finally {
+      if (mounted) setState(() => _summarizingAudio = false);
+    }
+  }
+
   Future<void> _approveSummary() async {
     if (_summaryId == null) return;
     setState(() => _approving = true);
@@ -212,6 +282,35 @@ class _ClinicalCopilotModalState extends State<ClinicalCopilotModal> {
                   ),
                 ],
               ),
+              if (_audioSoapResult != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.indigo.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.indigo.withValues(alpha: 0.3)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Audio SOAP Draft (${(((_audioSoapResult!['confidence'] as num?) ?? 0.8) * 100).round()}% confidence)',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'S: ${(_audioSoapResult!['soap_draft'] as Map?)?['subjective'] ?? ''}',
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      Text(
+                        'O: ${(_audioSoapResult!['soap_draft'] as Map?)?['objective'] ?? ''}',
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               TextField(
                 controller: _chiefComplaint,
@@ -304,6 +403,35 @@ class _ClinicalCopilotModalState extends State<ClinicalCopilotModal> {
                   ),
                 ),
               ],
+              if (_audioSoapResult != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.indigo.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.indigo.withValues(alpha: 0.3)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Audio SOAP Draft (${(((_audioSoapResult!['confidence'] as num?) ?? 0.8) * 100).round()}% confidence)',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'S: ${(_audioSoapResult!['soap_draft'] as Map?)?['subjective'] ?? ''}',
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      Text(
+                        'O: ${(_audioSoapResult!['soap_draft'] as Map?)?['objective'] ?? ''}',
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               if (_statusMessage != null)
                 Padding(
@@ -327,6 +455,11 @@ class _ClinicalCopilotModalState extends State<ClinicalCopilotModal> {
                       onPressed: _runningAgent ? null : _runWorkflowAgent,
                       icon: const Icon(Icons.account_tree_outlined, size: 18),
                       label: Text(_runningAgent ? 'Running Agent…' : 'Agentic Workflow'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _summarizingAudio ? null : _summarizeAudioConsultation,
+                      icon: const Icon(Icons.mic_none_rounded, size: 18),
+                      label: Text(_summarizingAudio ? 'Summarizing…' : 'Audio SOAP'),
                     ),
                     FilledButton.icon(
                       onPressed: _drafting ? null : _createDraftSummary,

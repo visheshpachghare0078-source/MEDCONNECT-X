@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../services/medconnect_api.dart';
@@ -25,7 +27,26 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
   bool _loading = false;
   bool _syncingWearable = false;
   bool _loadingInsights = false;
+  bool _liveMonitoring = false;
+  Timer? _liveTimer;
   String? _error;
+
+  @override
+  void dispose() {
+    _liveTimer?.cancel();
+    super.dispose();
+  }
+
+  void _toggleLiveMonitoring() {
+    setState(() => _liveMonitoring = !_liveMonitoring);
+    _liveTimer?.cancel();
+    if (_liveMonitoring) {
+      _liveTimer = Timer.periodic(
+        const Duration(seconds: 15),
+        (_) => _loadVitals(),
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -510,6 +531,15 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
                 onPressed: _syncingWearable ? null : _syncWearable,
                 icon: const Icon(Icons.watch_outlined, size: 16),
                 label: Text(_syncingWearable ? 'Syncing…' : 'Sync Wearable'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _toggleLiveMonitoring,
+                icon: Icon(
+                  _liveMonitoring ? Icons.sensors : Icons.sensors_off_outlined,
+                  size: 16,
+                  color: _liveMonitoring ? Colors.green : null,
+                ),
+                label: Text(_liveMonitoring ? 'Live On' : 'Live Monitor'),
               ),
               FilledButton.tonalIcon(
                 onPressed: _loadingInsights ? null : _showPreventiveInsights,
