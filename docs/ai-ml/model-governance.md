@@ -72,18 +72,16 @@ The classifier score is not a calibrated probability. See
 `docs/ai/request-category-evaluation.md` for the classifier-only synthetic
 evaluation and its limits.
 
-The doctor discovery workflow now includes conservative, rule-based natural
-language specialty matching alongside an experimental lexical ranker for
-explicit doctor-name searches. The matcher recognizes a documented set of
-explicit specialty aliases (for example, “heart doctor” maps to cardiology) and
-filters only against verified provider specialty labels. It does not infer a
-specialty from symptoms, consume patient health records, or choose a provider;
-patients still choose from the verified directory. A small fictional,
-hand-labeled retrieval benchmark now checks
-implementation behavior; it is not representative real-world validation and
-must not be described as clinical, personalized, or fairness evidence. See the
-model card and dataset cards under `ml/`. The grouped dataset split utility
-remains the starting point for future supervised experiments.
+The doctor discovery workflow includes conservative, rule-based natural
+language specialty matching, a character n-gram name ranker, and an
+experimental TF-IDF/logistic-regression profile-relevance ranker for explicit
+specialty searches. The new model uses hand-authored synthetic query/profile
+pairs and verified specialty labels plus optional public bios. Its scores are
+not calibrated and it has no representative relevance evaluation yet. The
+workflow does not infer a specialty from symptoms or use patient records, and
+patients still choose a doctor from the verified directory. Do not describe
+this as clinical, personalized, or fairness evidence. See the model cards and
+dataset cards under `ml/`.
 
 The ranker is controlled by `DOCTOR_DISCOVERY_RANKING_ENABLED`. It is disabled
 by default in application settings and in the production template; the local

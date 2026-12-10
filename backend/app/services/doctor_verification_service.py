@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.config import settings
 from app.db.session import SessionLocal, init_db
 from app.ml.doctor_discovery_ranker import DoctorDiscoveryRanker
+from app.ml.doctor_relevance_ranker import DoctorRelevanceRanker
 from app.ml.doctor_query_understanding import specialty_from_natural_language
 from app.models.doctor_verification import DoctorVerification
 from app.models.appointment_feedback import AppointmentFeedback
@@ -327,6 +328,7 @@ class DoctorVerificationService:
         available_at: str | None = None,
     ) -> list[DoctorDirectoryItem]:
         cls.initialize()
+        original_query = query
         interpreted_specialty = specialty_from_natural_language(query) if not specialty else None
         if interpreted_specialty:
             specialty = interpreted_specialty
@@ -402,12 +404,22 @@ class DoctorVerificationService:
                 for doctor, verification, bio, photo_storage_key, average_rating, review_count in rows
             ]
             if settings.doctor_discovery_ranking_enabled:
-                ranked = DoctorDiscoveryRanker.rank(
-                    doctors,
-                    name_query=query,
-                    limit=limit,
-                    after_doctor_id=after_doctor_id,
-                )
+                if interpreted_specialty and original_query:
+                    relevance_ranked = DoctorRelevanceRanker.rank(
+                        doctors, query=original_query
+                    )
+                    ranked = DoctorDiscoveryRanker._page(
+                        relevance_ranked,
+                        limit=limit,
+                        after_doctor_id=after_doctor_id,
+                    )
+                else:
+                    ranked = DoctorDiscoveryRanker.rank(
+                        doctors,
+                        name_query=query,
+                        limit=limit,
+                        after_doctor_id=after_doctor_id,
+                    )
             else:
                 normalized_query = (query or "").strip().casefold()
                 matching_doctors = (
