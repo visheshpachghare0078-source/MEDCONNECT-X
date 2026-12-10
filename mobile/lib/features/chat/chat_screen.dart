@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:record/record.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
@@ -33,6 +34,7 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final _composer = TextEditingController();
+  final _audioRecorder = AudioRecorder();
   final List<Map<String, dynamic>> _messages = [];
   Timer? _refreshTimer;
   Timer? _reconnectTimer;
@@ -44,57 +46,132 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _connectingRealtime = false;
   bool _peerTyping = false;
   Timer? _typingTimer;
+  Timer? _recordingTimer;
+  DateTime? _recordingStartedAt;
+  String? _recordingPath;
+  Duration _recordingDuration = Duration.zero;
+  bool _recording = false;
   String? _error;
 
   String get _messagesPath => 'connections/${widget.connectionId}/messages';
 
-  String _audioContentType(String? ext) {
-    switch ((ext ?? '').toLowerCase()) {
-      case 'mp3':
-        return 'audio/mpeg';
-      case 'm4a':
-      case 'mp4':
-        return 'audio/mp4';
-      case 'wav':
-        return 'audio/wav';
-      case 'aac':
-        return 'audio/aac';
-      case 'ogg':
-        return 'audio/ogg';
-      case 'webm':
-        return 'audio/webm';
-      default:
-        return 'audio/mpeg';
+  Future<void> _toggleRecording() async {
+    if (_sending) return;
+    if (_recording) {
+      await _finishRecording(send: true);
+      return;
+    }
+    try {
+      final permission = await Permission.microphone.request();
+      if (!permission.isGranted) {
+        if (mounted) {
+          setState(
+            () => _error = permission.isPermanentlyDenied
+                ? 'Microphone access is disabled. Enable it in Settings to record a voice message.'
+                : 'Microphone access is needed to record a voice message.',
+          );
+        }
+        return;
+      }
+      final path =
+          '${Directory.systemTemp.path}/medconnect_voice_${DateTime.now().microsecondsSinceEpoch}.m4a';
+      await _audioRecorder.start(
+        const RecordConfig(
+          encoder: AudioEncoder.aacLc,
+          bitRate: 64000,
+          sampleRate: 24000,
+        ),
+        path: path,
+      );
+      if (!mounted) return;
+      setState(() {
+        _recording = true;
+        _recordingPath = path;
+        _recordingStartedAt = DateTime.now();
+        _recordingDuration = Duration.zero;
+        _error = null;
+      });
+      _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted || _recordingStartedAt == null) return;
+        setState(
+          () => _recordingDuration = DateTime.now().difference(
+            _recordingStartedAt!,
+          ),
+        );
+      });
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to start voice recording.');
     }
   }
 
-  Future<void> _sendAudioMessage() async {
-    if (_sending) return;
+  Future<void> _finishRecording({required bool send}) async {
+    final path = _recordingPath;
+    _recordingTimer?.cancel();
+    _recordingTimer = null;
     try {
-      final picked = await FilePicker.platform.pickFiles(type: FileType.audio);
-      if (picked == null || !mounted) return;
-      final file = picked.files.single;
-      final bytes = file.bytes ?? await file.xFile.readAsBytes();
-      if (!mounted) return;
-      if (bytes.length > 2 * 1024 * 1024) {
-        setState(() => _error = 'Voice message must be 2 MiB or smaller.');
+      await _audioRecorder.stop();
+      if (mounted) setState(() => _recording = false);
+      if (!send || path == null) {
+        if (path != null) {
+          await File(path).delete().catchError((_) => File(path));
+        }
+        if (mounted) {
+          setState(() {
+            _recordingPath = null;
+            _recordingStartedAt = null;
+          });
+        }
         return;
       }
-      setState(() {
-        _sending = true;
-        _error = null;
-      });
+      final file = File(path);
+      final bytes = await file.readAsBytes();
+      if (bytes.length > 2 * 1024 * 1024) {
+        if (mounted) {
+          setState(() => _error = 'Voice message must be 2 MiB or smaller.');
+        }
+        await file.delete().catchError((_) => file);
+        if (mounted) {
+          setState(() {
+            _recordingPath = null;
+            _recordingStartedAt = null;
+          });
+        }
+        return;
+      }
+      if (bytes.isEmpty) {
+        if (mounted) {
+          setState(() => _error = 'The recording was empty. Try again.');
+        }
+        await file.delete().catchError((_) => file);
+        if (mounted) {
+          setState(() {
+            _recordingPath = null;
+            _recordingStartedAt = null;
+          });
+        }
+        return;
+      }
+      if (mounted) {
+        setState(() {
+          _sending = true;
+          _error = null;
+        });
+      }
       final sent = await widget.api.postMultipart(
         path: 'connections/${widget.connectionId}/audio-messages',
         token: widget.token,
         bytes: bytes,
-        filename: file.name,
-        contentType: _audioContentType(file.extension),
+        filename: 'voice-message.m4a',
+        contentType: 'audio/mp4',
       );
-      if (!mounted) return;
-      if (sent is Map) {
+      if (mounted && sent is Map) {
+        setState(() => _mergeMessages([Map<String, dynamic>.from(sent)]));
+      }
+      await file.delete().catchError((_) => file);
+      if (mounted) {
         setState(() {
-          _mergeMessages([Map<String, dynamic>.from(sent)]);
+          _recordingPath = null;
+          _recordingStartedAt = null;
         });
       }
     } on ApiException catch (error) {
@@ -102,8 +179,21 @@ class _ChatScreenState extends State<ChatScreen> {
     } catch (_) {
       if (mounted) setState(() => _error = 'Unable to send audio message.');
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (path != null) await File(path).delete().catchError((_) => File(path));
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _recording = false;
+          _recordingPath = null;
+          _recordingStartedAt = null;
+        });
+      }
     }
+  }
+
+  String get _recordingTime {
+    final seconds = _recordingDuration.inSeconds;
+    return '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
   }
 
   @override
@@ -118,6 +208,8 @@ class _ChatScreenState extends State<ChatScreen> {
     _refreshTimer?.cancel();
     _reconnectTimer?.cancel();
     _typingTimer?.cancel();
+    _recordingTimer?.cancel();
+    _audioRecorder.dispose();
     _socketSubscription?.cancel();
     _socket?.close(WebSocketStatus.normalClosure);
     _composer.dispose();
@@ -331,34 +423,38 @@ class _ChatScreenState extends State<ChatScreen> {
                   'Share a medical record document',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
-                subtitle: Text('Scanned with ClamAV & stored in private storage.'),
+                subtitle: Text(
+                  'Scanned with ClamAV & stored in private storage.',
+                ),
               ),
               const Divider(height: 1),
-              ...documents.map(
-                (document) {
-                  final title = document['record_title'] as String? ?? 'Medical document';
-                  final contentType = document['content_type'] as String?;
-                  final sizeBytes = document['size_bytes'] as int?;
-                  final meta = DocumentMeta.from(contentType: contentType, title: title);
-                  final ext = (contentType ?? '').split('/').last.toUpperCase();
-                  return ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: meta.badgeColor,
-                      foregroundColor: meta.badgeTextColor,
-                      child: Icon(meta.icon, size: 20),
-                    ),
-                    title: Text(
-                      title,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      '${meta.label} · ${ext.isEmpty ? 'FILE' : ext} · ${formatDocumentFileSize(sizeBytes)}',
-                    ),
-                    trailing: const Icon(Icons.send_rounded, size: 18),
-                    onTap: () => Navigator.pop(context, document),
-                  );
-                },
-              ),
+              ...documents.map((document) {
+                final title =
+                    document['record_title'] as String? ?? 'Medical document';
+                final contentType = document['content_type'] as String?;
+                final sizeBytes = document['size_bytes'] as int?;
+                final meta = DocumentMeta.from(
+                  contentType: contentType,
+                  title: title,
+                );
+                final ext = (contentType ?? '').split('/').last.toUpperCase();
+                return ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: meta.badgeColor,
+                    foregroundColor: meta.badgeTextColor,
+                    child: Icon(meta.icon, size: 20),
+                  ),
+                  title: Text(
+                    title,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    '${meta.label} · ${ext.isEmpty ? 'FILE' : ext} · ${formatDocumentFileSize(sizeBytes)}',
+                  ),
+                  trailing: const Icon(Icons.send_rounded, size: 18),
+                  onTap: () => Navigator.pop(context, document),
+                );
+              }),
             ],
           ),
         ),
@@ -492,7 +588,8 @@ class _ChatScreenState extends State<ChatScreen> {
                           attachmentDocumentId:
                               message['attachment_document_id'] as String?,
                           attachmentRecordId:
-                              message['attachment_medical_record_id'] as String?,
+                              message['attachment_medical_record_id']
+                                  as String?,
                           attachmentType:
                               message['attachment_content_type'] as String?,
                           attachmentTitle:
@@ -521,8 +618,10 @@ class _ChatScreenState extends State<ChatScreen> {
             if (_peerTyping)
               Container(
                 alignment: Alignment.centerLeft,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
                 color: colors.surfaceContainerLow,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -562,11 +661,28 @@ class _ChatScreenState extends State<ChatScreen> {
                     icon: const Icon(Icons.attach_file_rounded),
                   ),
                   const SizedBox(width: 4),
-                  IconButton.filledTonal(
-                    tooltip: 'Send audio message',
-                    onPressed: _sending ? null : _sendAudioMessage,
-                    icon: const Icon(Icons.mic_rounded),
-                  ),
+                  if (_recording) ...[
+                    IconButton(
+                      tooltip: 'Discard recording',
+                      onPressed: _sending
+                          ? null
+                          : () => _finishRecording(send: false),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                    ),
+                    Text(
+                      _recordingTime,
+                      style: TextStyle(
+                        color: colors.error,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ] else
+                    IconButton.filledTonal(
+                      tooltip: 'Record voice message',
+                      onPressed: _sending ? null : _toggleRecording,
+                      icon: const Icon(Icons.mic_rounded),
+                    ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: TextField(
@@ -575,14 +691,17 @@ class _ChatScreenState extends State<ChatScreen> {
                       maxLines: 4,
                       maxLength: 4000,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        hintText: 'Write a message',
+                      decoration: InputDecoration(
+                        hintText: _recording
+                            ? 'Recording voice message…'
+                            : 'Write a message',
                         counterText: '',
                         contentPadding: EdgeInsets.symmetric(
                           horizontal: 16,
                           vertical: 12,
                         ),
                       ),
+                      enabled: !_recording,
                       onSubmitted: (_) => _sendMessage(),
                     ),
                   ),
@@ -591,7 +710,11 @@ class _ChatScreenState extends State<ChatScreen> {
                     padding: const EdgeInsets.only(bottom: 4),
                     child: IconButton.filled(
                       tooltip: 'Send message',
-                      onPressed: _sending ? null : _sendMessage,
+                      onPressed: _sending
+                          ? null
+                          : _recording
+                          ? () => _finishRecording(send: true)
+                          : _sendMessage,
                       icon: _sending
                           ? const SizedBox(
                               width: 18,
@@ -601,7 +724,11 @@ class _ChatScreenState extends State<ChatScreen> {
                                 color: Colors.white,
                               ),
                             )
-                          : const Icon(Icons.send_rounded),
+                          : Icon(
+                              _recording
+                                  ? Icons.stop_rounded
+                                  : Icons.send_rounded,
+                            ),
                     ),
                   ),
                 ],
