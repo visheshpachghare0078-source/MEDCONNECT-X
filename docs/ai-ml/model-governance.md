@@ -63,6 +63,15 @@ probability. See the [model card](care-navigator-intent-model-card.md). The
 `CARE_NAVIGATOR_INTENT_MODEL_ENABLED` setting defaults to false and is enabled
 only in the Render staging Blueprint.
 
+The separate support-request category suggester first matches a small set of
+clear, non-clinical coordination phrases, then uses TF-IDF/logistic regression
+for other wording. Ambiguous or low-scoring requests still require the patient
+to choose a category. These explicit matches improve common phrases such as
+“I need help booking an appointment”; they do not assess symptoms or urgency.
+The classifier score is not a calibrated probability. See
+`docs/ai/request-category-evaluation.md` for the classifier-only synthetic
+evaluation and its limits.
+
 The doctor discovery workflow now includes conservative, rule-based natural
 language specialty matching alongside an experimental lexical ranker for
 explicit doctor-name searches. The matcher recognizes a documented set of

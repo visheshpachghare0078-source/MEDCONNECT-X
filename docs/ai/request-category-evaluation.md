@@ -8,7 +8,14 @@
 
 The model's top-ranked category matched the expected label for **15 of 16** held-out examples (**93.75% top-1 accuracy**). Macro F1 was **0.9365**.
 
-The app only displays a category suggestion when the model score is at least `0.42`:
+These figures evaluate the TF-IDF/logistic-regression classifier by itself.
+The app also recognizes a small set of explicit non-clinical support phrases
+before using the classifier. A unique explicit match can produce a suggestion
+even when the classifier score is below `0.42`; if multiple category phrase
+patterns match, the app falls back to the classifier and can still abstain.
+
+For the classifier-only evaluation, suggestions were displayed when the model
+score was at least `0.42`:
 
 - It displayed suggestions for **7 of 16** examples (**43.75% coverage**).
 - **7 of 7** displayed suggestions matched the expected label in this small set.
