@@ -25,6 +25,7 @@ class LLMClient:
         enabled: bool | None = None,
         max_retries: int = 2,
         backoff_base_seconds: float = 0.5,
+        fallback_model: str | None = None,
     ) -> None:
         self.api_key = api_key or getattr(settings, "llm_api_key", None)
         self.base_url = base_url or getattr(settings, "llm_base_url", None)
@@ -38,6 +39,16 @@ class LLMClient:
         self.max_input_chars = getattr(settings, "llm_max_input_chars", 12000)
         self.max_retries = max(0, max_retries)
         self.backoff_base_seconds = max(0.0, backoff_base_seconds)
+        if fallback_model is not None:
+            self.fallback_model: str | None = fallback_model
+        elif (
+            self.base_url
+            and "generativelanguage.googleapis.com" in self.base_url
+            and self.model != "gemini-2.5-flash"
+        ):
+            self.fallback_model = "gemini-2.5-flash"
+        else:
+            self.fallback_model = None
 
     def is_configured(self) -> bool:
         return self.enabled and bool(self.api_key)
@@ -72,87 +83,107 @@ class LLMClient:
             max_retries=0,
         )
 
-        for attempt in range(1, max_attempts + 1):
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                logger.error(
-                    "LLM request timed out before attempt %d/%d (model=%s).",
-                    attempt,
-                    max_attempts,
-                    self.model,
-                )
-                return {}
+        models_to_try = [self.model]
+        if self.fallback_model and self.fallback_model != self.model:
+            models_to_try.append(self.fallback_model)
 
-            try:
-                response = await client.chat.completions.create(
-                    model=self.model,
-                    messages=messages,
-                    temperature=temperature,
-                    response_format={"type": "json_object"},
-                    timeout=remaining,
-                )
-                content = response.choices[0].message.content or "{}"
-                return json.loads(content)
-            except APIStatusError as exc:
-                status_code = exc.status_code
-                is_transient = status_code in TRANSIENT_STATUS_CODES
-                if is_transient and attempt < max_attempts:
-                    delay = min(
-                        self.backoff_base_seconds * (2 ** (attempt - 1)),
-                        max(0.0, deadline - time.monotonic()),
-                    )
-                    logger.warning(
-                        "LLM transient HTTP %s on attempt %d/%d (model=%s); retrying in %.2fs.",
-                        status_code,
+        for model_index, active_model in enumerate(models_to_try):
+            attempts_for_model = max_attempts if model_index == 0 else 1
+            for attempt in range(1, attempts_for_model + 1):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    logger.error(
+                        "LLM request timed out before attempt %d/%d (model=%s).",
                         attempt,
-                        max_attempts,
-                        self.model,
-                        delay,
+                        attempts_for_model,
+                        active_model,
                     )
-                    if delay > 0:
-                        await asyncio.sleep(delay)
-                    continue
-                logger.error(
-                    "LLM request failed with HTTP %s (%s) on attempt %d/%d (model=%s).",
-                    status_code,
-                    type(exc).__name__,
-                    attempt,
-                    max_attempts,
-                    self.model,
-                )
-                return {}
-            except (APITimeoutError, APIConnectionError) as exc:
-                if attempt < max_attempts:
-                    delay = min(
-                        self.backoff_base_seconds * (2 ** (attempt - 1)),
-                        max(0.0, deadline - time.monotonic()),
+                    return {}
+
+                try:
+                    response = await client.chat.completions.create(
+                        model=active_model,
+                        messages=messages,
+                        temperature=temperature,
+                        response_format={"type": "json_object"},
+                        timeout=remaining,
                     )
-                    logger.warning(
-                        "LLM transient %s on attempt %d/%d (model=%s); retrying in %.2fs.",
+                    content = response.choices[0].message.content or "{}"
+                    return json.loads(content)
+                except APIStatusError as exc:
+                    status_code = exc.status_code
+                    is_transient = status_code in TRANSIENT_STATUS_CODES
+                    if is_transient and attempt < attempts_for_model:
+                        delay = min(
+                            self.backoff_base_seconds * (2 ** (attempt - 1)),
+                            max(0.0, deadline - time.monotonic()),
+                        )
+                        logger.warning(
+                            "LLM transient HTTP %s on attempt %d/%d (model=%s); retrying in %.2fs.",
+                            status_code,
+                            attempt,
+                            attempts_for_model,
+                            active_model,
+                            delay,
+                        )
+                        if delay > 0:
+                            await asyncio.sleep(delay)
+                        continue
+                    logger.error(
+                        "LLM request failed with HTTP %s (%s) on attempt %d/%d (model=%s).",
+                        status_code,
                         type(exc).__name__,
                         attempt,
-                        max_attempts,
-                        self.model,
-                        delay,
+                        attempts_for_model,
+                        active_model,
                     )
-                    if delay > 0:
-                        await asyncio.sleep(delay)
-                    continue
-                logger.error(
-                    "LLM request failed with %s after %d attempts (model=%s).",
-                    type(exc).__name__,
-                    attempt,
-                    self.model,
-                )
-                return {}
-            except Exception as exc:
-                logger.error(
-                    "LLM generation failed with %s on attempt %d/%d (model=%s).",
-                    type(exc).__name__,
-                    attempt,
-                    max_attempts,
-                    self.model,
-                )
-                return {}
+                    if is_transient and model_index + 1 < len(models_to_try):
+                        logger.warning(
+                            "Switching to fallback LLM model=%s after transient HTTP %s.",
+                            models_to_try[model_index + 1],
+                            status_code,
+                        )
+                        break
+                    return {}
+                except (APITimeoutError, APIConnectionError) as exc:
+                    if attempt < attempts_for_model:
+                        delay = min(
+                            self.backoff_base_seconds * (2 ** (attempt - 1)),
+                            max(0.0, deadline - time.monotonic()),
+                        )
+                        logger.warning(
+                            "LLM transient %s on attempt %d/%d (model=%s); retrying in %.2fs.",
+                            type(exc).__name__,
+                            attempt,
+                            attempts_for_model,
+                            active_model,
+                            delay,
+                        )
+                        if delay > 0:
+                            await asyncio.sleep(delay)
+                        continue
+                    logger.error(
+                        "LLM request failed with %s after %d attempts (model=%s).",
+                        type(exc).__name__,
+                        attempt,
+                        active_model,
+                    )
+                    if model_index + 1 < len(models_to_try):
+                        logger.warning(
+                            "Switching to fallback LLM model=%s after %s.",
+                            models_to_try[model_index + 1],
+                            type(exc).__name__,
+                        )
+                        break
+                    return {}
+                except Exception as exc:
+                    logger.error(
+                        "LLM generation failed with %s on attempt %d/%d (model=%s).",
+                        type(exc).__name__,
+                        attempt,
+                        attempts_for_model,
+                        active_model,
+                    )
+                    return {}
 
         return {}

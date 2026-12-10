@@ -385,10 +385,7 @@ async def chat_with_care_navigator(
         logger.info(
             "Care Navigator using local guide fallback (LLM unconfigured or unavailable)."
         )
-        answer = (
-            "The AI reply is temporarily unavailable. Here is the matching app guide: "
-            f"{guides[0].content}"
-        )
+        answer = f"{guides[0].title}: {guides[0].content}"
     if is_clinical_request(answer):
         answer = clinical_redirect
 

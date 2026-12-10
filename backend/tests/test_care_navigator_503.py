@@ -87,6 +87,48 @@ def test_transient_503_retries_and_succeeds(monkeypatch) -> None:
     assert result == {"answer": "Open the Visits tab to book an appointment."}
 
 
+def test_persistent_503_on_primary_recovers_with_gemini_fallback_model(monkeypatch) -> None:
+    models_called: list[str] = []
+
+    class FakeCompletions:
+        async def create(self, **kwargs):
+            models_called.append(kwargs["model"])
+            if kwargs["model"] != "gemini-2.5-flash":
+                raise _api_status_error(503, "Primary model overloaded")
+            return _fake_completion('{"answer": "Go to Find care to search for a doctor."}')
+
+    class FakeAsyncOpenAI:
+        def __init__(self, **kwargs) -> None:
+            self.chat = SimpleNamespace(completions=FakeCompletions())
+
+    monkeypatch.setattr(openai, "AsyncOpenAI", FakeAsyncOpenAI)
+    monkeypatch.setattr(clinical_intelligence.settings, "care_navigator_enabled", True)
+
+    test_llm = LLMClient(
+        api_key="secret-gemini-key",
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+        enabled=True,
+        max_retries=2,
+        backoff_base_seconds=0.0,
+    )
+    monkeypatch.setattr(clinical_intelligence, "care_navigator_llm_client", test_llm)
+
+    res = client.post(
+        "/api/v1/ai/care-navigator/chat",
+        headers=_patient_headers(),
+        json={"message": "How do I find a doctor?", "history": []},
+    )
+
+    assert res.status_code == 200, res.text
+    assert models_called == [
+        test_llm.model,
+        test_llm.model,
+        test_llm.model,
+        "gemini-2.5-flash",
+    ]
+    assert res.json()["answer"] == "Go to Find care to search for a doctor."
+
+
 def test_persistent_503_returns_local_guide_fallback_instead_of_502(monkeypatch) -> None:
     attempts = 0
 
@@ -119,9 +161,10 @@ def test_persistent_503_returns_local_guide_fallback_instead_of_502(monkeypatch)
     )
 
     assert res.status_code == 200, res.text
-    assert attempts == 3
+    assert attempts == 4
     body = res.json()
-    assert "temporarily unavailable" in body["answer"].lower()
+    assert "find care" in body["answer"].lower() or "appointment" in body["answer"].lower()
+    assert "temporarily unavailable" not in body["answer"].lower()
     assert len(body["sources"]) >= 1
     assert body["sources"][0]["title"]
     assert body["sources"][0]["action_tab"] is not None
