@@ -658,93 +658,189 @@ class _ChatScreenState extends State<ChatScreen> {
             Container(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: colors.surface,
                 border: Border(top: BorderSide(color: colors.outlineVariant)),
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  IconButton.filledTonal(
-                    tooltip: 'Attach medical record',
-                    onPressed: _sending ? null : _attachMedicalDocument,
-                    icon: const Icon(Icons.attach_file_rounded),
-                  ),
-                  const SizedBox(width: 4),
-                  if (_recording) ...[
-                    IconButton(
-                      tooltip: 'Discard recording',
-                      onPressed: _sending
-                          ? null
-                          : () => _finishRecording(send: false),
-                      icon: const Icon(Icons.delete_outline_rounded),
-                    ),
-                    Text(
-                      '$_recordingTime / 03:00',
-                      style: TextStyle(
-                        color: colors.error,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                  ] else
-                    IconButton.filledTonal(
-                      tooltip: 'Record voice message',
-                      onPressed: _sending ? null : _toggleRecording,
-                      icon: const Icon(Icons.mic_rounded),
-                    ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: TextField(
-                      controller: _composer,
-                      minLines: 1,
-                      maxLines: 4,
-                      maxLength: 4000,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: InputDecoration(
-                        hintText: _recording
-                            ? 'Recording voice message…'
-                            : 'Write a message',
-                        counterText: '',
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                      ),
-                      enabled: !_recording,
-                      onSubmitted: (_) => _sendMessage(),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: IconButton.filled(
-                      tooltip: 'Send message',
-                      onPressed: _sending
-                          ? null
-                          : _recording
-                          ? () => _finishRecording(send: true)
-                          : _sendMessage,
-                      icon: _sending
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Icon(
-                              _recording
-                                  ? Icons.stop_rounded
-                                  : Icons.send_rounded,
-                            ),
-                    ),
-                  ),
-                ],
-              ),
+              child: _recording
+                  ? _buildRecordingComposer(colors)
+                  : _buildMessageComposer(colors),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildMessageComposer(ColorScheme colors) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        IconButton.filledTonal(
+          tooltip: 'Attach medical record',
+          onPressed: _sending ? null : _attachMedicalDocument,
+          icon: const Icon(Icons.attach_file_rounded),
+        ),
+        const SizedBox(width: 4),
+        IconButton.filledTonal(
+          tooltip: 'Record voice message',
+          onPressed: _sending ? null : _toggleRecording,
+          icon: const Icon(Icons.mic_rounded),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: TextField(
+            controller: _composer,
+            minLines: 1,
+            maxLines: 4,
+            maxLength: 4000,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              hintText: 'Write a message',
+              counterText: '',
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
+              filled: true,
+              fillColor: colors.surfaceContainerLow,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: BorderSide(color: colors.outlineVariant),
+              ),
+            ),
+            onSubmitted: (_) => _sendMessage(),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: IconButton.filled(
+            tooltip: 'Send message',
+            onPressed: _sending ? null : _sendMessage,
+            icon: _sending
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.send_rounded),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRecordingComposer(ColorScheme colors) {
+    final progress =
+        (_recordingDuration.inMilliseconds /
+                _maxRecordingDuration.inMilliseconds)
+            .clamp(0.0, 1.0);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Discard recording',
+            onPressed: _sending ? null : () => _finishRecording(send: false),
+            style: IconButton.styleFrom(
+              foregroundColor: colors.error,
+              backgroundColor: colors.errorContainer.withValues(alpha: 0.55),
+            ),
+            icon: const Icon(Icons.delete_outline_rounded),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: colors.error,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Recording voice message',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: colors.onSurface,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _recordingTime,
+                      style: TextStyle(
+                        color: colors.error,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 9),
+                Semantics(
+                  label: 'Recording limit progress',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 4,
+                      backgroundColor: colors.outlineVariant,
+                      valueColor: AlwaysStoppedAnimation<Color>(colors.error),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Up to 3 minutes',
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 10,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          IconButton.filled(
+            tooltip: 'Send voice message',
+            onPressed: _sending ? null : () => _finishRecording(send: true),
+            icon: _sending
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.send_rounded),
+          ),
+        ],
       ),
     );
   }
