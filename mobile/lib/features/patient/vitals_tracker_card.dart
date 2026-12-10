@@ -106,9 +106,8 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
       await _loadVitals();
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
       }
     } finally {
       if (mounted) setState(() => _syncingWearable = false);
@@ -125,8 +124,8 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
       if (!mounted || res is! Map) return;
       final insights = Map<String, dynamic>.from(res);
       final risk = (insights['risk_level'] ?? 'low').toString().toUpperCase();
-      final confidencePct = (((insights['confidence'] as num?) ?? 0.7) * 100).round();
       final summary = (insights['localized_summary'] ?? '').toString();
+      final dataPoints = (insights['data_points_used'] as num?)?.toInt() ?? 0;
       final profiles = (insights['disease_risk_profiles'] as List? ?? []);
       final factors = (insights['contributing_factors'] as List? ?? []);
       final recs = (insights['recommendations'] as List? ?? []);
@@ -145,7 +144,7 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Predictive Health & Risk AI'),
+          title: const Text('Preventive Screening Signals'),
           content: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -155,31 +154,46 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    Chip(label: Text('Overall Risk: $risk')),
-                    Chip(label: Text('Confidence: $confidencePct%')),
+                    Chip(
+                      label: Text(
+                        'Screening: ${risk == 'INSUFFICIENT_DATA' ? 'MORE READINGS NEEDED' : risk}',
+                      ),
+                    ),
+                    Chip(label: Text('Readings used: $dataPoints')),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text(summary, style: const TextStyle(fontWeight: FontWeight.w600)),
+                const Text(
+                  'Rule-based screening aid, not a diagnosis or validated risk prediction. Review with your doctor.',
+                  style: TextStyle(fontSize: 11.5, color: Colors.blueGrey),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  summary,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
                 if (profiles.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   const Text(
-                    'Early Disease Risk Screening',
+                    'Threshold signals from recorded readings',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   const SizedBox(height: 6),
                   ...profiles.map((p) {
                     final m = p as Map;
                     final tier = (m['risk_tier'] ?? 'low').toString();
-                    final conf = ((m['confidence'] as num?) ?? 0.5).toDouble();
-                    final color = riskColor(tier);
+                    final color = tier == 'not_assessed'
+                        ? Colors.blueGrey
+                        : riskColor(tier);
                     return Container(
                       margin: const EdgeInsets.only(bottom: 8),
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                         color: color.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: color.withValues(alpha: 0.35)),
+                        border: Border.all(
+                          color: color.withValues(alpha: 0.35),
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,7 +211,9 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
                                 ),
                               ),
                               Text(
-                                tier.toUpperCase(),
+                                tier == 'not_assessed'
+                                    ? 'NOT ASSESSED'
+                                    : tier.toUpperCase(),
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 11.5,
@@ -208,15 +224,11 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${m['key_signal']} • ${(conf * 100).round()}% confidence',
-                            style: const TextStyle(fontSize: 11.5, color: Colors.blueGrey),
-                          ),
-                          const SizedBox(height: 4),
-                          LinearProgressIndicator(
-                            value: conf.clamp(0.0, 1.0),
-                            minHeight: 4,
-                            color: color,
-                            backgroundColor: color.withValues(alpha: 0.15),
+                            '${m['key_signal']}',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.blueGrey,
+                            ),
                           ),
                         ],
                       ),
@@ -232,7 +244,9 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
                   const SizedBox(height: 4),
                   ...factors.map((f) {
                     final m = f as Map;
-                    return Text('• ${m['factor']}: ${m['value']} (${m['impact']})');
+                    return Text(
+                      '• ${m['factor']}: ${m['value']} (${m['impact']})',
+                    );
                   }),
                 ],
                 if (recs.isNotEmpty) ...[
@@ -246,7 +260,8 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
                 ],
                 const SizedBox(height: 10),
                 Text(
-                  (insights['disclaimer'] ?? 'Requires clinician supervision.').toString(),
+                  (insights['disclaimer'] ?? 'Requires clinician supervision.')
+                      .toString(),
                   style: const TextStyle(fontSize: 11, color: Colors.blueGrey),
                 ),
               ],
@@ -262,9 +277,8 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
       );
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
       }
     } finally {
       if (mounted) setState(() => _loadingInsights = false);

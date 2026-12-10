@@ -219,6 +219,36 @@ class ChatService:
             return audio_bytes, parsed["content_type"]
 
     @classmethod
+    def audit_audio_transcription_request(
+        cls,
+        user: User,
+        connection_id: str,
+        message_id: str,
+    ) -> None:
+        """Record a metadata-only audit event before audio leaves the service."""
+        init_db()
+        with SessionLocal() as session:
+            cls._require_active_participant(session, user.id, connection_id)
+            message = session.get(ChatMessage, message_id)
+            if (
+                message is None
+                or message.connection_id != connection_id
+                or not (message.body or "").startswith(AUDIO_MESSAGE_PREFIX)
+            ):
+                raise ResourceNotFoundError("Audio message not found.")
+            connection = session.get(CareConnection, connection_id)
+            if connection is None or message.sender_id != connection.patient_id:
+                raise ResourceNotFoundError("Patient voice message not found.")
+            AuditService.record(
+                session,
+                actor_user_id=user.id,
+                action="chat.audio_transcription_requested",
+                resource_type="chat_message",
+                resource_id=message.id,
+            )
+            session.commit()
+
+    @classmethod
     def list_attachable_documents(cls, user: User, connection_id: str) -> list[ChatAttachmentOption]:
         init_db()
         with SessionLocal() as session:

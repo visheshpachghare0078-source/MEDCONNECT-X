@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.ai.llm_client import LLMClient
 from app.ai.care_navigator import (
@@ -934,10 +935,10 @@ def sync_wearable_vitals(
 def get_patient_preventive_insights(
     patient_id: str,
     locale: str = Query(default="en", max_length=8),
-    age: int = Query(default=40, ge=1, le=120),
+    age: int | None = Query(default=None, ge=1, le=120),
     current_user: User = Depends(require_roles("patient", "doctor")),
 ) -> dict[str, Any]:
-    """Return explainable preventive care insights, risk tier, and confidence."""
+    """Return observed threshold signals without assuming readings or presenting calibrated confidence."""
     init_db()
     with SessionLocal() as session:
         _require_patient_access(session, patient_id, current_user)
@@ -987,12 +988,19 @@ def run_clinical_workflow_agent(
 
 
 @router.post("/ai/audio-consultation-summary", tags=["clinical ai"])
-def summarize_audio_consultation(
+async def summarize_audio_consultation(
     payload: AudioConsultationSummaryRequest,
     current_user: User = Depends(require_roles("doctor", "admin")),
 ) -> dict[str, Any]:
     """Summarize an audio consultation transcript into a SOAP-style draft for doctor approval."""
-    return AudioConsultationSummarizer.summarize(
+    await run_in_threadpool(
+        enforce_user_rate_limit,
+        current_user.id,
+        scope="ai.audio_summary",
+        max_requests=settings.llm_user_rate_limit,
+        window_seconds=settings.llm_user_rate_window_seconds,
+    )
+    return await AudioConsultationSummarizer.summarize_with_configured_llm(
         transcript=payload.transcript,
         duration_seconds=payload.duration_seconds,
         language=payload.language,

@@ -33,6 +33,7 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
+  static const _maxRecordingDuration = Duration(minutes: 3);
   final _composer = TextEditingController();
   final _audioRecorder = AudioRecorder();
   final List<Map<String, dynamic>> _messages = [];
@@ -93,11 +94,18 @@ class _ChatScreenState extends State<ChatScreen> {
       });
       _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted || _recordingStartedAt == null) return;
-        setState(
-          () => _recordingDuration = DateTime.now().difference(
-            _recordingStartedAt!,
-          ),
-        );
+        final elapsed = DateTime.now().difference(_recordingStartedAt!);
+        setState(() => _recordingDuration = elapsed);
+        if (elapsed >= _maxRecordingDuration) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Three-minute limit reached. Sending voice message…',
+              ),
+            ),
+          );
+          unawaited(_finishRecording(send: true));
+        }
       });
     } catch (_) {
       if (mounted) setState(() => _error = 'Unable to start voice recording.');
@@ -163,6 +171,7 @@ class _ChatScreenState extends State<ChatScreen> {
         bytes: bytes,
         filename: 'voice-message.m4a',
         contentType: 'audio/mp4',
+        fields: {'duration_seconds': '${_recordingDuration.inSeconds}'},
       );
       if (mounted && sent is Map) {
         setState(() => _mergeMessages([Map<String, dynamic>.from(sent)]));
@@ -670,7 +679,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       icon: const Icon(Icons.delete_outline_rounded),
                     ),
                     Text(
-                      _recordingTime,
+                      '$_recordingTime / 03:00',
                       style: TextStyle(
                         color: colors.error,
                         fontWeight: FontWeight.w700,

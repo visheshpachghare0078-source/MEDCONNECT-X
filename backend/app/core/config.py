@@ -55,6 +55,13 @@ class Settings(BaseSettings):
     llm_max_input_chars: int = Field(default=12000, ge=100, le=100000)
     llm_user_rate_limit: int = Field(default=10, ge=1, le=100)
     llm_user_rate_window_seconds: int = Field(default=3600, ge=1, le=86400)
+    audio_transcription_enabled: bool = False
+    audio_transcription_api_key: str | None = None
+    audio_transcription_base_url: str | None = None
+    audio_transcription_model: str = "whisper-1"
+    audio_transcription_timeout_seconds: int = Field(default=60, ge=5, le=180)
+    audio_transcription_user_rate_limit: int = Field(default=5, ge=1, le=50)
+    audio_transcription_user_rate_window_seconds: int = Field(default=3600, ge=60, le=86400)
 
     # ZEGOCLOUD video calling
     zego_app_id: int | None = None

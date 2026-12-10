@@ -203,13 +203,10 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
       final res = await widget.api.post(
         'ai/analyze-medical-report',
         token: widget.token,
-        body: {
-          'record_id': widget.record['id'],
-        },
+        body: {'record_id': widget.record['id']},
       );
       if (!mounted || res is! Map) return;
       final data = Map<String, dynamic>.from(res);
-      final confidencePct = (((data['confidence'] as num?) ?? 0.7) * 100).round();
       final summary = (data['plain_language_summary'] ?? '').toString();
       final abnormal = (data['abnormal_findings'] as List? ?? []);
       final biomarkers = (data['biomarkers'] as List? ?? []);
@@ -224,9 +221,14 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Chip(label: Text('Confidence: $confidencePct%')),
+                const Chip(
+                  label: Text('Review values against the original report'),
+                ),
                 const SizedBox(height: 8),
-                Text(summary, style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(
+                  summary,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
                 if (abnormal.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   const Text(
@@ -270,7 +272,8 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
                 ],
                 const SizedBox(height: 10),
                 Text(
-                  (data['disclaimer'] ?? 'Requires clinician verification.').toString(),
+                  (data['disclaimer'] ?? 'Requires clinician verification.')
+                      .toString(),
                   style: const TextStyle(fontSize: 11, color: Colors.blueGrey),
                 ),
               ],
@@ -401,7 +404,9 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
                 TextButton.icon(
                   onPressed: _analyzingReport ? null : _analyzeReport,
                   icon: const Icon(Icons.auto_awesome_outlined),
-                  label: Text(_analyzingReport ? 'Summarizing…' : 'AI Summarize'),
+                  label: Text(
+                    _analyzingReport ? 'Summarizing…' : 'AI Summarize',
+                  ),
                 ),
                 if (widget.allowUpload)
                   FilledButton.tonalIcon(

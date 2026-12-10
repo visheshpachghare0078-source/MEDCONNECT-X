@@ -1082,6 +1082,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                                 token: widget.token,
                                 patientId: connection['patient_id'] as String,
                                 patientName: connection['patient_name'] as String,
+                                connectionId: connection['id'] as String,
                               ),
                             ),
                             icon: const Icon(

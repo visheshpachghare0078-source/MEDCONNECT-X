@@ -5889,6 +5889,72 @@
         ]
       }
     },
+    "/api/v1/connections/{connection_id}/audio-messages/{message_id}/transcript": {
+      "post": {
+        "description": "Transcribe a selected voice note for clinician review.",
+        "operationId": "transcribe_connection_audio_message_api_v1_connections__connection_id__audio_messages__message_id__transcript_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "title": "Message Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Transcribe Connection Audio Message Api V1 Connections  Connection Id  Audio Messages  Message Id  Transcript Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Transcribe Connection Audio Message",
+        "tags": [
+          "chat",
+          "clinical ai"
+        ]
+      }
+    },
     "/api/v1/connections/{connection_id}/documents": {
       "get": {
         "operationId": "list_chat_documents_api_v1_connections__connection_id__documents_get",
@@ -8189,7 +8255,7 @@
     },
     "/api/v1/patients/{patient_id}/preventive-insights": {
       "get": {
-        "description": "Return explainable preventive care insights, risk tier, and confidence.",
+        "description": "Return observed threshold signals without assuming readings or presenting calibrated confidence.",
         "operationId": "get_patient_preventive_insights_api_v1_patients__patient_id__preventive_insights_get",
         "parameters": [
           {
@@ -8217,11 +8283,17 @@
             "name": "age",
             "required": false,
             "schema": {
-              "default": 40,
-              "maximum": 120,
-              "minimum": 1,
-              "title": "Age",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "maximum": 120,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Age"
             }
           },
           {

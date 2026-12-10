@@ -55,6 +55,20 @@ services:
         value: https://generativelanguage.googleapis.com/v1beta/openai/
       - key: LLM_MODEL_NAME
         value: gemini-3.1-flash-lite
+      # Optional consultation transcription. Operator must explicitly enable it
+      # and add the provider key in the Render service Environment settings.
+      - key: AUDIO_TRANSCRIPTION_ENABLED
+        value: "false"
+      - key: AUDIO_TRANSCRIPTION_API_KEY
+        sync: false
+      - key: AUDIO_TRANSCRIPTION_MODEL
+        value: whisper-1
+      - key: AUDIO_TRANSCRIPTION_TIMEOUT_SECONDS
+        value: "60"
+      - key: AUDIO_TRANSCRIPTION_USER_RATE_LIMIT
+        value: "5"
+      - key: AUDIO_TRANSCRIPTION_USER_RATE_WINDOW_SECONDS
+        value: "3600"
       - key: CARE_NAVIGATOR_ENABLED
         value: "true"
       - key: CARE_NAVIGATOR_INTENT_MODEL_ENABLED

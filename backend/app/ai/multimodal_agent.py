@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.ai.nlp_engine import NLPEngine
+from app.ai.llm_client import LLMClient
 from app.ai.ocr_engine import ClinicalOCREngine
 from app.ml.predictive_analytics import HealthcareAnalyticsEngine
 from app.ml.request_category_classifier import RequestCategoryClassifier
@@ -16,16 +17,19 @@ _PREVENTIVE_TRANSLATIONS: dict[str, dict[str, str]] = {
         "low": "Vitals and risk markers are currently within stable preventive ranges.",
         "moderate": "Moderate cardiometabolic trend detected; schedule a preventive clinician check-in.",
         "high": "Elevated risk indicators observed; prioritize prompt doctor review.",
+        "insufficient_data": "Not enough recent clinical readings are available for a screening summary.",
     },
     "hi": {
         "low": "आपके वाइटल्स और जोखिम संकेतक वर्तमान में सामान्य निवारक सीमा में हैं।",
         "moderate": "मध्यम जोखिम प्रवृत्ति देखी गई है; डॉक्टर से निवारक परामर्श लें।",
         "high": "उच्च जोखिम संकेतक पाए गए हैं; कृपया शीघ्र डॉक्टर की समीक्षा कराएं।",
+        "insufficient_data": "स्क्रीनिंग सारांश के लिए हाल के पर्याप्त स्वास्थ्य माप उपलब्ध नहीं हैं।",
     },
     "mr": {
         "low": "तुमचे व्हायटल्स आणि जोखीम निर्देशक सध्या सामान्य मर्यादेत आहेत.",
         "moderate": "मध्यम जोखीम प्रवृत्ती आढळली आहे; डॉक्टरांचा प्रतिबंधात्मक सल्ला घ्या.",
         "high": "उच्च जोखीम निर्देशक आढळले आहेत; कृपया त्वरित डॉक्टरांची तपासणी करा.",
+        "insufficient_data": "स्क्रीनिंग सारांशासाठी अलीकडील पुरेशी आरोग्य मोजमाप उपलब्ध नाहीत.",
     },
 }
 
@@ -39,125 +43,141 @@ class PreventiveInsightsEngine:
         *,
         vitals: list[dict[str, Any]],
         active_medications: list[str],
-        age: int = 40,
+        age: int | None = None,
         locale: str = "en",
     ) -> dict[str, Any]:
-        """Compute explainable risk tier, confidence, contributing factors, and preventive tips."""
+        """Summarize observed vital signals; missing readings are never substituted with normal defaults."""
         latest_by_type: dict[str, float] = {}
         series_by_type: dict[str, list[float]] = {}
         abnormal_count = 0
-
+        units: dict[str, str] = {}
         for item in vitals:
-            v_type = str(item.get("vital_type", "")).lower()
-            val = float(item.get("value", 0.0))
-            latest_by_type[v_type] = val
-            series_by_type.setdefault(v_type, []).append(val)
+            vital_type = str(item.get("vital_type", "")).lower()
+            value = float(item.get("value", 0.0))
+            latest_by_type[vital_type] = value
+            series_by_type.setdefault(vital_type, []).append(value)
+            units[vital_type] = str(item.get("unit", ""))
             if item.get("is_abnormal"):
                 abnormal_count += 1
 
-        systolic_bp = latest_by_type.get("bp_systolic", latest_by_type.get("systolic_bp", 120.0))
-        heart_rate = latest_by_type.get("heart_rate", 75.0)
-        spo2 = latest_by_type.get("spo2", 98.0)
-        glucose = latest_by_type.get("glucose", 95.0)
+        systolic_bp = latest_by_type.get("bp_systolic", latest_by_type.get("systolic_bp"))
+        heart_rate = latest_by_type.get("heart_rate")
+        spo2 = latest_by_type.get("spo2")
+        glucose = latest_by_type.get("glucose")
         steps = latest_by_type.get("steps")
         sleep_hours = latest_by_type.get("sleep_hours")
 
-        cvd = HealthcareAnalyticsEngine.calculate_cardiovascular_risk_score(
-            age=age,
-            systolic_bp=systolic_bp,
-            has_diabetes=glucose >= 126.0,
-        )
+        # This screen does not collect enough validated cardiovascular inputs
+        # (including smoking status and cholesterol) to present a risk score.
+        cvd = {
+            "risk_score_points": None,
+            "risk_category": "not_assessed",
+            "factors_analyzed": {
+                "age": age,
+                "systolic_bp": systolic_bp,
+                "glucose": glucose,
+                "is_smoker": None,
+                "total_cholesterol": None,
+            },
+            "clinical_disclaimer": "No cardiovascular prediction is calculated by this screen; required inputs and validation are incomplete.",
+        }
         anomalies = {
-            v_type: HealthcareAnalyticsEngine.detect_vital_anomalies(vals)
-            for v_type, vals in series_by_type.items()
-            if len(vals) >= 4
+            vital_type: HealthcareAnalyticsEngine.detect_vital_anomalies(values)
+            for vital_type, values in series_by_type.items()
+            if len(values) >= 4
         }
 
-        contributing_factors: list[dict[str, Any]] = []
+        factors: list[dict[str, Any]] = []
         recommendations: list[str] = []
-
-        if systolic_bp >= 130:
-            contributing_factors.append(
-                {
-                    "factor": "Elevated Systolic BP",
-                    "value": systolic_bp,
-                    "impact": "high" if systolic_bp >= 140 else "moderate",
-                }
-            )
-            recommendations.append("Monitor home blood pressure twice daily and reduce dietary sodium.")
-        if glucose >= 126:
-            contributing_factors.append(
-                {"factor": "Elevated Blood Glucose", "value": glucose, "impact": "high"}
-            )
-            recommendations.append("Schedule an HbA1c lab check and review carbohydrate intake with your doctor.")
-        if spo2 < 95:
-            contributing_factors.append(
-                {"factor": "Reduced SpO2", "value": spo2, "impact": "high"}
-            )
+        if systolic_bp is not None and systolic_bp >= 130:
+            factors.append({"factor": "Elevated Systolic BP", "value": systolic_bp, "impact": "high" if systolic_bp >= 140 else "moderate"})
+            recommendations.append("Review the blood pressure trend with your doctor; confirm readings using a validated method.")
+        if glucose is not None and glucose >= 126:
+            factors.append({"factor": "Elevated Blood Glucose", "value": glucose, "impact": "high"})
+            recommendations.append("Discuss the glucose result and whether confirmatory testing is appropriate with your doctor.")
+        if spo2 is not None and spo2 < 95:
+            factors.append({"factor": "Reduced SpO2", "value": spo2, "impact": "high"})
             recommendations.append("Re-check oxygen saturation at rest and contact your clinician if shortness of breath occurs.")
-        if heart_rate > 100 or heart_rate < 50:
-            contributing_factors.append(
-                {"factor": "Out-of-range Heart Rate", "value": heart_rate, "impact": "moderate"}
-            )
-            recommendations.append("Log resting heart rate after 5 minutes seated and share trends in your next visit.")
+        if heart_rate is not None and (heart_rate > 100 or heart_rate < 50):
+            factors.append({"factor": "Out-of-range Heart Rate", "value": heart_rate, "impact": "moderate"})
+            recommendations.append("Review the resting heart-rate reading with your doctor, especially if symptoms are present.")
         if steps is not None and steps < 5000:
-            contributing_factors.append(
-                {"factor": "Low Daily Activity (Wearable)", "value": steps, "impact": "low"}
-            )
-            recommendations.append("Aim for a gradual increase toward 7,000+ daily steps if cleared by your doctor.")
+            factors.append({"factor": "Low Daily Activity (Wearable)", "value": steps, "impact": "low"})
+            recommendations.append("Discuss a safe activity target with your doctor before changing your routine.")
         if sleep_hours is not None and sleep_hours < 6.5:
-            contributing_factors.append(
-                {"factor": "Short Sleep Duration (Wearable)", "value": sleep_hours, "impact": "low"}
-            )
-            recommendations.append("Target 7–8 hours of consistent sleep to support blood pressure and metabolic recovery.")
+            factors.append({"factor": "Short Sleep Duration (Wearable)", "value": sleep_hours, "impact": "low"})
+            recommendations.append("Review sleep patterns and relevant health concerns with your care team.")
 
-        if not recommendations:
-            recommendations.append("Maintain regular wearable/vital tracking, hydration, and scheduled preventive check-ups.")
+        profile_tiers = []
+        if systolic_bp is not None:
+            profile_tiers.append("high" if systolic_bp >= 140 else "moderate" if systolic_bp >= 130 else "low")
+        if glucose is not None:
+            profile_tiers.append("high" if glucose >= 126 else "moderate" if glucose >= 100 else "low")
+        if spo2 is not None:
+            profile_tiers.append("high" if spo2 < 92 else "moderate" if spo2 < 95 else "low")
+        if abnormal_count or any(result.get("has_anomaly") for result in anomalies.values()):
+            profile_tiers.append("moderate")
 
-        risk_level = cvd["risk_category"]
-        if abnormal_count > 0 or any(a.get("has_anomaly") for a in anomalies.values()):
-            if risk_level == "low":
-                risk_level = "moderate"
-
+        risk_level = (
+            "insufficient_data"
+            if not profile_tiers
+            else "high" if "high" in profile_tiers
+            else "moderate" if "moderate" in profile_tiers
+            else "low"
+        )
         data_points = len(vitals)
-        confidence = round(min(0.95, 0.45 + 0.08 * min(data_points, 6)), 2)
+        # Kept for API compatibility only. This is a data-volume heuristic, not calibrated confidence.
+        legacy_confidence = round(min(0.95, 0.45 + 0.08 * min(data_points, 6)), 2)
         lang = locale if locale in _PREVENTIVE_TRANSLATIONS else "en"
 
         disease_risk_profiles = [
             {
-                "condition": "Hypertension & Cardiovascular",
-                "risk_tier": risk_level,
-                "confidence": confidence,
-                "key_signal": f"Systolic BP {systolic_bp} mmHg",
+                "condition": "Blood pressure threshold signal",
+                "risk_tier": "not_assessed" if systolic_bp is None else ("high" if systolic_bp >= 140 else "moderate" if systolic_bp >= 130 else "low"),
+                "confidence": legacy_confidence,
+                "confidence_is_calibrated": False,
+                "key_signal": f"Systolic BP {systolic_bp} {units.get('bp_systolic', units.get('systolic_bp', ''))}".strip() if systolic_bp is not None else "No recent systolic blood pressure reading",
             },
             {
-                "condition": "Metabolic & Diabetes",
-                "risk_tier": "high" if glucose >= 126 else ("moderate" if glucose >= 100 else "low"),
-                "confidence": round(min(0.92, 0.4 + (0.3 if "glucose" in latest_by_type else 0.05)), 2),
-                "key_signal": f"Glucose {glucose} mg/dL",
+                "condition": "Blood glucose threshold signal",
+                "risk_tier": "not_assessed" if glucose is None else ("high" if glucose >= 126 else "moderate" if glucose >= 100 else "low"),
+                "confidence": legacy_confidence,
+                "confidence_is_calibrated": False,
+                "key_signal": f"Glucose {glucose} {units.get('glucose', '')}".strip() if glucose is not None else "No recent glucose reading",
             },
             {
-                "condition": "Respiratory & Oxygenation",
-                "risk_tier": "high" if spo2 < 92 else ("moderate" if spo2 < 95 else "low"),
-                "confidence": round(min(0.92, 0.4 + (0.3 if "spo2" in latest_by_type else 0.05)), 2),
-                "key_signal": f"SpO2 {spo2}%",
+                "condition": "Oxygen saturation threshold signal",
+                "risk_tier": "not_assessed" if spo2 is None else ("high" if spo2 < 92 else "moderate" if spo2 < 95 else "low"),
+                "confidence": legacy_confidence,
+                "confidence_is_calibrated": False,
+                "key_signal": f"SpO2 {spo2} {units.get('spo2', '%')}" if spo2 is not None else "No recent SpO2 reading",
             },
         ]
+        if not recommendations:
+            recommendations.append(
+                "Add recent readings for blood pressure, glucose, or oxygen saturation to view rule-based screening signals."
+                if risk_level == "insufficient_data"
+                else "Continue tracking readings and review changes with your care team."
+            )
 
         return {
             "risk_level": risk_level,
-            "confidence": confidence,
+            "confidence": legacy_confidence,
+            "confidence_is_calibrated": False,
             "localized_summary": _PREVENTIVE_TRANSLATIONS[lang][risk_level],
             "locale": lang,
             "disease_risk_profiles": disease_risk_profiles,
             "cardiovascular_risk": cvd,
             "vital_anomalies": anomalies,
-            "contributing_factors": contributing_factors,
+            "contributing_factors": factors,
             "recommendations": recommendations,
             "active_medications_count": len(active_medications),
+            "data_points_used": data_points,
+            "screening_method": "threshold_rules_not_clinically_validated",
             "doctor_review_required": True,
-            "disclaimer": "Preventive insights are decision-support aids and require clinician supervision.",
+            "disclaimer": "Rule-based screening aid, not a diagnosis or validated risk prediction. Requires clinician review.",
         }
+
 
 
 class ClinicalWorkflowAgent:
@@ -247,6 +267,7 @@ class ClinicalWorkflowAgent:
         return {
             "agent": "MEDCONNECT-WorkflowAgent-v1",
             "confidence": confidence,
+            "confidence_is_calibrated": False,
             "intake": intake.model_dump(),
             "routing": {
                 "category": routed_category,
@@ -278,14 +299,13 @@ class AudioConsultationSummarizer:
         has_severe = any(s.severity == "severe" for s in intake.symptoms)
         urgency_hint = "urgent" if has_severe else "routine"
         symptom_names = [s.name for s in intake.symptoms]
-        severities = [s.severity for s in intake.symptoms if s.severity]
 
         subjective = (
             f"Patient reported: {', '.join(symptom_names)}"
             if symptom_names
             else transcript[:280].strip()
         )
-        objective = f"Audio consultation duration: {duration_seconds}s; severity hint: {severities[0] if severities else 'unspecified'}."
+        objective = "No objective measurements were captured from the transcript."
         assessment = (
             f"Draft clinical triage impression ({urgency_hint}); pending physician verification."
         )
@@ -298,7 +318,6 @@ class AudioConsultationSummarizer:
 
         return {
             "detected_language": detected_lang,
-            "confidence": 0.82 if intake.symptoms else 0.65,
             "soap_draft": {
                 "subjective": subjective,
                 "objective": objective,
@@ -308,6 +327,66 @@ class AudioConsultationSummarizer:
             "extracted_symptoms": symptom_names,
             "urgency_hint": urgency_hint,
             "requires_doctor_approval": True,
+            "draft_method": "rules_fallback",
+        }
+
+    @classmethod
+    async def summarize_with_configured_llm(
+        cls,
+        *,
+        transcript: str,
+        duration_seconds: int = 0,
+        language: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a source-grounded draft when configured, otherwise use the local fallback."""
+        fallback = cls.summarize(
+            transcript=transcript,
+            duration_seconds=duration_seconds,
+            language=language,
+        )
+        client = LLMClient()
+        if not client.is_configured():
+            return fallback
+
+        generated = await client.generate_structured_json(
+            system_prompt=(
+                "You draft clinical SOAP notes from a consultation transcript. "
+                "Use only information stated in the transcript. Do not infer a diagnosis, "
+                "invent examination findings, measurements, medication doses, or treatment. "
+                "Put missing information in the plan as a question for the doctor. "
+                "This is an unsigned draft that requires doctor review. Return JSON with "
+                "subjective, objective, assessment, and plan (an array of strings)."
+            ),
+            user_prompt=(
+                f"Transcript language: {language or fallback['detected_language']}\n"
+                f"Duration seconds: {duration_seconds}\n"
+                f"Transcript:\n{transcript}"
+            ),
+            schema={
+                "type": "object",
+                "properties": {
+                    "subjective": {"type": "string"},
+                    "objective": {"type": "string"},
+                    "assessment": {"type": "string"},
+                    "plan": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["subjective", "objective", "assessment", "plan"],
+            },
+            temperature=0.1,
+        )
+        plan = generated.get("plan")
+        required_text = ("subjective", "objective", "assessment")
+        if not all(isinstance(generated.get(key), str) for key in required_text) or not isinstance(plan, list):
+            return fallback
+        return {
+            **fallback,
+            "soap_draft": {
+                "subjective": generated["subjective"][:2000],
+                "objective": generated["objective"][:2000],
+                "assessment": generated["assessment"][:2000],
+                "plan": [item[:1000] for item in plan if isinstance(item, str)][:10],
+            },
+            "draft_method": "configured_llm",
         }
 
 
@@ -418,6 +497,7 @@ class MedicalReportAnalyzer:
             "category": category,
             "locale": lang,
             "confidence": confidence,
+            "confidence_is_calibrated": False,
             "plain_language_summary": plain_summary,
             "clinician_summary": clinician_bullets,
             "biomarkers": biomarkers,
