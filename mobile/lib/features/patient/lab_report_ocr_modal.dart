@@ -154,6 +154,8 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
         body: {
           'title': 'Lab Report - ${_selectedFileName ?? 'Blood Test'}',
           'category': 'lab_result',
+          // The API requires the report date, even when OCR cannot identify it.
+          'recorded_on': DateTime.now().toIso8601String().split('T').first,
           'notes': notes,
         },
       );

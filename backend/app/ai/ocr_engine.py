@@ -25,7 +25,7 @@ class ClinicalOCREngine:
         # Fasting Blood Sugar / Glucose
         {
             "test_name": "Fasting Blood Glucose",
-            "regex": re.compile(r"(?:glucose(?:\s+fasting)?|fasting\s*sugar|fbs)\s*[:\-]?\s*(\d{2,3}(?:\.\d{1,2})?)\s*(mg/dl)?", re.IGNORECASE),
+            "regex": re.compile(r"(?:fasting\s+(?:blood\s+)?glucose|glucose(?:\s+fasting)?|fasting\s*sugar|fbs)\s*[:\-]?\s*(\d{2,3}(?:\.\d{1,2})?)\s*(mg/dl)?", re.IGNORECASE),
             "unit": "mg/dL",
             "ref_range": "70 - 100 mg/dL"
         },
@@ -70,9 +70,20 @@ class ClinicalOCREngine:
             if img is None:
                 return image_bytes
 
-            # Grayscale conversion
+            # Mobile messaging apps often downscale uploads; enlarge the page
+            # before binarizing it so small table text is easier to recognize.
+            height, width = img.shape[:2]
+            if max(height, width) < 2400:
+                img = cv2.resize(
+                    img,
+                    (width * 2, height * 2),
+                    interpolation=cv2.INTER_CUBIC,
+                )
+
+            # Grayscale conversion and local contrast enhancement
             gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-            # Denoise with Gaussian blur
+            gray = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(gray)
+            # Light denoising before adaptive thresholding
             blurred = cv2.GaussianBlur(gray, (3, 3), 0)
             # Adaptive thresholding
             thresh = cv2.adaptiveThreshold(
@@ -94,9 +105,13 @@ class ClinicalOCREngine:
             import pytesseract
 
             image = Image.open(io.BytesIO(enhanced))
-            return pytesseract.image_to_string(image)
+            return pytesseract.image_to_string(image, config="--oem 3 --psm 6")
         except Exception:
-            # Safe abstain path: return empty string if OCR engine binary is unconfigured
+            # Keep errors out of the client response but retain them in Render
+            # logs to make missing binaries/configuration diagnosable.
+            import logging
+
+            logging.getLogger(__name__).exception("Lab report OCR extraction failed")
             return ""
 
     @classmethod
