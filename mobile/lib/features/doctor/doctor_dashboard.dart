@@ -1009,72 +1009,122 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor:
-                            Theme.of(context).colorScheme.primaryContainer,
-                        foregroundColor: Theme.of(context).colorScheme.primary,
-                        child: Text(
-                          (connection['patient_name'] as String? ?? 'P')
-                              .trim()
-                              .isNotEmpty
-                              ? (connection['patient_name'] as String)
-                                  .trim()[0]
-                                  .toUpperCase()
-                              : 'P',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      title: Text(
-                        connection['patient_name'] as String? ?? 'Patient',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                      subtitle: Text(
-                        'Connected ${formatDateLabel(connection['responded_at'])}',
-                      ),
-                      trailing: TextButton(
-                        onPressed: _busyId == connection['id']
-                            ? null
-                            : () => _revoke(connection['id'] as String),
-                        child: Text(
-                          _busyId == connection['id'] ? 'Saving…' : 'Revoke',
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primaryContainer,
+                            foregroundColor:
+                                Theme.of(context).colorScheme.primary,
+                            child: Text(
+                              (connection['patient_name'] as String? ?? 'P')
+                                      .trim()
+                                      .isNotEmpty
+                                  ? (connection['patient_name'] as String)
+                                      .trim()[0]
+                                      .toUpperCase()
+                                  : 'P',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  connection['patient_name'] as String? ??
+                                      'Patient',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Connected ${formatDateLabel(connection['responded_at'])}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            onPressed: _busyId == connection['id']
+                                ? null
+                                : () => _revoke(connection['id'] as String),
+                            child: Text(
+                              _busyId == connection['id']
+                                  ? 'Saving…'
+                                  : 'Revoke',
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const Divider(height: 1),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      child: Row(
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
                           FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                            ),
                             onPressed: () => _openChat(connection),
                             icon: const Icon(
                               Icons.chat_bubble_outline_rounded,
-                              size: 18,
+                              size: 16,
                             ),
                             label: const Text('Chat'),
                           ),
-                          const SizedBox(width: 8),
                           FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                            ),
                             onPressed: () => _openPatientRecords(connection),
                             icon: const Icon(
                               Icons.folder_open_outlined,
-                              size: 18,
+                              size: 16,
                             ),
                             label: const Text('Records'),
                           ),
-                          const SizedBox(width: 8),
                           FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                            ),
                             onPressed: () => showDialog(
                               context: context,
                               builder: (_) => ClinicalCopilotModal(
@@ -1087,13 +1137,19 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                             ),
                             icon: const Icon(
                               Icons.auto_awesome,
-                              size: 18,
+                              size: 16,
                               color: MedConnectTokens.brand,
                             ),
                             label: const Text('AI Copilot'),
                           ),
-                          const SizedBox(width: 8),
                           FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                            ),
                             onPressed: () => showDialog(
                               context: context,
                               builder: (_) => MedicalTimelineModal(
@@ -1104,22 +1160,34 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                             ),
                             icon: const Icon(
                               Icons.timeline,
-                              size: 18,
+                              size: 16,
                               color: MedConnectTokens.brand,
                             ),
                             label: const Text('Timeline'),
                           ),
-                          const SizedBox(width: 8),
                           OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                            ),
                             onPressed: () => _openPrescriptions(connection),
                             icon: const Icon(
                               Icons.medication_outlined,
-                              size: 18,
+                              size: 16,
                             ),
                             label: const Text('Prescriptions'),
                           ),
-                          const SizedBox(width: 8),
                           OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                            ),
                             onPressed: () => showDialog(
                               context: context,
                               builder: (_) => MedicationSafetyModal(
@@ -1129,7 +1197,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                             ),
                             icon: const Icon(
                               Icons.medication_liquid_outlined,
-                              size: 18,
+                              size: 16,
                             ),
                             label: const Text('Safety Check'),
                           ),
