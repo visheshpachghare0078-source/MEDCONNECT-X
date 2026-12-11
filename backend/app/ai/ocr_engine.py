@@ -39,7 +39,7 @@ class ClinicalOCREngine:
         },
         {
             "test_name": "Platelet Count",
-            "label": re.compile(r"\b(?:platelets?(?:\s+(?:count|cnt))?|plt)\b", re.IGNORECASE),
+            "label": re.compile(r"\b(?:platelets?(?:\s+(?:count|cnt))?|plt(?:\s*(?:count|cnt))?)\b", re.IGNORECASE),
             "value": re.compile(r"(?:^|[^\w])([0-9]{2,3}(?:[, .]?[0-9]{3})?|[0-9]{4,7})\b", re.IGNORECASE),
             "unit": "/cumm",
             "ref_range": "150,000 - 450,000 /cumm"
@@ -108,13 +108,69 @@ class ClinicalOCREngine:
 
     @classmethod
     def extract_text_from_bytes(cls, image_bytes: bytes) -> str:
-        """Run OCR extraction using pytesseract with fallback to PIL representation."""
+        """Read OCR words and rebuild visual rows so table columns stay aligned."""
         enhanced = cls.enhance_image_for_ocr(image_bytes)
         try:
             import pytesseract
 
             image = Image.open(io.BytesIO(enhanced))
-            return pytesseract.image_to_string(image, config="--oem 3 --psm 6")
+            config = "--oem 3 --psm 6"
+            data = pytesseract.image_to_data(
+                image,
+                config=config,
+                output_type=pytesseract.Output.DICT,
+            )
+            words: list[tuple[float, int, int, str]] = []
+            for index, text in enumerate(data.get("text", [])):
+                text = str(text).strip()
+                if not text:
+                    continue
+                try:
+                    confidence = float(data["conf"][index])
+                    left = int(data["left"][index])
+                    top = int(data["top"][index])
+                    height = int(data["height"][index])
+                except (KeyError, IndexError, TypeError, ValueError):
+                    continue
+                if confidence < 0:
+                    continue
+                words.append((top + height / 2, left, height, text))
+
+            if not words:
+                return pytesseract.image_to_string(image, config=config)
+
+            # Tesseract's plain-text output can serialize table columns
+            # separately. Group word boxes by vertical position, then order
+            # each row left-to-right to preserve test/result relationships.
+            typical_height = sorted(word[2] for word in words)[len(words) // 2]
+            row_tolerance = max(6, typical_height * 0.65)
+            rows: list[dict[str, Any]] = []
+            for center_y, left, _, text in sorted(words):
+                row = next(
+                    (
+                        candidate
+                        for candidate in reversed(rows)
+                        if abs(center_y - candidate["center_y"]) <= row_tolerance
+                    ),
+                    None,
+                )
+                if row is None:
+                    rows.append({
+                        "center_y": center_y,
+                        "center_y_sum": center_y,
+                        "word_count": 1,
+                        "words": [(left, text)],
+                    })
+                else:
+                    row["words"].append((left, text))
+                    row["center_y_sum"] += center_y
+                    row["word_count"] += 1
+                    row["center_y"] = row["center_y_sum"] / row["word_count"]
+
+            return "\n".join(
+                " ".join(text for _, text in sorted(row["words"]))
+                for row in sorted(rows, key=lambda item: item["center_y"])
+            )
         except Exception:
             # Keep errors out of the client response but retain them in Render
             # logs to make missing binaries/configuration diagnosable.
@@ -135,22 +191,35 @@ class ClinicalOCREngine:
             value_regex = pattern["value"]
             for index, line in enumerate(lines):
                 label_match = label_regex.search(line)
+                result_source = line
+                label_spans_next_line = False
+                if not label_match and index + 1 < len(lines):
+                    # OCR can split short labels such as "HbA1c" between lines.
+                    joined = f"{line} {lines[index + 1]}"
+                    joined_match = label_regex.search(joined)
+                    if joined_match:
+                        label_match = joined_match
+                        result_source = joined
+                        label_spans_next_line = True
                 if not label_match:
                     continue
 
-                # Read the result after the test name on the same OCR row.
-                # If OCR split the row across lines, use the next line only
-                # when it does not begin another recognized test name.
-                result_text = line[label_match.end():]
+                # Results usually follow the label on the same row. Some OCR
+                # layouts place a small header or unit on a separate line, so
+                # look ahead briefly, stopping as soon as another test begins.
+                result_text = result_source[label_match.end():]
                 value_match = value_regex.search(result_text)
-                if not value_match and index + 1 < len(lines):
-                    next_line = lines[index + 1]
+                next_index = index + (2 if label_spans_next_line else 1)
+                while not value_match and next_index < min(index + 4, len(lines)):
+                    next_line = lines[next_index]
                     starts_another_test = any(
                         candidate["label"].search(next_line)
                         for candidate in cls.LAB_PATTERNS
                     )
-                    if not starts_another_test:
-                        value_match = value_regex.search(next_line)
+                    if starts_another_test:
+                        break
+                    value_match = value_regex.search(next_line)
+                    next_index += 1
 
                 if not value_match:
                     continue
