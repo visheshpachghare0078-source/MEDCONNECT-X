@@ -108,69 +108,13 @@ class ClinicalOCREngine:
 
     @classmethod
     def extract_text_from_bytes(cls, image_bytes: bytes) -> str:
-        """Read OCR words and rebuild visual rows so table columns stay aligned."""
+        """Extract page text with Tesseract for the line-aware lab parser."""
         enhanced = cls.enhance_image_for_ocr(image_bytes)
         try:
             import pytesseract
 
             image = Image.open(io.BytesIO(enhanced))
-            config = "--oem 3 --psm 6"
-            data = pytesseract.image_to_data(
-                image,
-                config=config,
-                output_type=pytesseract.Output.DICT,
-            )
-            words: list[tuple[float, int, int, str]] = []
-            for index, text in enumerate(data.get("text", [])):
-                text = str(text).strip()
-                if not text:
-                    continue
-                try:
-                    confidence = float(data["conf"][index])
-                    left = int(data["left"][index])
-                    top = int(data["top"][index])
-                    height = int(data["height"][index])
-                except (KeyError, IndexError, TypeError, ValueError):
-                    continue
-                if confidence < 0:
-                    continue
-                words.append((top + height / 2, left, height, text))
-
-            if not words:
-                return pytesseract.image_to_string(image, config=config)
-
-            # Tesseract's plain-text output can serialize table columns
-            # separately. Group word boxes by vertical position, then order
-            # each row left-to-right to preserve test/result relationships.
-            typical_height = sorted(word[2] for word in words)[len(words) // 2]
-            row_tolerance = max(6, typical_height * 0.65)
-            rows: list[dict[str, Any]] = []
-            for center_y, left, _, text in sorted(words):
-                row = next(
-                    (
-                        candidate
-                        for candidate in reversed(rows)
-                        if abs(center_y - candidate["center_y"]) <= row_tolerance
-                    ),
-                    None,
-                )
-                if row is None:
-                    rows.append({
-                        "center_y": center_y,
-                        "center_y_sum": center_y,
-                        "word_count": 1,
-                        "words": [(left, text)],
-                    })
-                else:
-                    row["words"].append((left, text))
-                    row["center_y_sum"] += center_y
-                    row["word_count"] += 1
-                    row["center_y"] = row["center_y_sum"] / row["word_count"]
-
-            return "\n".join(
-                " ".join(text for _, text in sorted(row["words"]))
-                for row in sorted(rows, key=lambda item: item["center_y"])
-            )
+            return pytesseract.image_to_string(image, config="--oem 3 --psm 6")
         except Exception:
             # Keep errors out of the client response but retain them in Render
             # logs to make missing binaries/configuration diagnosable.
