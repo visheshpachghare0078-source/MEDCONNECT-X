@@ -653,7 +653,12 @@ async def analyze_lab_report(
         raise HTTPException(status_code=400, detail="Only image formats (JPEG/PNG/WEBP) supported for OCR analysis.")
 
     contents = await file.read()
-    raw_text = ClinicalOCREngine.extract_text_from_bytes(contents)
+    # Tesseract/OpenCV are CPU-bound synchronous calls. Running them in the
+    # event loop blocks every other request handled by this worker.
+    raw_text = await run_in_threadpool(
+        ClinicalOCREngine.extract_text_from_bytes,
+        contents,
+    )
     parsed_values = ClinicalOCREngine.parse_lab_values(raw_text)
 
     return {

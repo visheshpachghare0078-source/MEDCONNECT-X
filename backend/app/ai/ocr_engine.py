@@ -70,10 +70,18 @@ class ClinicalOCREngine:
             if img is None:
                 return image_bytes
 
-            # Mobile messaging apps often downscale uploads; enlarge the page
-            # before binarizing it so small table text is easier to recognize.
+            # Keep OCR work bounded for very large camera images while
+            # enlarging small messaging-app images enough to read table text.
             height, width = img.shape[:2]
-            if max(height, width) < 2400:
+            longest_edge = max(height, width)
+            if longest_edge > 2400:
+                scale = 2400 / longest_edge
+                img = cv2.resize(
+                    img,
+                    (max(1, int(width * scale)), max(1, int(height * scale))),
+                    interpolation=cv2.INTER_AREA,
+                )
+            elif longest_edge < 1200:
                 img = cv2.resize(
                     img,
                     (width * 2, height * 2),
