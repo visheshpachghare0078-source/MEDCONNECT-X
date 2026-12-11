@@ -15,45 +15,46 @@ class ClinicalOCREngine:
 
     # Common blood and clinical laboratory panels
     LAB_PATTERNS = [
-        # Hemoglobin (Hb): e.g., "Hemoglobin 14.2 g/dL (13.0 - 17.0)"
         {
             "test_name": "Hemoglobin",
-            "regex": re.compile(r"(?:hemoglobin|hb)\s*[:\-]?\s*(\d{1,2}(?:\.\d{1,2})?)\s*(g/dl|gm/dl)?", re.IGNORECASE),
+            "label": re.compile(r"\b(?:ha?emoglobin|hb)\b", re.IGNORECASE),
+            "value": re.compile(r"(?:^|[^\w])([0-9]{1,2}(?:[.,][0-9]{1,2})?)\s*(?:g\s*/\s*d?l|gm\s*/\s*d?l)?", re.IGNORECASE),
             "unit": "g/dL",
             "ref_range": "13.0 - 17.0 g/dL"
         },
-        # Fasting Blood Sugar / Glucose
         {
             "test_name": "Fasting Blood Glucose",
-            "regex": re.compile(r"(?:fasting\s+(?:blood\s+)?glucose|glucose(?:\s+fasting)?|fasting\s*sugar|fbs)\s*[:\-]?\s*(\d{2,3}(?:\.\d{1,2})?)\s*(mg/dl)?", re.IGNORECASE),
+            "label": re.compile(r"\b(?:fasting\s+(?:blood\s+)?glucose|(?:blood\s+)?glucose\s+fasting|fasting\s+sugar|fbs)\b", re.IGNORECASE),
+            "value": re.compile(r"(?:^|[^\w])([0-9]{2,3}(?:[.,][0-9]{1,2})?)\s*(?:mg\s*/\s*d?l)?", re.IGNORECASE),
             "unit": "mg/dL",
             "ref_range": "70 - 100 mg/dL"
         },
-        # HbA1c
         {
             "test_name": "HbA1c",
-            "regex": re.compile(r"(?:hba1c|glycated\s*hemoglobin)\s*[:\-]?\s*(\d{1,2}(?:\.\d{1,2})?)\s*%", re.IGNORECASE),
+            # OCR commonly confuses the digit 1 with I/l or separates the token.
+            "label": re.compile(r"\b(?:hb\s*[- ]?\s*a\s*[- ]?\s*[1il]\s*[- ]?\s*c|hba\s*[1il]\s*c|glycated\s+ha?emoglobin)\b", re.IGNORECASE),
+            "value": re.compile(r"(?:^|[^\w])([0-9]{1,2}(?:[.,][0-9]{1,2})?)\s*%?", re.IGNORECASE),
             "unit": "%",
             "ref_range": "< 5.7 %"
         },
-        # Platelets
         {
             "test_name": "Platelet Count",
-            "regex": re.compile(r"(?:platelet|platelets)\s*[:\-]?\s*(\d{2,6})\s*(?:lakhs?|k/cumm|/cumm)?", re.IGNORECASE),
+            "label": re.compile(r"\b(?:platelets?(?:\s+(?:count|cnt))?|plt)\b", re.IGNORECASE),
+            "value": re.compile(r"(?:^|[^\w])([0-9]{2,3}(?:[, .]?[0-9]{3})?|[0-9]{4,7})\b", re.IGNORECASE),
             "unit": "/cumm",
             "ref_range": "150,000 - 450,000 /cumm"
         },
-        # Serum Creatinine
         {
             "test_name": "Serum Creatinine",
-            "regex": re.compile(r"(?:creatinine|serum\s*creat)\s*[:\-]?\s*(\d(?:\.\d{1,2})?)\s*(mg/dl)?", re.IGNORECASE),
+            "label": re.compile(r"\b(?:serum\s+)?creatinine\b", re.IGNORECASE),
+            "value": re.compile(r"(?:^|[^\w])([0-9]{1,2}(?:[.,][0-9]{1,2})?)\s*(?:mg\s*/\s*d?l)?", re.IGNORECASE),
             "unit": "mg/dL",
             "ref_range": "0.7 - 1.3 mg/dL"
         },
-        # Total Cholesterol
         {
             "test_name": "Total Cholesterol",
-            "regex": re.compile(r"(?:cholesterol|total\s*chol)\s*[:\-]?\s*(\d{2,3})\s*(mg/dl)?", re.IGNORECASE),
+            "label": re.compile(r"\b(?:total\s+)?cholesterol\b", re.IGNORECASE),
+            "value": re.compile(r"(?:^|[^\w])([0-9]{2,3})\s*(?:mg\s*/\s*d?l)?", re.IGNORECASE),
             "unit": "mg/dL",
             "ref_range": "< 200 mg/dL"
         }
@@ -126,20 +127,48 @@ class ClinicalOCREngine:
     def parse_lab_values(cls, raw_text: str) -> list[dict[str, Any]]:
         """Identify laboratory test values, units, and clinical reference ranges."""
         extracted: list[dict[str, Any]] = []
+        lines = [re.sub(r"\s+", " ", line).strip() for line in raw_text.splitlines()]
+        lines = [line for line in lines if line]
 
         for pattern in cls.LAB_PATTERNS:
-            match = pattern["regex"].search(raw_text)
-            if match:
-                value_str = match.group(1)
+            label_regex = pattern["label"]
+            value_regex = pattern["value"]
+            for index, line in enumerate(lines):
+                label_match = label_regex.search(line)
+                if not label_match:
+                    continue
+
+                # Read the result after the test name on the same OCR row.
+                # If OCR split the row across lines, use the next line only
+                # when it does not begin another recognized test name.
+                result_text = line[label_match.end():]
+                value_match = value_regex.search(result_text)
+                if not value_match and index + 1 < len(lines):
+                    next_line = lines[index + 1]
+                    starts_another_test = any(
+                        candidate["label"].search(next_line)
+                        for candidate in cls.LAB_PATTERNS
+                    )
+                    if not starts_another_test:
+                        value_match = value_regex.search(next_line)
+
+                if not value_match:
+                    continue
+
+                value_str = value_match.group(1).replace(",", ".")
+                # Platelet counts may use comma, space, or period thousands
+                # separators (for example, 250,000 or 250.000).
+                if pattern["test_name"] == "Platelet Count":
+                    value_str = re.sub(r"[, .](?=\d{3}$)", "", value_match.group(1))
                 try:
-                    val = float(value_str)
                     extracted.append({
                         "test_name": pattern["test_name"],
-                        "measured_value": val,
+                        "measured_value": float(value_str),
                         "unit": pattern["unit"],
                         "reference_range": pattern["ref_range"],
                         "requires_doctor_verification": True,
                     })
+                    break
                 except ValueError:
                     continue
 

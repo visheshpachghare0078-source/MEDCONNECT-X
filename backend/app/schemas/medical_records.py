@@ -18,7 +18,9 @@ MedicalRecordCategory = Literal[
 class MedicalRecordCreate(BaseModel):
     title: str = Field(min_length=1, max_length=160)
     category: MedicalRecordCategory
-    recorded_on: date
+    # Older mobile builds omit this field. Default those requests to today so
+    # record saving remains compatible while new builds send the report date.
+    recorded_on: date = Field(default_factory=date.today)
     notes: str | None = Field(default=None, max_length=4000)
 
 
