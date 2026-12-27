@@ -138,3 +138,23 @@ def test_analyze_medical_report_endpoint() -> None:
     assert len(data["abnormal_findings"]) == 3
     assert data["confidence"] >= 0.8
     assert "out-of-range" in data["plain_language_summary"].lower()
+    assert len(data["top_findings"]) == 3
+    assert data["top_findings"][0]["status_badge"] in ("🔴 HIGH", "🔴 LOW")
+    assert len(data["doctor_discussion_points"]) >= 1
+
+    # Verify Marathi + explicit critical marker behavior
+    mr_res = client.post(
+        "/api/v1/ai/analyze-medical-report",
+        headers=doctor_headers,
+        json={
+            "title": "Lab Check",
+            "category": "lab_result",
+            "raw_text": "Hemoglobin: 6.1 g/dL (critical)",
+            "locale": "mr",
+        },
+    )
+    assert mr_res.status_code == 200, mr_res.text
+    mr_data = mr_res.json()
+    assert mr_data["locale"] == "mr"
+    assert mr_data["top_findings"][0]["status"] == "critical"
+    assert "CRITICAL" in mr_data["top_findings"][0]["status_badge"]

@@ -396,9 +396,186 @@ _REPORT_SUMMARY_INTRO: dict[str, str] = {
     "mr": "वैद्यकीय अहवालाचा सारांश",
 }
 
+_TEST_PLAIN_INFO: dict[str, dict[str, dict[str, str]]] = {
+    "Hemoglobin": {
+        "en": {
+            "what": "It is a substance in your blood that carries oxygen throughout your body.",
+            "low": "A low level may make you feel tired or weak.",
+            "high": "A high level can happen for several reasons, such as dehydration.",
+            "normal": "It is within the reference range listed in your report.",
+        },
+        "hi": {
+            "what": "यह आपके खून में मौजूद एक तत्व है जो शरीर भर में ऑक्सीजन पहुंचाता है।",
+            "low": "कम स्तर से आपको थकान या कमजोरी महसूस हो सकती है।",
+            "high": "अधिक स्तर कई कारणों से हो सकता है, जैसे पानी की कमी।",
+            "normal": "यह आपकी रिपोर्ट में दी गई सामान्य सीमा के अंदर है।",
+        },
+        "mr": {
+            "what": "हे तुमच्या रक्तातील एक घटक आहे जो शरीरात ऑक्सिजन पोहोचवतो.",
+            "low": "कमी पातळीमुळे थकवा किंवा अशक्तपणा जाणवू शकतो.",
+            "high": "जास्त पातळी अनेक कारणांमुळे होऊ शकते, जसे की शरीरातील पाण्याची कमतरता.",
+            "normal": "हे तुमच्या अहवालातील दिलेल्या संदर्भ मर्यादेत आहे.",
+        },
+    },
+    "Fasting Blood Glucose": {
+        "en": {
+            "what": "It checks how much sugar is in your blood after not eating for several hours.",
+            "low": "A low level may cause shakiness, sweating, or feeling dizzy.",
+            "high": "A high level means your blood sugar is above the usual fasting range.",
+            "normal": "It is within the reference range listed in your report.",
+        },
+        "hi": {
+            "what": "यह कई घंटे बिना खाए रहने के बाद आपके खून में शुगर की मात्रा जांचता है।",
+            "low": "कम स्तर से कंपकंपी, पसीना या चक्कर आ सकते हैं।",
+            "high": "अधिक स्तर का मतलब है कि आपकी ब्लड शुगर सामान्य सीमा से ऊपर है।",
+            "normal": "यह आपकी रिपोर्ट में दी गई सामान्य सीमा के अंदर है।",
+        },
+        "mr": {
+            "what": "काही तास उपाशी राहिल्यानंतर तुमच्या रक्तातील साखरेचे प्रमाण हे तपासते.",
+            "low": "कमी पातळीमुळे थरकाप, घाम येणे किंवा चक्कर येऊ शकते.",
+            "high": "जास्त पातळी म्हणजे तुमची रक्तातील साखर सामान्य मर्यादेपेक्षा जास्त आहे.",
+            "normal": "हे तुमच्या अहवालातील दिलेल्या संदर्भ मर्यादेत आहे.",
+        },
+    },
+    "HbA1c": {
+        "en": {
+            "what": "It shows your average blood sugar level over the past 2 to 3 months.",
+            "low": "A low level is usually worth reviewing with your doctor alongside other tests.",
+            "high": "A high level suggests your average blood sugar has been higher than usual.",
+            "normal": "It is within the reference range listed in your report.",
+        },
+        "hi": {
+            "what": "यह पिछले 2 से 3 महीनों के दौरान आपकी औसत ब्लड शुगर दिखाता है।",
+            "low": "कम स्तर को अन्य जांचों के साथ डॉक्टर से दिखाना उपयोगी है।",
+            "high": "अधिक स्तर बताता है कि पिछले महीनों में आपकी औसत ब्लड शुगर थोड़ी ज्यादा रही है।",
+            "normal": "यह आपकी रिपोर्ट में दी गई सामान्य सीमा के अंदर है।",
+        },
+        "mr": {
+            "what": "हे गेल्या 2 ते 3 महिन्यांतील तुमच्या रक्तातील साखरेची सरासरी पातळी दाखवते.",
+            "low": "कमी पातळी इतर तपासण्यांसोबत डॉक्टरांशी चर्चा करणे उपयुक्त ठरते.",
+            "high": "जास्त पातळी दर्शवते की तुमची सरासरी ब्लड शुगर नेहमीपेक्षा जास्त होती.",
+            "normal": "हे तुमच्या अहवालातील दिलेल्या संदर्भ मर्यादेत आहे.",
+        },
+    },
+    "Platelet Count": {
+        "en": {
+            "what": "Platelets are tiny blood cells that help stop bleeding when you get a cut.",
+            "low": "A low count can make bruising or bleeding happen more easily.",
+            "high": "A high count can happen due to inflammation, recovery from illness, or other factors.",
+            "normal": "It is within the reference range listed in your report.",
+        },
+        "hi": {
+            "what": "प्लेटलेट्स खून की छोटी कोशिकाएं हैं जो चोट लगने पर खून रोकने में मदद करती हैं।",
+            "low": "कम संख्या होने पर नील पड़ना या खून बहना आसानी से हो सकता है।",
+            "high": "अधिक संख्या सूजन, बीमारी से उबरने या अन्य कारणों से हो सकती है।",
+            "normal": "यह आपकी रिपोर्ट में दी गई सामान्य सीमा के अंदर है।",
+        },
+        "mr": {
+            "what": "प्लेटलेट्स या रक्तातील लहान पेशी आहेत ज्या जखम झाल्यावर रक्तस्त्राव थांबवण्यास मदत करतात.",
+            "low": "कमी संख्या असल्यास जखमेतून रक्त येणे किंवा अंगावर निळे डाग सहज पडू शकतात.",
+            "high": "जास्त संख्या सूज, आजारपणातून बरे होणे किंवा इतर कारणांमुळे होऊ शकते.",
+            "normal": "हे तुमच्या अहवालातील दिलेल्या संदर्भ मर्यादेत आहे.",
+        },
+    },
+    "Serum Creatinine": {
+        "en": {
+            "what": "It is a waste product that helps doctors check how well your kidneys are working.",
+            "low": "A low level is often harmless, though your doctor can confirm based on your history.",
+            "high": "A high level can mean your kidneys may need a closer look, or you may be dehydrated.",
+            "normal": "It is within the reference range listed in your report.",
+        },
+        "hi": {
+            "what": "यह एक अपशिष्ट पदार्थ है जो यह जांचने में मदद करता है कि आपकी किडनी कैसे काम कर रही हैं।",
+            "low": "कम स्तर अक्सर सामान्य होता है, फिर भी डॉक्टर आपकी स्थिति के अनुसार इसकी पुष्टि कर सकते हैं।",
+            "high": "अधिक स्तर का मतलब हो सकता है कि किडनी की जांच की जरूरत है या शरीर में पानी कम है।",
+            "normal": "यह आपकी रिपोर्ट में दी गई सामान्य सीमा के अंदर है।",
+        },
+        "mr": {
+            "what": "हा एक टाकाऊ घटक आहे जो तुमच्या किडनी कशा काम करत आहेत हे तपासण्यास मदत करतो.",
+            "low": "कमी पातळी अनेकदा सामान्य असते, तरीही डॉक्टर तुमच्या इतिहासानुसार खात्री करू शकतात.",
+            "high": "जास्त पातळीमुळे किडनीची अधिक तपासणी करणे किंवा पाण्याची कमतरता असण्याची शक्यता असू शकते.",
+            "normal": "हे तुमच्या अहवालातील दिलेल्या संदर्भ मर्यादेत आहे.",
+        },
+    },
+    "Total Cholesterol": {
+        "en": {
+            "what": "It measures the total amount of cholesterol, a fat-like substance, in your blood.",
+            "low": "A low level is usually reviewed together with your overall nutrition and health.",
+            "high": "A high level may matter for heart health over time and is worth discussing.",
+            "normal": "It is within the reference range listed in your report.",
+        },
+        "hi": {
+            "what": "यह आपके खून में कुल कोलेस्ट्रॉल (एक वसा जैसा पदार्थ) की मात्रा मापता है।",
+            "low": "कम स्तर को आपके समग्र पोषण और स्वास्थ्य के साथ देखा जाता है।",
+            "high": "अधिक स्तर समय के साथ हृदय स्वास्थ्य के लिए महत्वपूर्ण हो सकता है।",
+            "normal": "यह आपकी रिपोर्ट में दी गई सामान्य सीमा के अंदर है।",
+        },
+        "mr": {
+            "what": "हे तुमच्या रक्तातील एकूण कोलेस्ट्रॉलचे (चरबीसारखा घटक) प्रमाण मोजते.",
+            "low": "कमी पातळी तुमच्या एकूण पोषण आणि आरोग्यासोबत तपासली जाते.",
+            "high": "जास्त पातळी कालांतराने हृदयाच्या आरोग्यासाठी महत्त्वाची ठरू शकते.",
+            "normal": "हे तुमच्या अहवालातील दिलेल्या संदर्भ मर्यादेत आहे.",
+        },
+    },
+}
+
+_STATUS_BADGES: dict[str, dict[str, str]] = {
+    "en": {
+        "critical": "⚠️ CRITICAL",
+        "high": "🔴 HIGH",
+        "low": "🔴 LOW",
+        "normal": "🟢 NORMAL",
+        "unknown": "⚪ UNCLEAR RANGE",
+    },
+    "hi": {
+        "critical": "⚠️ गंभीर (CRITICAL)",
+        "high": "🔴 अधिक (HIGH)",
+        "low": "🔴 कम (LOW)",
+        "normal": "🟢 सामान्य (NORMAL)",
+        "unknown": "⚪ सीमा स्पष्ट नहीं",
+    },
+    "mr": {
+        "critical": "⚠️ तातडीचे (CRITICAL)",
+        "high": "🔴 जास्त (HIGH)",
+        "low": "🔴 कमी (LOW)",
+        "normal": "🟢 सामान्य (NORMAL)",
+        "unknown": "⚪ मर्यादा स्पष्ट नाही",
+    },
+}
+
+_ADVICE_TEMPLATES: dict[str, dict[str, str]] = {
+    "en": {
+        "discuss": "Please discuss this result with your doctor.",
+        "urgent": "This result is marked critical in the report. Please seek prompt medical help.",
+        "missing_range": "The reference range for this test is missing or unclear in the report, so please confirm it with your lab or doctor.",
+        "generic_what": "This is a lab measurement listed in your report.",
+        "generic_low": "This result is below the reference range listed in the report.",
+        "generic_high": "This result is above the reference range listed in the report.",
+        "generic_normal": "This result is within the reference range listed in the report.",
+    },
+    "hi": {
+        "discuss": "कृपया इस परिणाम के बारे में अपने डॉक्टर से बात करें।",
+        "urgent": "रिपोर्ट में यह परिणाम गंभीर (critical) चिह्नित है। कृपया तुरंत डॉक्टर से संपर्क करें।",
+        "missing_range": "इस जांच की सामान्य सीमा रिपोर्ट में उपलब्ध या स्पष्ट नहीं है, कृपया लैब या डॉक्टर से पुष्टि करें।",
+        "generic_what": "यह आपकी रिपोर्ट में दर्ज एक लैब जांच है।",
+        "generic_low": "यह परिणाम रिपोर्ट में दी गई सीमा से कम है।",
+        "generic_high": "यह परिणाम रिपोर्ट में दी गई सीमा से अधिक है।",
+        "generic_normal": "यह परिणाम रिपोर्ट में दी गई सामान्य सीमा के अंदर है।",
+    },
+    "mr": {
+        "discuss": "कृपया या निकालाबद्दल तुमच्या डॉक्टरांशी चर्चा करा.",
+        "urgent": "अहवालात हा निकाल तातडीचा (critical) म्हणून चिन्हांकित केला आहे. कृपया त्वरित वैद्यकीय मदत घ्या.",
+        "missing_range": "या तपासणीची संदर्भ मर्यादा अहवालात दिलेली नाही किंवा अस्पष्ट आहे; कृपया लॅब किंवा डॉक्टरांकडून खात्री करा.",
+        "generic_what": "ही तुमच्या अहवालातील एक लॅब तपासणी आहे.",
+        "generic_low": "हा निकाल अहवालातील संदर्भ मर्यादेपेक्षा कमी आहे.",
+        "generic_high": "हा निकाल अहवालातील संदर्भ मर्यादेपेक्षा जास्त आहे.",
+        "generic_normal": "हा निकाल अहवालातील संदर्भ मर्यादेत आहे.",
+    },
+}
+
 
 class MedicalReportAnalyzer:
-    """Intelligent analysis and plain-language + clinical summarization of medical reports."""
+    """Friendly plain-language + clinical summarization of medical reports."""
 
     _REFERENCE_BOUNDS: dict[str, tuple[float, float]] = {
         "Hemoglobin": (12.0, 17.5),
@@ -408,6 +585,93 @@ class MedicalReportAnalyzer:
         "Serum Creatinine": (0.6, 1.3),
         "Total Cholesterol": (0.0, 200.0),
     }
+
+    @staticmethod
+    def _parse_reference_range(reference_range: str | None) -> tuple[float | None, float | None]:
+        """Parse a numeric reference range supplied by the lab report."""
+        if not reference_range:
+            return None, None
+        import re
+
+        cleaned = reference_range.replace(",", "").strip()
+        between = re.search(r"(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)", cleaned, re.I)
+        if between:
+            return float(between.group(1)), float(between.group(2))
+        upper = re.search(r"(?:<|<=|≤|under|up\s+to)\s*(\d+(?:\.\d+)?)", cleaned, re.I)
+        if upper:
+            return 0.0, float(upper.group(1))
+        lower = re.search(r"(?:>|>=|≥|above)\s*(\d+(?:\.\d+)?)", cleaned, re.I)
+        if lower:
+            return float(lower.group(1)), None
+        return None, None
+
+    @staticmethod
+    def _is_marked_critical(combined_text: str, marker_name: str) -> bool:
+        """Flag critical ONLY when the report itself marks the test as critical/panic."""
+        import re
+
+        lowered = combined_text.lower()
+        name_lower = marker_name.lower()
+        for line in lowered.splitlines():
+            if name_lower in line and re.search(r"\b(critical|panic)\b", line):
+                return True
+        return False
+
+    @classmethod
+    def _build_explanation(
+        cls,
+        *,
+        marker_name: str,
+        value: float,
+        unit: str,
+        status_flag: str,
+        reference_range: str,
+        reference_source: str,
+        lang: str,
+    ) -> str:
+        info = _TEST_PLAIN_INFO.get(marker_name, {}).get(lang) or _TEST_PLAIN_INFO.get(
+            marker_name, {}
+        ).get("en")
+        advice = _ADVICE_TEMPLATES[lang]
+        what = info["what"] if info else advice["generic_what"]
+
+        if status_flag == "critical":
+            detail = (
+                f"Your {marker_name} is {value} {unit}, which is marked critical in your report."
+                if lang == "en"
+                else f"{marker_name}: {value} {unit}."
+            )
+            return f"{detail} {what} {advice['urgent']}"
+        if status_flag == "low":
+            lead = (
+                f"Your {marker_name} is lower than the reference range ({reference_range})."
+                if lang == "en"
+                else f"{marker_name} ({value} {unit}) — {info['low'] if info else advice['generic_low']}"
+            )
+            effect = info["low"] if info else advice["generic_low"]
+            return (
+                f"{lead} {what} {effect} {advice['discuss']}"
+                if lang == "en"
+                else f"{what} {lead} {advice['discuss']}"
+            )
+        if status_flag == "high":
+            lead = (
+                f"Your {marker_name} is higher than the reference range ({reference_range})."
+                if lang == "en"
+                else f"{marker_name} ({value} {unit}) — {info['high'] if info else advice['generic_high']}"
+            )
+            effect = info["high"] if info else advice["generic_high"]
+            return (
+                f"{lead} {what} {effect} {advice['discuss']}"
+                if lang == "en"
+                else f"{what} {lead} {advice['discuss']}"
+            )
+        if status_flag == "normal":
+            normal_msg = info["normal"] if info else advice["generic_normal"]
+            return f"{what} {normal_msg}"
+        if reference_source == "missing":
+            return f"{what} {advice['missing_range']}"
+        return f"{what} {advice['discuss']}"
 
     @classmethod
     def analyze(
@@ -420,7 +684,7 @@ class MedicalReportAnalyzer:
         attachment_count: int = 0,
         locale: str = "en",
     ) -> dict[str, Any]:
-        """Extract biomarkers, flag abnormal findings, and summarize report for doctor & patient."""
+        """Extract biomarkers, flag findings vs report range, and explain simply in en/hi/mr."""
         combined = "\n".join(
             part.strip()
             for part in (title, notes or "", raw_text or "")
@@ -428,52 +692,123 @@ class MedicalReportAnalyzer:
         )
         biomarkers = ClinicalOCREngine.parse_lab_values(combined)
         intake = NLPEngine.extract_structured_intake(combined)
+        lang = locale if locale in _REPORT_SUMMARY_INTRO else "en"
+        badges = _STATUS_BADGES[lang]
 
         abnormal_findings: list[dict[str, Any]] = []
+        explanations: list[dict[str, Any]] = []
+
         for marker in biomarkers:
             name = marker["test_name"]
             val = float(marker["measured_value"])
-            bounds = cls._REFERENCE_BOUNDS.get(name)
-            status_flag = "normal"
-            if bounds:
-                low, high = bounds
-                if val < low:
-                    status_flag = "low"
-                elif val > high:
-                    status_flag = "high"
+            unit = marker["unit"]
+            report_ref = (marker.get("reference_range") or "").strip()
+
+            low, high = cls._parse_reference_range(report_ref)
+            reference_source = "report" if (low is not None or high is not None) else "missing"
+            if reference_source == "missing":
+                fallback_bounds = cls._REFERENCE_BOUNDS.get(name)
+                if fallback_bounds is not None:
+                    low, high = fallback_bounds
+                    reference_source = "standard_fallback"
+
+            if cls._is_marked_critical(combined, name):
+                status_flag = "critical"
+            elif low is not None and val < low:
+                status_flag = "low"
+            elif high is not None and val > high:
+                status_flag = "high"
+            elif low is not None or high is not None:
+                status_flag = "normal"
+            else:
+                status_flag = "unknown"
+
             marker["status"] = status_flag
-            if status_flag != "normal":
+            marker["status_badge"] = badges[status_flag]
+            marker["reference_source"] = reference_source
+
+            explanation_text = cls._build_explanation(
+                marker_name=name,
+                value=val,
+                unit=unit,
+                status_flag=status_flag,
+                reference_range=report_ref or "not specified in report",
+                reference_source=reference_source,
+                lang=lang,
+            )
+            entry = {
+                "test_name": name,
+                "result": f"{val} {unit}".strip(),
+                "value": val,
+                "unit": unit,
+                "reference_range": report_ref or "Not provided in report",
+                "reference_source": reference_source,
+                "status": status_flag,
+                "status_badge": badges[status_flag],
+                "explanation": explanation_text,
+            }
+            explanations.append(entry)
+
+            if status_flag in ("critical", "low", "high"):
                 abnormal_findings.append(
                     {
                         "marker": name,
                         "value": val,
-                        "unit": marker["unit"],
+                        "unit": unit,
                         "status": status_flag,
-                        "reference_range": marker["reference_range"],
+                        "status_badge": badges[status_flag],
+                        "reference_range": report_ref or "Not provided in report",
+                        "explanation": explanation_text,
                     }
                 )
 
+        # Put critical/abnormal findings first so the most important items appear at the top.
+        severity_order = {"critical": 0, "high": 1, "low": 2, "unknown": 3, "normal": 4}
+        explanations.sort(key=lambda item: severity_order.get(item["status"], 5))
+        abnormal_findings.sort(key=lambda item: severity_order.get(item["status"], 5))
+        top_findings = explanations[:5]
+
         symptom_names = [s.name for s in intake.symptoms]
-        lang = locale if locale in _REPORT_SUMMARY_INTRO else "en"
         intro = _REPORT_SUMMARY_INTRO[lang]
 
         if abnormal_findings:
             flagged_str = ", ".join(
-                f"{f['marker']} ({f['value']} {f['unit']}, {f['status']})"
+                f"{f['marker']} ({f['value']} {f['unit']}, {f['status_badge']})"
                 for f in abnormal_findings
             )
+            has_critical = any(f["status"] == "critical" for f in abnormal_findings)
+            urgent_note = (
+                f" {_ADVICE_TEMPLATES[lang]['urgent']}"
+                if has_critical
+                else ""
+            )
             plain_summary = (
-                f"{intro} for '{title}': {len(biomarkers)} lab marker(s) detected; "
-                f"out-of-range finding(s): {flagged_str}. Please review with your doctor."
+                f"{intro} for '{title}': {len(biomarkers)} test(s) found; "
+                f"out-of-range finding(s): {flagged_str}.{urgent_note} "
+                f"{_ADVICE_TEMPLATES[lang]['discuss']}"
             )
         elif biomarkers:
             plain_summary = (
-                f"{intro} for '{title}': {len(biomarkers)} lab marker(s) parsed within standard reference bounds."
+                f"{intro} for '{title}': {len(biomarkers)} test(s) found within the "
+                "reference range shown on the report."
             )
         else:
             plain_summary = (
-                f"{intro} for '{title}' ({category}): clinical note captured with "
-                f"{attachment_count} attachment(s)."
+                f"{intro} for '{title}' ({category}): no clear numeric lab values were "
+                f"detected ({attachment_count} attachment(s)). Please review the original report "
+                "with your doctor rather than guessing missing details."
+            )
+
+        doctor_discussion_points: list[str] = []
+        if any(f["status"] == "critical" for f in abnormal_findings):
+            doctor_discussion_points.append(_ADVICE_TEMPLATES[lang]["urgent"])
+        for finding in abnormal_findings[:3]:
+            doctor_discussion_points.append(
+                f"Ask your doctor what your {finding['marker']} ({finding['value']} {finding['unit']}, {finding['status']}) means for you and whether a repeat test is needed."
+            )
+        if not doctor_discussion_points and biomarkers:
+            doctor_discussion_points.append(
+                "Ask your doctor if these results look reassuring alongside how you have been feeling."
             )
 
         clinician_bullets = [
@@ -499,11 +834,18 @@ class MedicalReportAnalyzer:
             "confidence": confidence,
             "confidence_is_calibrated": False,
             "plain_language_summary": plain_summary,
+            "top_findings": top_findings,
+            "explanations": explanations,
+            "doctor_discussion_points": doctor_discussion_points,
             "clinician_summary": clinician_bullets,
             "biomarkers": biomarkers,
             "abnormal_findings": abnormal_findings,
             "extracted_symptoms": symptom_names,
             "follow_up_questions": follow_up_questions,
             "requires_doctor_approval": True,
-            "disclaimer": "AI report summary is a decision-support aid and requires clinician verification.",
+            "disclaimer": (
+                "This explanation is for understanding your report only. It is not a medical "
+                "diagnosis and does not recommend medicines or dosages. Always confirm results "
+                "with your doctor."
+            ),
         }

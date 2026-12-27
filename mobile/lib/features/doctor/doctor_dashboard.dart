@@ -1363,6 +1363,12 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                                 appointment['starts_at'] as String,
                               ),
                             ),
+                            if ((appointment['reason'] as String?)?.isNotEmpty ??
+                                false)
+                              Text(
+                                'Reason: ${appointment['reason']}',
+                                style: const TextStyle(fontSize: 12),
+                              ),
                             if (priorityReason != null &&
                                 priorityReason.isNotEmpty)
                               Text(

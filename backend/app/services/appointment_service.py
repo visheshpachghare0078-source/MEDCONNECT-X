@@ -31,6 +31,34 @@ from app.services.notification_service import NotificationService
 
 
 class AppointmentService:
+    _URGENT_REASON_KEYWORDS: tuple[str, ...] = (
+        "chest pain",
+        "shortness of breath",
+        "difficulty breathing",
+        "unconscious",
+        "severe bleeding",
+        "stroke",
+        "heart attack",
+        "seizure",
+        "fainting",
+        "emergency",
+    )
+    _HIGH_REASON_KEYWORDS: tuple[str, ...] = (
+        "high fever",
+        "severe pain",
+        "palpitations",
+        "dizziness",
+        "vomiting",
+        "breathing",
+        "bleeding",
+        "swelling",
+        "infection",
+        "injury",
+        "fever",
+        "pain",
+        "urgent",
+    )
+
     @classmethod
     def create(cls, patient: User, payload: AppointmentCreate) -> AppointmentResponse:
         cls.initialize()
@@ -68,6 +96,9 @@ class AppointmentService:
                 if not fits_published_hours:
                     raise ConflictError("Requested time is outside the doctor's published availability.")
 
+            cleaned_reason = payload.reason.strip() if payload.reason else None
+            if not cleaned_reason:
+                cleaned_reason = None
             appointment = Appointment(
                 id=str(uuid4()),
                 connection_id=connection.id,
@@ -75,6 +106,7 @@ class AppointmentService:
                 doctor_id=connection.doctor_id,
                 starts_at=payload.starts_at,
                 ends_at=payload.ends_at,
+                reason=cleaned_reason,
             )
             AuditService.record(
                 session,
@@ -122,9 +154,18 @@ class AppointmentService:
                     level, score, reason = priority_map.get(
                         item.patient_id, ("normal", 0, None)
                     )
+                    reason_score, reason_label = cls._reason_priority(item.reason)
+                    total_score = min(score + reason_score, 100)
+                    parts = [p for p in (reason_label, reason) if p]
+                    if total_score >= 60:
+                        level = "urgent"
+                    elif total_score >= 25:
+                        level = "high"
+                    else:
+                        level = "normal"
                     item.priority_level = level
-                    item.priority_score = score
-                    item.priority_reason = reason
+                    item.priority_score = total_score
+                    item.priority_reason = " · ".join(parts) if parts else None
                 response.sort(
                     key=lambda item: (
                         0 if item.status in ("pending", "confirmed") else 1,
@@ -392,6 +433,7 @@ class AppointmentService:
             specialty=verification.specialty if verification else "",
             starts_at=AppointmentService._utc(appointment.starts_at),
             ends_at=AppointmentService._utc(appointment.ends_at),
+            reason=appointment.reason,
             status=appointment.status,
             created_at=AppointmentService._utc(appointment.created_at),
             responded_at=AppointmentService._utc_optional(appointment.responded_at),
@@ -439,6 +481,19 @@ class AppointmentService:
         )
         if not fits:
             raise ConflictError("Requested time is outside the doctor's published availability.")
+
+    @classmethod
+    def _reason_priority(cls, reason: str | None) -> tuple[int, str | None]:
+        if not reason:
+            return 0, None
+        lowered = reason.lower()
+        for keyword in cls._URGENT_REASON_KEYWORDS:
+            if keyword in lowered:
+                return 60, f"Reason urgency: {keyword}"
+        for keyword in cls._HIGH_REASON_KEYWORDS:
+            if keyword in lowered:
+                return 25, f"Reason note: {keyword}"
+        return 0, None
 
     @staticmethod
     def _patient_priorities(

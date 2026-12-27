@@ -177,3 +177,51 @@ def test_doctor_appointments_sorted_by_patient_priority() -> None:
     assert items[1]["priority_level"] == "high"
     assert "1 recent abnormal vital" in (items[1]["priority_reason"] or "")
     assert items[2]["priority_level"] == "normal"
+
+
+def test_appointment_reason_contributes_to_doctor_priority() -> None:
+    init_db()
+    doctor_id, doctor_headers = _seed_user("doctor", "Dr. Reason")
+    routine_id, routine_headers = _seed_user("patient", "Routine Patient")
+    fever_id, fever_headers = _seed_user("patient", "Fever Patient")
+    chest_id, chest_headers = _seed_user("patient", "Chest Pain Patient")
+
+    conn_routine = _seed_connection(routine_id, doctor_id)
+    conn_fever = _seed_connection(fever_id, doctor_id)
+    conn_chest = _seed_connection(chest_id, doctor_id)
+
+    base = (datetime.now(timezone.utc) + timedelta(days=4)).replace(
+        minute=0, second=0, microsecond=0
+    )
+
+    for headers, conn, offset_hours, reason in (
+        (routine_headers, conn_routine, 0, "Annual routine checkup"),
+        (fever_headers, conn_fever, 2, "Persistent fever since yesterday"),
+        (chest_headers, conn_chest, 4, "Mild chest pain while walking"),
+    ):
+        res = client.post(
+            "/api/v1/appointments",
+            headers=headers,
+            json={
+                "connection_id": conn,
+                "starts_at": (base + timedelta(hours=offset_hours)).isoformat(),
+                "ends_at": (base + timedelta(hours=offset_hours + 1)).isoformat(),
+                "reason": reason,
+            },
+        )
+        assert res.status_code == 201, res.text
+        assert res.json()["reason"] == reason
+
+    listed = client.get("/api/v1/appointments", headers=doctor_headers)
+    assert listed.status_code == 200, listed.text
+    items = listed.json()
+    assert [item["patient_name"] for item in items] == [
+        "Chest Pain Patient",
+        "Fever Patient",
+        "Routine Patient",
+    ]
+    assert items[0]["priority_level"] == "urgent"
+    assert items[0]["reason"] == "Mild chest pain while walking"
+    assert "chest pain" in (items[0]["priority_reason"] or "").lower()
+    assert items[1]["priority_level"] == "high"
+    assert items[2]["priority_level"] == "normal"

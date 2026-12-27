@@ -465,6 +465,53 @@ class _PatientDashboardState extends State<PatientDashboard>
       _showMessage('Choose a future appointment time.', isError: true);
       return;
     }
+
+    final reasonController = TextEditingController();
+    final doctorName = (connection['doctor_name'] as String?) ?? 'Doctor';
+    final confirmedReason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirm appointment'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Request a visit with $doctorName on '
+              '${formatAppointmentTime(selectedSlot.toUtc().toIso8601String())}.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('appointment-reason-field'),
+              controller: reasonController,
+              maxLines: 3,
+              minLines: 2,
+              maxLength: 500,
+              decoration: const InputDecoration(
+                labelText: 'Reason for visit (optional)',
+                hintText: 'Briefly describe your symptoms or reason…',
+                border: OutlineInputBorder(),
+                alignLabelWithHint: true,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, reasonController.text.trim()),
+            child: const Text('Request appointment'),
+          ),
+        ],
+      ),
+    );
+    reasonController.dispose();
+    if (!mounted || confirmedReason == null) return;
+
     setState(() => _busyId = connectionId);
     try {
       await widget.api.post(
@@ -477,6 +524,7 @@ class _PatientDashboardState extends State<PatientDashboard>
               .add(const Duration(minutes: durationMinutes))
               .toUtc()
               .toIso8601String(),
+          if (confirmedReason.isNotEmpty) 'reason': confirmedReason,
         },
       );
       if (mounted) _showMessage('Appointment request sent.');

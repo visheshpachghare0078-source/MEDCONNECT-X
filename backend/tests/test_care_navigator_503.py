@@ -223,3 +223,36 @@ def test_care_navigator_preserves_clinical_safety_redirect(monkeypatch) -> None:
     assert res.status_code == 200, res.text
     assert "can’t assess symptoms" in res.json()["answer"]
     assert res.json()["sources"] == []
+
+
+def test_care_navigator_answers_general_questions_when_llm_configured(monkeypatch) -> None:
+    class FakeCompletions:
+        async def create(self, **kwargs):
+            return _fake_completion(
+                '{"answer": "I cannot check live weather directly, try a weather app."}'
+            )
+
+    class FakeAsyncOpenAI:
+        def __init__(self, **kwargs) -> None:
+            self.chat = SimpleNamespace(completions=FakeCompletions())
+
+    monkeypatch.setattr(openai, "AsyncOpenAI", FakeAsyncOpenAI)
+    monkeypatch.setattr(clinical_intelligence.settings, "care_navigator_enabled", True)
+
+    test_llm = LLMClient(
+        api_key="secret-gemini-key",
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+        enabled=True,
+        max_retries=0,
+        backoff_base_seconds=0.0,
+    )
+    monkeypatch.setattr(clinical_intelligence, "care_navigator_llm_client", test_llm)
+
+    res = client.post(
+        "/api/v1/ai/care-navigator/chat",
+        headers=_patient_headers(),
+        json={"message": "what is the weather today", "history": []},
+    )
+    assert res.status_code == 200, res.text
+    assert "cannot check live weather" in res.json()["answer"].lower()
+    assert res.json()["sources"] == []

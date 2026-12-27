@@ -32,6 +32,8 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
   Uint8List? _selectedBytes;
   String? _mimeType;
   List<Map<String, dynamic>> _detectedMetrics = [];
+  Map<String, dynamic>? _explanation;
+  String _locale = 'en';
   String? _textSnippet;
 
   Future<void> _pickImage() async {
@@ -73,6 +75,7 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
         _selectedFileName = file.name;
         _mimeType = mime;
         _detectedMetrics = [];
+        _explanation = null;
         _textSnippet = null;
       });
     } catch (e) {
@@ -93,7 +96,7 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
 
     try {
       final res = await widget.api.postMultipart(
-        path: 'ocr/analyze-lab-report',
+        path: 'ocr/analyze-lab-report?locale=$_locale',
         token: widget.token,
         bytes: _selectedBytes!,
         filename: _selectedFileName!,
@@ -103,6 +106,9 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
       if (res is Map<String, dynamic>) {
         setState(() {
           _textSnippet = res['extracted_text_snippet'] as String?;
+          final exp = res['explanation'];
+          _explanation =
+              exp is Map ? Map<String, dynamic>.from(exp) : null;
           final metrics = res['detected_lab_metrics'];
           if (metrics is List) {
             _detectedMetrics = metrics
@@ -215,10 +221,29 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
               const Divider(),
               const SizedBox(height: 10),
               const Text(
-                'Upload an image of a laboratory report (blood test, pathology, biochemistry). Computer Vision & OCR will extract structured clinical values.',
+                'Upload an image of a laboratory report (blood test, pathology, biochemistry). Computer Vision & OCR will extract values and explain them in simple language.',
                 style: TextStyle(fontSize: 13, color: Colors.grey),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final option in const [
+                    ('en', 'English'),
+                    ('hi', 'हिन्दी'),
+                    ('mr', 'मराठी'),
+                  ])
+                    ChoiceChip(
+                      label: Text(option.$2),
+                      selected: _locale == option.$1,
+                      onSelected: _scanning
+                          ? null
+                          : (_) => setState(() => _locale = option.$1),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
               OutlinedButton.icon(
                 onPressed: _scanning ? null : _pickImage,
                 icon: const Icon(Icons.upload_file),
@@ -292,6 +317,90 @@ class _LabReportOcrModalState extends State<LabReportOcrModal> {
                     ),
                   ),
                 ),
+              ],
+              if (_explanation != null) ...[
+                const SizedBox(height: 18),
+                const Text(
+                  'Simple Report Explanation',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  (_explanation!['plain_language_summary'] ?? '').toString(),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                if ((_explanation!['top_findings'] as List?)?.isNotEmpty ??
+                    false) ...[
+                  const SizedBox(height: 10),
+                  ...(_explanation!['top_findings'] as List).map((item) {
+                    final m = item as Map;
+                    final status = (m['status'] ?? 'unknown').toString();
+                    final badge = (m['status_badge'] ?? status).toString();
+                    final color = switch (status) {
+                      'critical' => Colors.amber.shade700,
+                      'high' || 'low' => Colors.redAccent,
+                      'normal' => Colors.green.shade600,
+                      _ => Colors.blueGrey,
+                    };
+                    return Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: color.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${m['test_name']}: ${m['result'] ?? '${m['value']} ${m['unit']}'}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '$badge · Ref: ${m['reference_range']}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: color,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            (m['explanation'] ?? '').toString(),
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+                if ((_explanation!['doctor_discussion_points'] as List?)
+                        ?.isNotEmpty ??
+                    false) ...[
+                  const SizedBox(height: 6),
+                  const Text(
+                    'What to Discuss With Your Doctor',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  const SizedBox(height: 4),
+                  ...(_explanation!['doctor_discussion_points'] as List).map(
+                    (point) => Text(
+                      '• $point',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
               ],
               if (_detectedMetrics.isNotEmpty) ...[
                 const SizedBox(height: 20),

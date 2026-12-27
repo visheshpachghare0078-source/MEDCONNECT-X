@@ -196,75 +196,125 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
     );
   }
 
-  Future<void> _analyzeReport() async {
+  Future<void> _analyzeReport({String locale = 'en'}) async {
     if (_analyzingReport) return;
     setState(() => _analyzingReport = true);
     try {
       final res = await widget.api.post(
         'ai/analyze-medical-report',
         token: widget.token,
-        body: {'record_id': widget.record['id']},
+        body: {'record_id': widget.record['id'], 'locale': locale},
       );
       if (!mounted || res is! Map) return;
       final data = Map<String, dynamic>.from(res);
       final summary = (data['plain_language_summary'] ?? '').toString();
-      final abnormal = (data['abnormal_findings'] as List? ?? []);
-      final biomarkers = (data['biomarkers'] as List? ?? []);
+      final topFindings = (data['top_findings'] as List? ?? []);
+      final discussionPoints =
+          (data['doctor_discussion_points'] as List? ?? []);
       final followUps = (data['follow_up_questions'] as List? ?? []);
 
+      Color statusColor(String status) => switch (status) {
+        'critical' => Colors.amber.shade700,
+        'high' || 'low' => Colors.redAccent,
+        'normal' => Colors.green.shade600,
+        _ => Colors.blueGrey,
+      };
+
+      String? nextLocale;
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('AI Medical Report Summary'),
+          title: const Text('Report Explanation'),
           content: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Chip(
-                  label: Text('Review values against the original report'),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final option in const [
+                      ('en', 'English'),
+                      ('hi', 'हिन्दी'),
+                      ('mr', 'मराठी'),
+                    ])
+                      ChoiceChip(
+                        label: Text(option.$2),
+                        selected: locale == option.$1,
+                        onSelected: (_) {
+                          if (option.$1 == locale) return;
+                          nextLocale = option.$1;
+                          Navigator.of(ctx).pop();
+                        },
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Text(
                   summary,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                if (abnormal.isNotEmpty) ...[
+                if (topFindings.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   const Text(
-                    'Out-of-Range Findings',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                      color: Colors.redAccent,
-                    ),
+                    'Most Important Findings',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
-                  const SizedBox(height: 4),
-                  ...abnormal.map((item) {
+                  const SizedBox(height: 6),
+                  ...topFindings.map((item) {
                     final m = item as Map;
-                    return Text(
-                      '• ${m['marker']}: ${m['value']} ${m['unit']} (${m['status']})',
+                    final status = (m['status'] ?? 'unknown').toString();
+                    final badge = (m['status_badge'] ?? status).toString();
+                    final color = statusColor(status);
+                    return Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: color.withValues(alpha: 0.5)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${m['test_name']}: ${m['result'] ?? '${m['value']} ${m['unit']}'}',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '$badge · Ref: ${m['reference_range']}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: color,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            (m['explanation'] ?? '').toString(),
+                            style: const TextStyle(fontSize: 12.5),
+                          ),
+                        ],
+                      ),
                     );
                   }),
                 ],
-                if (biomarkers.isNotEmpty) ...[
-                  const SizedBox(height: 12),
+                if (discussionPoints.isNotEmpty) ...[
+                  const SizedBox(height: 8),
                   const Text(
-                    'Extracted Biomarkers',
+                    'What to Discuss With Your Doctor',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   const SizedBox(height: 4),
-                  ...biomarkers.map((item) {
-                    final m = item as Map;
-                    return Text(
-                      '• ${m['test_name']}: ${m['measured_value']} ${m['unit']} (Ref: ${m['reference_range']})',
-                    );
-                  }),
+                  ...discussionPoints.map((q) => Text('• $q')),
                 ],
                 if (followUps.isNotEmpty) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   const Text(
-                    'Suggested Follow-Up Questions',
+                    'Helpful Follow-Up Questions',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   const SizedBox(height: 4),
@@ -287,6 +337,11 @@ class MedicalRecordCardState extends State<MedicalRecordCard> {
           ],
         ),
       );
+      if (mounted && nextLocale != null) {
+        setState(() => _analyzingReport = false);
+        await _analyzeReport(locale: nextLocale!);
+        return;
+      }
     } on ApiException catch (error) {
       if (mounted) _showDocumentMessage(error.message, isError: true);
     } catch (_) {

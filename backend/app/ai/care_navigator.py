@@ -113,14 +113,17 @@ CARE_GUIDES = (
         key="records",
         title="Health records and documents",
         content=(
-            "Open Records to view your health records and add a record. The app's record "
-            "and document controls determine what can be shared with a connected doctor. "
-            "Do not send medical details or document contents in this assistant chat."
+            "Open Records to view your health records, add a record, or use the lab "
+            "report OCR scanner to read structured values from a report image. The "
+            "app's record and document controls determine what can be shared with a "
+            "connected doctor. Do not send medical details or document contents in "
+            "this assistant chat."
         ),
         keywords=frozenset(
             {
                 "record", "records", "document", "documents", "file", "files", "upload",
-                "share", "sharing", "lab", "report", "prescription",
+                "share", "sharing", "lab", "report", "prescription", "ocr", "scan",
+                "scanner", "camera", "image", "photo",
             }
         ),
         action_tab="records",

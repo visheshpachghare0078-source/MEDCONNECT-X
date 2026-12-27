@@ -13,6 +13,7 @@ class AppointmentCreate(BaseModel):
     connection_id: str = Field(min_length=1, max_length=64)
     starts_at: datetime
     ends_at: datetime
+    reason: str | None = Field(default=None, max_length=500)
 
     @field_validator("starts_at", "ends_at")
     @classmethod
@@ -72,6 +73,7 @@ class AppointmentResponse(BaseModel):
     specialty: str
     starts_at: datetime
     ends_at: datetime
+    reason: str | None = None
     status: AppointmentStatus
     created_at: datetime
     responded_at: datetime | None = None
