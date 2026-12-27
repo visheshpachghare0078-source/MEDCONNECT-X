@@ -18,7 +18,7 @@ httpx
 
 # AI / ML layer
 openai>=1.0.0
-chromadb>=0.3.0
+chromadb>=1.5.9
 sentence-transformers>=2.0.0
 xgboost>=1.7.0
 pandas>=1.5.0
