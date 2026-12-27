@@ -171,7 +171,10 @@ class _MedicalTimelineModalState extends State<MedicalTimelineModal> {
                     final timestamp = item['timestamp'] as String? ?? '';
                     final severity = item['severity'] as String? ?? 'normal';
                     final value = item['value'] as String?;
-                    final notes = item['notes'] as String? ?? item['doctor_notes'] as String?;
+                    final rawNotes = item['notes'] as String? ?? item['doctor_notes'] as String?;
+                    final notes = rawNotes
+                        ?.replaceAll(RegExp(r'\bsmartwatch\s*', caseSensitive: false), '')
+                        .trim();
 
                     return Container(
                       decoration: BoxDecoration(

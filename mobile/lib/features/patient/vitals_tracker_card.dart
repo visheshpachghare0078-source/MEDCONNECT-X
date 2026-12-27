@@ -25,7 +25,6 @@ class VitalsTrackerCard extends StatefulWidget {
 class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
   List<Map<String, dynamic>> _vitals = [];
   bool _loading = false;
-  bool _syncingWearable = false;
   bool _loadingInsights = false;
   bool _liveMonitoring = false;
   Timer? _liveTimer;
@@ -80,37 +79,6 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
       if (mounted) setState(() => _error = 'Unable to load vitals');
     } finally {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _syncWearable() async {
-    setState(() => _syncingWearable = true);
-    try {
-      await widget.api.post(
-        'patients/vitals/wearable-sync',
-        token: widget.token,
-        body: {
-          'device_name': 'Smartwatch Sync',
-          'readings': [
-            {'vital_type': 'heart_rate', 'value': 76.0, 'unit': 'bpm'},
-            {'vital_type': 'spo2', 'value': 98.0, 'unit': '%'},
-            {'vital_type': 'steps', 'value': 6420.0, 'unit': 'steps'},
-          ],
-        },
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Wearable readings synced.')),
-        );
-      }
-      await _loadVitals();
-    } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    } finally {
-      if (mounted) setState(() => _syncingWearable = false);
     }
   }
 
@@ -541,11 +509,6 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              OutlinedButton.icon(
-                onPressed: _syncingWearable ? null : _syncWearable,
-                icon: const Icon(Icons.watch_outlined, size: 16),
-                label: Text(_syncingWearable ? 'Syncing…' : 'Sync Wearable'),
-              ),
               OutlinedButton.icon(
                 onPressed: _toggleLiveMonitoring,
                 icon: Icon(

@@ -49,7 +49,6 @@ def test_wearable_sync_and_preventive_insights() -> None:
         "/api/v1/patients/vitals/wearable-sync",
         headers=patient_headers,
         json={
-            "device_name": "Apple Watch Series 10",
             "readings": [
                 {"vital_type": "heart_rate", "value": 74.0, "unit": "bpm"},
                 {"vital_type": "bp_systolic", "value": 152.0, "unit": "mmHg"},

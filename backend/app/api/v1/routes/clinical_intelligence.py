@@ -846,7 +846,6 @@ class WearableReadingItem(BaseModel):
 
 
 class WearableSyncRequest(BaseModel):
-    device_name: str = Field(default="Wearable Monitor", min_length=2, max_length=120)
     readings: list[WearableReadingItem] = Field(min_length=1, max_length=30)
 
 
@@ -898,7 +897,6 @@ def sync_wearable_vitals(
                 unit=item.unit,
                 recorded_at=now,
                 is_abnormal=is_abnormal,
-                notes=f"Synced from {payload.device_name}",
             )
             session.add(vital)
             synced_count += 1
@@ -911,7 +909,7 @@ def sync_wearable_vitals(
                         patient_id=current_user.id,
                         alert_type="wearable_vital_range",
                         severity=safety_alert["severity"],
-                        title=f"{payload.device_name}: {safety_alert['title']}",
+                        title=safety_alert["title"],
                         description=safety_alert["description"],
                         supporting_data_json=json.dumps(safety_alert),
                         created_at=now,
@@ -921,7 +919,6 @@ def sync_wearable_vitals(
 
     return {
         "patient_id": current_user.id,
-        "device_name": payload.device_name,
         "synced_count": synced_count,
         "alerts_triggered": alerts_triggered,
         "synced_at": now.isoformat(),
