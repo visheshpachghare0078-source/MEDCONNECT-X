@@ -350,3 +350,29 @@ def test_model_license_review_gate_is_required(monkeypatch) -> None:
     )
     assert response.status_code == 503
     assert "model-weight terms" in response.json()["detail"]
+
+
+def test_production_blocks_xray_screening() -> None:
+    import pytest
+    from pydantic import ValidationError
+    from app.core.config import Settings
+
+    with pytest.raises(ValidationError, match="cannot be enabled in production"):
+        Settings(
+            environment="production",
+            jwt_secret="x" * 48,
+            mfa_encryption_key="a" * 44,
+            xray_screening_enabled=True,
+        )
+
+
+def test_render_blueprint_keeps_xray_and_scanning_safely_disabled() -> None:
+    from pathlib import Path
+
+    blueprint = (Path(__file__).parents[2] / "render.yaml").read_text(encoding="utf-8")
+    assert 'key: ENVIRONMENT\n        value: staging' in blueprint
+    assert 'key: MEDICAL_DOCUMENT_SCAN_ENABLED\n        value: "false"' in blueprint
+    assert 'key: XRAY_SCREENING_ENABLED\n        value: "false"' in blueprint
+    assert 'key: XRAY_SCREENING_MODEL_LICENSE_ACKNOWLEDGED\n        value: "false"' in blueprint
+    assert 'key: XRAY_SCREENING_RETENTION_DAYS\n        value: "0"' in blueprint
+    assert "value: clamav" not in blueprint.lower()

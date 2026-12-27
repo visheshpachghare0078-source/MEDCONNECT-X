@@ -100,6 +100,43 @@ records when the study was stored, while `analyzed_at` records when the model
 attempt finished, including failed attempts. Rate limits apply to upload and
 image-link creation.
 
+## Render staging prerequisites
+
+`render.yaml` declares safe disabled defaults for `medconnect-x-staging-api`
+while keeping `ENVIRONMENT=staging`:
+
+- `XRAY_SCREENING_ENABLED=false`
+- `XRAY_SCREENING_MODEL_LICENSE_ACKNOWLEDGED=false`
+- `XRAY_SCREENING_RETENTION_DAYS=0`
+- `MEDICAL_DOCUMENT_SCAN_ENABLED=false`
+
+Do **not** enable X-ray screening on Render until all of the following are
+completed outside this repo:
+
+1. **Pretrained-weight license review:** Confirm usage/redistribution terms for
+   `densenet121-res224-all` and its underlying datasets before setting
+   `XRAY_SCREENING_MODEL_LICENSE_ACKNOWLEDGED=true`.
+2. **Real-model smoke test in Python 3.12:** Build and run the Docker image in
+   a runtime with enough RAM for CPU PyTorch/TorchXRayVision inference (Render's
+   `free` plan is not sufficient for TorchXRayVision weights or ClamAV).
+3. **Fail-closed malware scanner:** Render does not provide a default `clamav`
+   hostname, and `free` web services cannot run a private ClamAV daemon.
+   Configure one of the two supported modes in [medical_document_scanner.py](../../backend/app/services/medical_document_scanner.py):
+   - **Private-network TCP (`INSTREAM`):** Deploy a private ClamAV service on
+     a paid Render plan and set `MEDICAL_DOCUMENT_SCAN_ENABLED=true`,
+     `MEDICAL_DOCUMENT_SCANNER_HOST` (private internal address), and
+     `MEDICAL_DOCUMENT_SCANNER_PORT=3310`.
+   - **Authenticated HTTPS wrapper:** Host an external HTTPS scanner exposing
+     `GET /health` (`204`) and `POST /scan` (`204` clean / `422` malware) and
+     set `MEDICAL_DOCUMENT_SCAN_ENABLED=true`, `MEDICAL_DOCUMENT_SCANNER_URL`
+     (`https://...`), and `MEDICAL_DOCUMENT_SCANNER_TOKEN`.
+4. **Private storage and retention:** Confirm `SUPABASE_URL`,
+   `SUPABASE_SERVICE_ROLE_KEY`, and private bucket `MEDICAL_DOCUMENTS_BUCKET`,
+   set a reviewed positive `XRAY_SCREENING_RETENTION_DAYS`, and schedule
+   `python -m app.cli purge-expired-medical-documents --limit 100`.
+5. **Production remains blocked:** `Settings` rejects
+   `XRAY_SCREENING_ENABLED=true` whenever `ENVIRONMENT=production`.
+
 ## Local setup and demo
 
 The backend image uses Python 3.12 and installs CPU PyTorch/TorchVision in

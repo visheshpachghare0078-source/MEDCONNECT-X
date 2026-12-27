@@ -43,12 +43,27 @@ services:
       - key: MEDICAL_DOCUMENT_RETENTION_DAYS
         value: "30"
       # Staging only: enable scanning and configure ClamAV before real documents.
+      # Supported modes: private-network TCP (HOST/PORT) or HTTPS wrapper (URL/TOKEN).
       - key: MEDICAL_DOCUMENT_SCAN_ENABLED
         value: "false"
       - key: MEDICAL_DOCUMENT_SCANNER_HOST
         sync: false
       - key: MEDICAL_DOCUMENT_SCANNER_PORT
         value: "3310"
+      - key: MEDICAL_DOCUMENT_SCANNER_URL
+        sync: false
+      - key: MEDICAL_DOCUMENT_SCANNER_TOKEN
+        sync: false
+      # Experimental chest X-ray screening: MUST stay disabled until the
+      # pretrained-weight license is reviewed, Python 3.12 real-model inference
+      # is smoke-tested, private Supabase storage and fail-closed ClamAV scanning
+      # are configured, and a positive retention period is approved.
+      - key: XRAY_SCREENING_ENABLED
+        value: "false"
+      - key: XRAY_SCREENING_MODEL_LICENSE_ACKNOWLEDGED
+        value: "false"
+      - key: XRAY_SCREENING_RETENTION_DAYS
+        value: "0"
       - key: LLM_API_KEY
         sync: false
       - key: LLM_BASE_URL
