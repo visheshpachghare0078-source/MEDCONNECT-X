@@ -6,6 +6,39 @@ Own cross-app integration, a truthful view of runtime AI/ML status, test/demo
 setup, and the final presentation. Keep the React admin portal optional in the
 live story unless a local admin account is already provisioned.
 
+## Recommended hackathon story
+
+**One-line pitch:** MEDCONNECT-X gives patients and verified clinicians one
+consent-aware place to coordinate appointments and carry care context forward.
+It is a prototype, not a clinical decision system.
+
+Use one continuous, two-minute patient-to-doctor story:
+
+1. **0:00–0:20 — The problem:** fragmented records and follow-up make it hard
+   for patients and clinicians to keep context together.
+2. **0:20–0:50 — Patient:** show a verified doctor profile and request an
+   appointment using a synthetic account.
+3. **0:50–1:25 — Doctor:** switch to the prepared clinician account, confirm
+   the request, and review a patient-shared synthetic record through the
+   authorized connection.
+4. **1:25–1:45 — Continuity:** show the patient the appointment and a
+   clinician-reviewed visit summary, if this path has passed the full rehearsal.
+5. **1:45–2:00 — Trust and limits:** state that the demo uses synthetic data;
+   the Care Navigator is for app-help questions, not clinical advice.
+
+Pre-seed the accepted synthetic connection and record so setup does not consume
+the demo. Only show actions that have passed a clean-start rehearsal. If visit
+summaries or an external integration are not reliable, omit that step rather
+than imply it succeeded; keep a short backup recording for staging failures.
+Do not add a separate feature tour.
+
+Before making impact claims, ask a few intended users to complete the same
+patient-to-doctor task. Record the number of participants, task completion,
+time, and observed blockers. Report the sample size and results as exploratory;
+if no user test was completed, say impact has not yet been measured. Do not
+present synthetic model evaluation as clinical accuracy or user-impact
+evidence.
+
 ## Existing code to start from
 
 - `admin/src/features/analytics/AIAnalyticsPanel.tsx` — aggregate telemetry
@@ -29,10 +62,8 @@ live story unless a local admin account is already provisioned.
 3. Prepare synthetic patient/doctor accounts with an accepted connection and
    one patient-owned Smart Intake record. The doctor must access it only
    through the existing authorization flow.
-4. Run the end-to-end demo and record blockers:
-   patient uses Care Navigator → patient submits Smart Intake → patient saves
-   the record → doctor reviews it after connection acceptance → appointment or
-   follow-up is visible.
+4. Rehearse the patient-to-doctor story above and record blockers. Keep the
+   Care Navigator optional; show it only if its app-help fallback is reliable.
 5. Verify admin build/tests and AI telemetry only if time and a provisioned
    admin account permit. Do not spend the core demo window configuring MFA.
 6. Prepare one clear and one uncertain app-help prompt, an error/fallback

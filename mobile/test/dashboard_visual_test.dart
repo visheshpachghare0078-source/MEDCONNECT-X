@@ -55,6 +55,8 @@ void main() {
       expect(find.text('60 min visit'), findsOneWidget);
       await tester.tap(find.text('Select').first);
       await tester.pumpAndSettle();
+      expect(find.text('Confirm appointment'), findsOneWidget);
+      await tester.tap(find.text('Request appointment'));
       await tester.pumpAndSettle();
 
       expect(api.postedPaths, contains('appointments'));
@@ -141,21 +143,22 @@ void main() {
   });
 }
 
-Widget _dashboard(_SyntheticPatientApi api, {int initialTab = 0}) => MaterialApp(
-  theme: buildMedConnectTheme(brightness: Brightness.light),
-  home: PatientDashboard(
-    api: api,
-    token: 'synthetic-token',
-    user: const {
-      'id': 'synthetic-patient-id',
-      'full_name': 'Synthetic Patient',
-      'role': 'patient',
-    },
-    initialTab: initialTab,
-    onSignOut: () {},
-    onPreferencesChanged: (_) {},
-  ),
-);
+Widget _dashboard(_SyntheticPatientApi api, {int initialTab = 0}) =>
+    MaterialApp(
+      theme: buildMedConnectTheme(brightness: Brightness.light),
+      home: PatientDashboard(
+        api: api,
+        token: 'synthetic-token',
+        user: const {
+          'id': 'synthetic-patient-id',
+          'full_name': 'Synthetic Patient',
+          'role': 'patient',
+        },
+        initialTab: initialTab,
+        onSignOut: () {},
+        onPreferencesChanged: (_) {},
+      ),
+    );
 
 class _SyntheticPatientApi extends MedConnectApi {
   _SyntheticPatientApi({this.includeConnection = false})
@@ -199,8 +202,13 @@ class _SyntheticPatientApi extends MedConnectApi {
       ];
     }
     if (path.startsWith('doctors/') && path.endsWith('/availability')) {
-      final date = query!['from_date'] as String;
-      final start = DateTime.parse('${date}T10:00:00').toUtc();
+      final fromDate = DateTime.parse(query!['from_date'] as String);
+      final start = DateTime(
+        fromDate.year,
+        fromDate.month,
+        fromDate.day + 1,
+        10,
+      ).toUtc();
       return [
         {'starts_at': start.toIso8601String()},
       ];

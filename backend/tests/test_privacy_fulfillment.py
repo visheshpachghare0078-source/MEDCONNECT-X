@@ -114,6 +114,7 @@ def test_user_can_download_export_after_fulfilment() -> None:
     body = export.json()
     assert body["user_id"] == patient_id
     assert "profile" in body
+    assert "xray_studies" in body
     assert "medical_records" in body
     assert "prescriptions" in body
     assert "appointments" in body

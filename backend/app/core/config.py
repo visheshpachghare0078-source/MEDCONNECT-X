@@ -51,6 +51,12 @@ class Settings(BaseSettings):
     ai_features_enabled: bool = False
     care_navigator_enabled: bool = False
     care_navigator_intent_model_enabled: bool = False
+    xray_screening_enabled: bool = False
+    xray_screening_model_license_acknowledged: bool = False
+    xray_screening_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=20 * 1024 * 1024)
+    xray_screening_retention_days: int = Field(default=0, ge=0, le=36500)
+    xray_screening_upload_user_rate_limit: int = Field(default=5, ge=1, le=100)
+    xray_screening_upload_user_rate_window_seconds: int = Field(default=3600, ge=60, le=86400)
     llm_timeout_seconds: int = Field(default=30, ge=1, le=120)
     llm_max_input_chars: int = Field(default=12000, ge=100, le=100000)
     llm_user_rate_limit: int = Field(default=10, ge=1, le=100)
@@ -106,6 +112,8 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def ensure_jwt_secret(self) -> "Settings":
         """Use an ephemeral key for local development and require configured keys elsewhere."""
+        if self.environment.lower() == "production" and self.xray_screening_enabled:
+            raise ValueError("Experimental X-ray screening cannot be enabled in production.")
         if not self.jwt_secret:
             if self.environment.lower() == "development":
                 self.jwt_secret = secrets.token_urlsafe(48)

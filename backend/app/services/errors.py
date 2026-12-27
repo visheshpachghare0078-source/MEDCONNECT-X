@@ -39,3 +39,15 @@ class MedicalDocumentMalwareDetectedError(Exception):
 
 class MedicalDocumentPurgeIncompleteError(MedicalDocumentStorageError):
     """Raised when a bounded cleanup leaves failed storage objects for retry."""
+
+
+class InvalidXrayImageError(Exception):
+    """Raised when an uploaded chest X-ray is not processable."""
+
+
+class XrayModelUnavailableError(Exception):
+    """Raised when the configured pretrained screening model cannot be loaded."""
+
+
+class XrayScreeningDisabledError(Exception):
+    """Raised when the research-only screening feature is disabled."""

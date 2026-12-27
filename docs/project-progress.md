@@ -3,26 +3,44 @@
 **Historical snapshot:** 2026-10-21
 **Target:** Complete at least 95% of the secure startup pilot scope.
 
-## Production-candidate reassessment (2026-11-05)
+## Previous production-candidate reassessment (2026-11-05)
 
 The scorecard below is a historical feature-delivery checklist. Its score does
-not mean the product is production-ready. Current local evidence: backend tests
-80 passed; Flutter tests 28 passed and analyzer clean; admin tests/build passed;
-OpenAPI snapshot check passed after regeneration; and a disposable SQLite
-database upgraded through Alembic `0019_clinical_intelligence`. Public staging
-health and readiness returned HTTP 200, with readiness reporting the database
-connected. These checks do not establish the currently deployed migration
-revision or verify external integrations.
+not mean the product is production-ready. The November assessment recorded 80
+backend tests passed; 28 Flutter tests passed with a clean analyzer; admin
+tests/build passed; an OpenAPI snapshot check passed after regeneration; and a
+disposable SQLite database upgraded through Alembic
+`0019_clinical_intelligence`. Public staging health and readiness returned HTTP
+200, with readiness reporting the database connected. Those dated checks did
+not establish the currently deployed migration revision or verify external
+integrations.
 
-Production remains **NO-GO** until the following are evidenced: hosted staging
-revision `0019`, isolated hosted backup restore and approved RPO/RTO, production
-environment and owner approval, a unique app ID and production signing key,
-rotation of the previously exposed ZEGOCLOUD App Sign, Firebase delivery and
-reminder-worker setup, private document storage and malware-scanner operation
-if documents are enabled, and successful two-phone video and push tests using
-synthetic accounts. AI, deep-learning inference, and doctor-discovery ranking
-remain disabled by default. See `docs/operations/release-and-rollback.md` for
-operator evidence requirements.
+At that assessment, production was **NO-GO** until the following were
+evidenced: hosted staging revision `0019`, isolated hosted backup restore and
+approved RPO/RTO, production environment and owner approval, a unique app ID
+and production signing key, rotation of the previously exposed ZEGOCLOUD App
+Sign, Firebase delivery and reminder-worker setup, private document storage
+and malware-scanner operation if documents are enabled, and successful
+two-phone video and push tests using synthetic accounts. AI, deep-learning
+inference, and doctor-discovery ranking were documented as disabled by default.
+This repository check does not re-verify those hosted or provider gates. See
+`docs/operations/release-and-rollback.md` for operator evidence requirements.
+
+## Current verification (2026-12-28)
+
+- Backend and end-to-end tests: **108 passed** (two FastAPI/Starlette
+  deprecation warnings).
+- Flutter: **39 tests passed** and `flutter analyze` reported no issues.
+- Admin: **3 tests passed** and the production build succeeded.
+- OpenAPI snapshot check: **passed** after regeneration; the regenerated
+  contract includes the optional OCR `locale` query parameter.
+- Staging liveness and readiness endpoints returned `ok`; readiness reported
+  the database connected.
+
+These checks do not verify complete hosted workflows, external integration
+delivery, clinical validity, or production readiness. In particular, the
+staging health response does not establish that video, push, email, document
+scanning, or reminder delivery works.
 
 ## How the score works
 

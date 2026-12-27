@@ -13,6 +13,7 @@ from app.db.session import SessionLocal, init_db
 from app.models.care_connection import CareConnection
 from app.models.medical_record import MedicalRecord
 from app.models.medical_record_document import MedicalRecordDocument
+from app.models.xray_study import XrayStudy
 from app.models.user import User
 from app.schemas.medical_documents import (
     MedicalRecordDocumentLinkResponse,
@@ -237,6 +238,26 @@ class MedicalDocumentService:
                     continue
                 session.delete(document)
                 removed += 1
+            remaining = limit - len(candidates)
+            if remaining > 0:
+                expired_studies = (
+                    session.query(XrayStudy)
+                    .filter(XrayStudy.expires_at.is_not(None))
+                    .filter(XrayStudy.expires_at <= now)
+                    .order_by(XrayStudy.expires_at, XrayStudy.id)
+                    .limit(remaining)
+                    .all()
+                )
+                for study in expired_studies:
+                    try:
+                        MedicalDocumentStorage.remove(
+                            storage_key=study.image_storage_key
+                        )
+                    except MedicalDocumentStorageError:
+                        failures += 1
+                        continue
+                    session.delete(study)
+                    removed += 1
             session.commit()
         if failures:
             raise MedicalDocumentPurgeIncompleteError(

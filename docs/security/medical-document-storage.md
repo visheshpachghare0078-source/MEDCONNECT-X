@@ -70,11 +70,13 @@ environment, for example once a day:
 python -m app.cli purge-expired-medical-documents --limit 100
 ```
 
-The command removes storage objects before deleting their metadata. If any
-storage removal fails, metadata remains for retry, successful deletions are
-committed, and the command exits unsuccessfully so a scheduler can alert. Monitor
-the command's exit status and configure the schedule only after the retention
-period has been reviewed and approved for the target market. The local
+The command removes storage objects before deleting their metadata. It also
+purges experimental X-ray screening images and study metadata whose
+`XRAY_SCREENING_RETENTION_DAYS` period has elapsed. If any storage removal
+fails, metadata remains for retry, successful deletions are committed, and the
+command exits unsuccessfully so a scheduler can alert. Monitor the command's
+exit status and configure the schedule only after the retention period has been
+reviewed and approved for the target market. The local
 implementation, bucket setup, secret delivery, scheduled execution, and restore
 behavior still need deployment review before any real patient documents are
 used. When document storage is configured, `/api/v1/ready` pings ClamAV and

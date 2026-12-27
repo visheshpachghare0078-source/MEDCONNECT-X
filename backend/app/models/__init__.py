@@ -13,6 +13,7 @@ from .doctor_verification import DoctorVerification
 from .doctor_availability import DoctorAvailability
 from .medical_record import MedicalRecord
 from .medical_record_document import MedicalRecordDocument
+from .xray_study import XrayStudy
 from .password_reset_token import PasswordResetToken
 from .prescription import Prescription
 from .privacy_request import PrivacyRequest
@@ -37,6 +38,7 @@ __all__ = [
     "DoctorAvailability",
     "MedicalRecord",
     "MedicalRecordDocument",
+    "XrayStudy",
     "PasswordResetToken",
     "Prescription",
     "PrivacyRequest",

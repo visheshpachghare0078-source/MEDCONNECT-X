@@ -19,6 +19,7 @@ import '../privacy/privacy_request_screen.dart';
 import '../settings/preferences_screen.dart';
 import 'clinical_copilot_modal.dart';
 import '../patient/medical_timeline_modal.dart';
+import 'xray_screening_screen.dart';
 
 class DoctorDashboard extends StatefulWidget {
   const DoctorDashboard({
@@ -566,7 +567,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 5,
+      length: 6,
       initialIndex: widget.initialTab,
       child: Scaffold(
         appBar: DashboardAppBar(
@@ -597,6 +598,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             Tab(icon: Icon(Icons.people_outline), text: 'Connected'),
             Tab(icon: Icon(Icons.calendar_month_outlined), text: 'Visits'),
             Tab(icon: Icon(Icons.privacy_tip_outlined), text: 'Privacy'),
+            Tab(icon: Icon(Icons.monitor_heart_outlined), text: 'X-ray'),
           ],
         ),
         body: Column(
@@ -614,6 +616,17 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                         PrivacyRequestScreen(
                           api: widget.api,
                           token: widget.token,
+                        ),
+                        XrayScreeningScreen(
+                          api: widget.api,
+                          token: widget.token,
+                          connections: _connections,
+                          isRadiologist:
+                              _verification?['status'] == 'approved' &&
+                              ((_verification?['specialty'] as String?)
+                                      ?.toLowerCase()
+                                      .contains('radiolog') ??
+                                  false),
                         ),
                       ],
                     ),
@@ -1490,7 +1503,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                   ),
                 ),
               );
-            }),
+                }),
           ],
           if (_hasMoreAppointments)
             _loadOlderButton(_loadingMoreAppointments, _loadMoreAppointments),

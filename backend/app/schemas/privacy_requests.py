@@ -49,6 +49,7 @@ class DataExportResponse(BaseModel):
     generated_at: datetime
     user_id: str
     profile: dict
+    xray_studies: list[dict]
     medical_records: list[dict]
     prescriptions: list[dict]
     appointments: list[dict]

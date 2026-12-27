@@ -79,6 +79,7 @@ Clinical AI/ML components are packaged behind explicit service boundaries and ar
 | **AI Care Navigator** | `backend/app/ml/care_navigator_intent_classifier.py`, `backend/app/ai/care_navigator.py`, `backend/app/ai/llm_client.py` | Character n-gram TF-IDF + Linear SVM selects a reviewed app-help guide from synthetic examples; low-margin questions use the existing keyword fallback; grounded LLM answers; no patient-record retrieval; attempts to redact common email and phone patterns before provider calls | `POST /api/v1/ai/care-navigator/chat` | Patient dashboard → AI Care Navigator |
 | **Medical RAG Search** | `backend/app/ai/rag_engine.py` | **ChromaDB** vector store with chunking and patient-isolated metadata retrieval | `POST /api/v1/rag/knowledge-search` | Backend API |
 | **Lab Report OCR** | `backend/app/ai/ocr_engine.py` | Image preprocessing (`PIL` / `numpy`) + clinical lab parser (Hb, Glucose, HbA1c, Platelets, Creatinine, Cholesterol) | `POST /api/v1/ocr/analyze-lab-report` | `LabReportOcrModal` (Patient & Doctor) |
+| **Experimental Chest X-ray Screening** | `backend/app/services/xray_screening_service.py` | TorchXRayVision DenseNet-121 pretrained research model; not for medical use, never a diagnosis, disabled by default and unavailable in production | `/api/v1/xray-screening/*` | Doctor dashboard → X-ray (requires approved doctor/patient connection; radiologist verification) |
 | **Medication Safety** | `backend/app/safety/safety_engine.py` | Drug-drug interaction & allergy cross-reactivity rules | `POST /api/v1/safety/check-medications` | `MedicationSafetyModal` (Patient & Doctor) |
 | **Vital Anomaly Detection** | `backend/app/ml/predictive_analytics.py` | Baseline **Z-score** outlier detection (`z > 2.5`) + Framingham/ASCVD cardiovascular risk scoring | `GET /api/v1/patients/{id}/analytics/anomaly-detection` | `VitalsTrackerCard` (Patient) |
 | **ML Doctor Ranking** | `backend/app/ml/doctor_discovery_ranker.py` | **TF-IDF character n-grams** (`2–5`) + cosine similarity for spelling-tolerant doctor search | `GET /api/v1/doctors` | Patient Doctor Discovery |
@@ -129,12 +130,12 @@ See [docs/development/local-setup.md](docs/development/local-setup.md) for full 
 
 ### Run Test Suites
 
-- **Backend (`90` tests):**
+- **Backend + end-to-end (`108` tests):**
   ```bash
   cd backend
-  DATABASE_URL="sqlite:///:memory:" .venv/bin/pytest -q
+  DATABASE_URL="sqlite:///:memory:" .venv/bin/pytest -q tests ../tests/e2e
   ```
-- **Mobile (`38` tests + analyzer):**
+- **Mobile (`39` tests + analyzer):**
   ```bash
   cd mobile
   flutter analyze
@@ -152,6 +153,8 @@ See [docs/development/local-setup.md](docs/development/local-setup.md) for full 
 ## Documentation & Governance
 
 - [Product Roadmap](docs/roadmap.md) & [Project Progress Scorecard](docs/project-progress.md)
+- [Hackathon Demo Story & Rehearsal Guide](docs/hackathon/person-4-integration-demo.md)
 - [AI/ML Governance Guide](docs/ai-ml/model-governance.md) & [Dataset Split Instructions](ml/preprocessing/README.md)
+- [Experimental Chest X-ray Screening](docs/ai-ml/experimental-chest-xray-screening.md) (research-only; model-weight license review required before enabling)
 - [Security Threat Model](docs/security/threat-model.md) & [Abuse Monitoring](docs/security/abuse-monitoring.md)
 - [Medical Document Storage](docs/security/medical-document-storage.md) & [Data Lifecycle](docs/security/data-lifecycle.md)

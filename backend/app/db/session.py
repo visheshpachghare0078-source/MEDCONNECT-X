@@ -48,6 +48,7 @@ def init_db() -> None:
             doctor_availability,
         medical_record,
         medical_record_document,
+            xray_study,
         password_reset_token,
         prescription,
         privacy_request,

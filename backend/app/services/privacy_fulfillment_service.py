@@ -20,7 +20,7 @@ from __future__ import annotations
 import hashlib
 from datetime import datetime, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal, init_db
@@ -31,6 +31,7 @@ from app.models.prescription import Prescription
 from app.models.privacy_request import PrivacyRequest
 from app.models.profile import Profile
 from app.models.user import User
+from app.models.xray_study import XrayStudy
 from app.schemas.privacy_requests import DataExportResponse, PrivacyRequestResponse
 from app.services.audit_service import AuditService
 
@@ -254,11 +255,47 @@ def _collect_export(session: Session, user_id: str) -> DataExportResponse:
     privacy_reqs = session.scalars(
         select(PrivacyRequest).where(PrivacyRequest.user_id == user_id)
     ).all()
+    xray_studies = session.scalars(
+        select(XrayStudy).where(
+            or_(
+                XrayStudy.patient_id == user_id,
+                XrayStudy.uploaded_by_user_id == user_id,
+                XrayStudy.radiologist_id == user_id,
+            )
+        )
+    ).all()
 
     return DataExportResponse(
         generated_at=datetime.now(timezone.utc),
         user_id=user_id,
         profile=profile_data,
+        xray_studies=[
+            {
+                "id": study.id,
+                "patient_id": study.patient_id,
+                "uploaded_by_user_id": study.uploaded_by_user_id,
+                "content_type": study.content_type,
+                "size_bytes": study.size_bytes,
+                "model_name": study.model_name,
+                "model_outputs": study.model_outputs,
+                "analysis_status": study.analysis_status,
+                "quality_warning": study.quality_warning,
+                "radiologist_id": study.radiologist_id,
+                "verified_findings": study.verified_findings,
+                "radiologist_interpretation": study.radiologist_interpretation,
+                "radiologist_comments": study.radiologist_comments,
+                "verified_at": study.verified_at.isoformat()
+                if study.verified_at
+                else None,
+                "final_report_id": study.final_report_id,
+                "analyzed_at": study.analyzed_at.isoformat(),
+                "created_at": study.created_at.isoformat(),
+                "expires_at": study.expires_at.isoformat()
+                if study.expires_at
+                else None,
+            }
+            for study in xray_studies
+        ],
         medical_records=[
             {
                 "id": r.id,
