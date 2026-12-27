@@ -65,6 +65,8 @@ class _DoctorSlotBookingModalState extends State<DoctorSlotBookingModal> {
   bool _loading = false;
   String? _error;
   final Map<String, List<DateTime>> _slotsByDay = {};
+  DateTime? _loadedFrom;
+  DateTime? _loadedTo;
 
   static const List<String> _weekdays = [
     'MON',
@@ -133,8 +135,13 @@ class _DoctorSlotBookingModalState extends State<DoctorSlotBookingModal> {
       _error = null;
     });
 
-    final fromDate = _selectedDate;
-    final toDate = _selectedDate.add(const Duration(days: 14));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final carouselEnd = today.add(const Duration(days: 14));
+    final fromDate = _selectedDate.isAfter(carouselEnd) ? _selectedDate : today;
+    final toDate = _selectedDate.isAfter(carouselEnd)
+        ? _selectedDate.add(const Duration(days: 14))
+        : carouselEnd;
     final fromStr = _formatDayKey(fromDate);
     final toStr = _formatDayKey(toDate);
 
@@ -151,6 +158,8 @@ class _DoctorSlotBookingModalState extends State<DoctorSlotBookingModal> {
 
       if (!mounted) return;
       _slotsByDay.clear();
+      _loadedFrom = fromDate;
+      _loadedTo = toDate;
       for (final raw in results) {
         final slot = Map<String, dynamic>.from(raw as Map);
         final slotStr = slot['starts_at'] as String?;
@@ -346,6 +355,13 @@ class _DoctorSlotBookingModalState extends State<DoctorSlotBookingModal> {
                     return GestureDetector(
                       onTap: () {
                         setState(() => _selectedDate = dayDate);
+                        final isOutOfRange = _loadedFrom == null ||
+                            _loadedTo == null ||
+                            dayDate.isBefore(_loadedFrom!) ||
+                            dayDate.isAfter(_loadedTo!);
+                        if (isOutOfRange && widget.preloadedSlots == null) {
+                          _loadSlotsRange();
+                        }
                       },
                       child: Container(
                         width: 58,

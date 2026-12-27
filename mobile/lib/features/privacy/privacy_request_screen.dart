@@ -27,6 +27,15 @@ class _PrivacyRequestScreenState extends State<PrivacyRequestScreen> {
     'deletion': 'Deletion request',
   };
 
+  static const _requestTypeDescriptions = <String, String>{
+    'access':
+        'Request a portable copy of the personal data stored in your account, including your profile, medical records, prescriptions, and visits.',
+    'correction':
+        'Ask an administrator to review and update inaccurate or incomplete personal information linked to your account.',
+    'deletion':
+        'Ask an administrator to permanently anonymise your personal data and sign you out of all devices. This cannot be undone.',
+  };
+
   List<PrivacyRequest> _requests = [];
   String _requestType = 'access';
   String? _error;
@@ -334,6 +343,49 @@ class _PrivacyRequestScreenState extends State<PrivacyRequestScreen> {
                             setState(() => _requestType = value);
                           }
                         },
+                ),
+                const SizedBox(height: 12),
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    key: const Key('privacy-request-description'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primaryContainer
+                          .withAlpha(90),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withAlpha(45),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          _requestType == 'deletion'
+                              ? Icons.warning_amber_rounded
+                              : Icons.info_outline,
+                          size: 18,
+                          color: _requestType == 'deletion'
+                              ? Colors.red.shade700
+                              : Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _requestTypeDescriptions[_requestType] ?? '',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 14),
                 SizedBox(

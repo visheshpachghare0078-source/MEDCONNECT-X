@@ -23,6 +23,12 @@ type Verification = {
   reviewed_at: string | null;
   reviewer_note: string | null;
 };
+const PRIVACY_REQUEST_TYPE_DESCRIPTIONS: Record<PrivacyRequest['request_type'], string> = {
+  access: 'Request a portable copy of the personal data stored in the user account, including profile, medical records, prescriptions, and visits.',
+  correction: 'Ask an administrator to review and update inaccurate or incomplete personal information linked to the user account.',
+  deletion: 'Ask an administrator to permanently anonymise the user’s personal data and sign them out of all devices. This cannot be undone.',
+};
+
 type QueueFilter = 'pending' | 'approved' | 'rejected';
 type DashboardPage = 'verification' | 'audit' | 'privacy' | 'coordination' | 'operations' | 'ai_analytics';
 type PrivacyRequest = {
@@ -378,6 +384,7 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
                       </div>
                       <span className={`status-pill status-${request.status}`}>{request.status.replace('_', ' ')}</span>
                     </div>
+                    <p className="muted">{PRIVACY_REQUEST_TYPE_DESCRIPTIONS[request.request_type]}</p>
                     <p className="muted">Submitted {new Date(request.created_at).toLocaleString()}</p>
                     {request.status === 'received' ? (
                       <button className="button button-primary" onClick={() => updatePrivacyRequest(request, 'in_review')} disabled={privacyBusyId === request.id}>

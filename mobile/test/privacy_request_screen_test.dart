@@ -88,10 +88,28 @@ void main() {
       findsOneWidget,
     );
 
+    expect(
+      find.textContaining('portable copy of the personal data'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('privacy-request-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Correction request').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('inaccurate or incomplete personal information'),
+      findsOneWidget,
+    );
+
     await tester.tap(find.byKey(const Key('privacy-request-type')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Deletion request').last);
     await tester.pumpAndSettle();
+    expect(
+      find.textContaining('permanently anonymise your personal data'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Submit request'));
     await tester.pumpAndSettle();
     if (find.text('Submit deletion request').evaluate().isNotEmpty) {

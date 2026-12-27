@@ -60,6 +60,9 @@ it('lets an MFA-authenticated administrator review a privacy request', async () 
   expect(await screen.findByText(
     (_, element) => element?.textContent === 'Test Patient · patient-1',
   )).toBeInTheDocument();
+  expect(
+    screen.getByText(/Request a portable copy of the personal data stored in the user account/),
+  ).toBeInTheDocument();
   fireEvent.click(await screen.findByRole('button', { name: 'Start review' }));
   expect(await screen.findByRole('button', { name: 'Decline' })).toBeInTheDocument();
   expect(fetchMock).toHaveBeenCalledWith(
