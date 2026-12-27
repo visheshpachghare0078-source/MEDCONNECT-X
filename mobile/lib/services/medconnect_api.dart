@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 
 class ApiException implements Exception {
   const ApiException(this.message, {this.statusCode, this.retryAfter});
@@ -32,15 +31,6 @@ class MedConnectApi {
 
   static String get _defaultBaseUrl {
     if (_configuredBaseUrl.isNotEmpty) return _configuredBaseUrl;
-
-    if (kDebugMode) {
-      return switch (defaultTargetPlatform) {
-        TargetPlatform.android => 'http://10.0.2.2:8000/api/v1',
-        TargetPlatform.iOS => 'http://127.0.0.1:8000/api/v1',
-        _ => 'http://localhost:8000/api/v1',
-      };
-    }
-
     return 'https://medconnect-x-staging-api.onrender.com/api/v1';
   }
 
