@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class PrivacyRequestCreate(BaseModel):
     request_type: Literal["access", "correction", "deletion"]
+    description: str | None = Field(default=None, max_length=500)
 
 
 class PrivacyRequestReview(BaseModel):
@@ -31,6 +32,7 @@ class PrivacyRequestResponse(BaseModel):
     updated_at: datetime
     resolved_at: datetime | None
     export_completed_at: datetime | None = None
+    description: str | None = None
     admin_notes: str | None = None
 
 

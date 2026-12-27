@@ -39,5 +39,6 @@ class PrivacyRequest(Base):
     export_completed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    description: Mapped[str | None] = mapped_column(String(500), nullable=True)
     admin_notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
 

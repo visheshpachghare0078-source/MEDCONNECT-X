@@ -7,6 +7,7 @@ class PrivacyRequest {
     required this.updatedAt,
     this.resolvedAt,
     this.exportCompletedAt,
+    this.description,
     this.adminNotes,
   });
 
@@ -17,6 +18,7 @@ class PrivacyRequest {
   final DateTime updatedAt;
   final DateTime? resolvedAt;
   final DateTime? exportCompletedAt;
+  final String? description;
   final String? adminNotes;
 
   bool get isCompleted => status == 'completed';
@@ -35,6 +37,7 @@ class PrivacyRequest {
     exportCompletedAt: json['export_completed_at'] == null
         ? null
         : DateTime.parse(json['export_completed_at'] as String),
+    description: json['description'] as String?,
     adminNotes: json['admin_notes'] as String?,
   );
 }

@@ -34,6 +34,8 @@ class _PrivacyApi extends MedConnectApi {
       'created_at': now,
       'updated_at': now,
       'resolved_at': null,
+      if (lastBody!.containsKey('description'))
+        'description': lastBody!['description'],
     };
     requests.insert(0, request);
     return request;
@@ -110,6 +112,10 @@ void main() {
       find.textContaining('permanently anonymise your personal data'),
       findsOneWidget,
     );
+    await tester.enterText(
+      find.byKey(const Key('privacy-request-message')),
+      'Please delete my test account',
+    );
     await tester.tap(find.text('Submit request'));
     await tester.pumpAndSettle();
     if (find.text('Submit deletion request').evaluate().isNotEmpty) {
@@ -117,10 +123,13 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    expect(api.lastBody, {'request_type': 'deletion'});
+    expect(api.lastBody, {
+      'request_type': 'deletion',
+      'description': 'Please delete my test account',
+    });
     expect(find.text('Deletion request'), findsNWidgets(2));
     expect(find.text('Received'), findsOneWidget);
-    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Message: Please delete my test account'), findsOneWidget);
     expect(
       find.bySemanticsLabel(RegExp(r'Deletion request, Received, submitted')),
       findsOneWidget,

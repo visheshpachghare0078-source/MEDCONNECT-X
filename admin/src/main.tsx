@@ -42,6 +42,7 @@ type PrivacyRequest = {
   updated_at: string;
   resolved_at: string | null;
   reviewer_user_id: string | null;
+  description?: string | null;
 };
 
 function Login({ onLogin }: { onLogin: (session: Session) => void }) {
@@ -385,6 +386,9 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
                       <span className={`status-pill status-${request.status}`}>{request.status.replace('_', ' ')}</span>
                     </div>
                     <p className="muted">{PRIVACY_REQUEST_TYPE_DESCRIPTIONS[request.request_type]}</p>
+                    {request.description && (
+                      <p className="privacy-request-message"><strong>User message:</strong> {request.description}</p>
+                    )}
                     <p className="muted">Submitted {new Date(request.created_at).toLocaleString()}</p>
                     {request.status === 'received' ? (
                       <button className="button button-primary" onClick={() => updatePrivacyRequest(request, 'in_review')} disabled={privacyBusyId === request.id}>

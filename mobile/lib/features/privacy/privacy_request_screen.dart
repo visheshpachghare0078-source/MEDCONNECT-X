@@ -38,6 +38,7 @@ class _PrivacyRequestScreenState extends State<PrivacyRequestScreen> {
 
   List<PrivacyRequest> _requests = [];
   String _requestType = 'access';
+  final TextEditingController _descriptionController = TextEditingController();
   String? _error;
   bool _loading = true;
   bool _submitting = false;
@@ -47,6 +48,12 @@ class _PrivacyRequestScreenState extends State<PrivacyRequestScreen> {
   void initState() {
     super.initState();
     _loadRequests();
+  }
+
+  @override
+  void dispose() {
+    _descriptionController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadRequests() async {
@@ -87,15 +94,20 @@ class _PrivacyRequestScreenState extends State<PrivacyRequestScreen> {
       _error = null;
     });
     try {
+      final description = _descriptionController.text.trim();
       final result = await widget.api.post(
         'privacy/requests',
         token: widget.token,
-        body: {'request_type': _requestType},
+        body: {
+          'request_type': _requestType,
+          if (description.isNotEmpty) 'description': description,
+        },
       );
       final request = PrivacyRequest.fromJson(
         Map<String, dynamic>.from(result as Map),
       );
       if (!mounted) return;
+      _descriptionController.clear();
       setState(() => _requests = [request, ..._requests]);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Your request was submitted for review.')),
@@ -253,6 +265,14 @@ class _PrivacyRequestScreenState extends State<PrivacyRequestScreen> {
                   'Submitted $createdAt',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
+                if (request.description != null &&
+                    request.description!.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Message: ${request.description}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
                 if (request.adminNotes != null) ...[
                   const SizedBox(height: 6),
                   Text(
@@ -385,6 +405,22 @@ class _PrivacyRequestScreenState extends State<PrivacyRequestScreen> {
                         ),
                       ],
                     ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  key: const Key('privacy-request-message'),
+                  controller: _descriptionController,
+                  enabled: !_submitting,
+                  maxLines: 3,
+                  minLines: 2,
+                  maxLength: 500,
+                  textInputAction: TextInputAction.newline,
+                  decoration: const InputDecoration(
+                    labelText: 'Message for admin (optional)',
+                    hintText: 'Briefly describe what you need help with…',
+                    border: OutlineInputBorder(),
+                    alignLabelWithHint: true,
                   ),
                 ),
                 const SizedBox(height: 14),

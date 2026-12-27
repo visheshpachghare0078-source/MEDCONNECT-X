@@ -80,3 +80,6 @@ class AppointmentResponse(BaseModel):
     proposed_ends_at: datetime | None = None
     reschedule_requested_by_user_id: str | None = None
     schedule_version: int = 0
+    priority_level: Literal["urgent", "high", "normal"] = "normal"
+    priority_score: int = 0
+    priority_reason: str | None = None

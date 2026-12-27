@@ -35,7 +35,11 @@ def create_privacy_request(
     enforce_user_rate_limit(
         user.id, scope="privacy.request_create", max_requests=5, window_seconds=3600
     )
-    return PrivacyRequestService.create(user_id=user.id, request_type=payload.request_type)
+    return PrivacyRequestService.create(
+        user_id=user.id,
+        request_type=payload.request_type,
+        description=payload.description,
+    )
 
 
 @router.get("/privacy/requests", response_model=list[PrivacyRequestResponse], tags=["privacy"])

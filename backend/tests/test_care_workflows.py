@@ -229,13 +229,8 @@ def test_connection_and_appointment_lifecycle_enforces_doctor_conflicts(monkeypa
             "ends_at": ends_at.isoformat(),
         },
     )
-    assert overlapping.status_code == 201
-    conflict = client.patch(
-        f"/api/v1/appointments/{overlapping.json()['id']}",
-        headers=doctor_headers,
-        json={"decision": "confirmed"},
-    )
-    assert conflict.status_code == 409
+    assert overlapping.status_code == 409
+    assert "doctor is busy" in overlapping.json()["detail"].lower()
 
     cancelled = client.delete(
         f"/api/v1/connections/{first_connection}",

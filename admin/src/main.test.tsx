@@ -29,6 +29,7 @@ it('lets an MFA-authenticated administrator review a privacy request', async () 
         updated_at: '2026-10-21T10:00:00Z',
         resolved_at: null,
         reviewer_user_id: null,
+        description: 'Need a copy of my 2026 visit history',
       }];
     } else if (url.endsWith('/admin/privacy-requests/request-1')) {
       requestStatus = JSON.parse(String(init?.body)).status as string;
@@ -62,6 +63,9 @@ it('lets an MFA-authenticated administrator review a privacy request', async () 
   )).toBeInTheDocument();
   expect(
     screen.getByText(/Request a portable copy of the personal data stored in the user account/),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/Need a copy of my 2026 visit history/),
   ).toBeInTheDocument();
   fireEvent.click(await screen.findByRole('button', { name: 'Start review' }));
   expect(await screen.findByRole('button', { name: 'Decline' })).toBeInTheDocument();

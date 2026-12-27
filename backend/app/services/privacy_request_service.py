@@ -16,11 +16,17 @@ from app.services.audit_service import AuditService
 
 class PrivacyRequestService:
     @staticmethod
-    def create(*, user_id: str, request_type: str) -> PrivacyRequestResponse:
+    def create(*, user_id: str, request_type: str, description: str | None = None) -> PrivacyRequestResponse:
         init_db()
+        cleaned_description = description.strip() if description else None
+        if not cleaned_description:
+            cleaned_description = None
         with SessionLocal() as session:
             request = PrivacyRequest(
-                id=str(uuid4()), user_id=user_id, request_type=request_type
+                id=str(uuid4()),
+                user_id=user_id,
+                request_type=request_type,
+                description=cleaned_description,
             )
             session.add(request)
             AuditService.record(
@@ -128,6 +134,7 @@ class PrivacyRequestService:
                     "resolved_at": _as_utc(request.resolved_at),
                     "reviewer_user_id": request.reviewer_user_id,
                     "export_completed_at": request.export_completed_at,
+                    "description": request.description,
                     "admin_notes": request.admin_notes,
                 }
                 for request, email, full_name in rows

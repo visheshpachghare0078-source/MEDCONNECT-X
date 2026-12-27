@@ -60,6 +60,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   bool _hasMoreConnections = false;
   bool _loadingMoreConnections = false;
   List<Map<String, dynamic>> _appointments = [];
+  String _priorityFilter = 'all';
   bool _hasMoreAppointments = false;
   bool _loadingMoreAppointments = false;
   bool _loading = true;
@@ -1250,28 +1251,128 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
               title: 'No appointments yet',
               subtitle: 'Patient appointment requests will appear here.',
             )
-          else
+          else ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Sorted by patient condition priority (active visits first)',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                children: [
+                  for (final option in const [
+                    ('all', 'All'),
+                    ('urgent', 'Urgent'),
+                    ('high', 'High'),
+                    ('normal', 'Normal'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(option.$2),
+                        selected: _priorityFilter == option.$1,
+                        onSelected: (_) =>
+                            setState(() => _priorityFilter = option.$1),
+                      ),
+                    ),
+                ],
+              ),
+            ),
             ..._appointments
                 .where(
-                  (item) => item['id'] != _nextConfirmedAppointment?['id'],
+                  (item) =>
+                      item['id'] != _nextConfirmedAppointment?['id'] &&
+                      (_priorityFilter == 'all' ||
+                          ((item['priority_level'] as String?) ?? 'normal') ==
+                              _priorityFilter),
                 )
                 .toList()
                 .asMap()
                 .entries
                 .map((entry) {
               final appointment = entry.value;
+              final priorityLevel =
+                  (appointment['priority_level'] as String?) ?? 'normal';
+              final priorityScore =
+                  (appointment['priority_score'] as num?)?.toInt() ?? 0;
+              final priorityReason = appointment['priority_reason'] as String?;
+              final priorityColor = priorityLevel == 'urgent'
+                  ? Colors.red.shade400
+                  : priorityLevel == 'high'
+                      ? Colors.orange.shade400
+                      : null;
               return EntranceAnimation(
                 index: entry.key,
                 child: Card(
                   margin: const EdgeInsets.only(bottom: 10),
-                  child: Column(
-                    children: [
-                      ListTile(
-                        title: Text(appointment['patient_name'] as String),
-                        subtitle: Text(
-                          formatAppointmentTime(
-                            appointment['starts_at'] as String,
+                  clipBehavior: Clip.antiAlias,
+                  child: Container(
+                    decoration: priorityColor == null
+                        ? null
+                        : BoxDecoration(
+                            border: Border(
+                              left: BorderSide(color: priorityColor, width: 4),
+                            ),
                           ),
+                    child: Column(
+                      children: [
+                      ListTile(
+                        title: Row(
+                          children: [
+                            Expanded(
+                              child: Text(appointment['patient_name'] as String),
+                            ),
+                            if (priorityColor != null) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: priorityColor.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: priorityColor.withValues(alpha: 0.6),
+                                  ),
+                                ),
+                                child: Text(
+                                  priorityLevel == 'urgent'
+                                      ? 'Urgent · $priorityScore'
+                                      : 'High · $priorityScore',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: priorityColor,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              formatAppointmentTime(
+                                appointment['starts_at'] as String,
+                              ),
+                            ),
+                            if (priorityReason != null &&
+                                priorityReason.isNotEmpty)
+                              Text(
+                                priorityReason,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: priorityColor,
+                                ),
+                              ),
+                          ],
                         ),
                         leading: const CircleAvatar(
                           child: Icon(Icons.person_outline),
@@ -1380,9 +1481,11 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                         ),
                     ],
                   ),
+                  ),
                 ),
               );
             }),
+          ],
           if (_hasMoreAppointments)
             _loadOlderButton(_loadingMoreAppointments, _loadMoreAppointments),
         ],

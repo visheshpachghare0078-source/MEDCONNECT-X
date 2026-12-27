@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.db.session import SessionLocal, init_db
 from app.models.appointment import Appointment
 from app.models.appointment_reminder import AppointmentReminder
+from app.models.clinical_intelligence import ClinicalAlert, PatientVital
 from app.models.doctor_availability import DoctorAvailability
 from app.models.care_connection import CareConnection
 from app.models.user import User
@@ -39,6 +40,16 @@ class AppointmentService:
                 raise ResourceNotFoundError("Care connection not found.")
             if connection.status != "accepted":
                 raise ConflictError("Appointments require an active care connection.")
+
+            repository = AppointmentRepository(session)
+            cls._lock_doctor_schedule(session, connection.doctor_id)
+            if repository.doctor_has_conflict(
+                connection.doctor_id,
+                payload.starts_at,
+                payload.ends_at,
+                exclude_id="",
+            ):
+                raise ConflictError("Doctor is busy and not available at this time.")
 
             availability = session.query(DoctorAvailability).filter_by(doctor_id=connection.doctor_id).all()
             if availability:
@@ -103,6 +114,26 @@ class AppointmentService:
                 after_appointment_id=after_appointment_id,
             )
             response = [cls._response(session, item) for item in items]
+            if user.role == "doctor" and response:
+                priority_map = cls._patient_priorities(
+                    session, {item.patient_id for item in response}
+                )
+                for item in response:
+                    level, score, reason = priority_map.get(
+                        item.patient_id, ("normal", 0, None)
+                    )
+                    item.priority_level = level
+                    item.priority_score = score
+                    item.priority_reason = reason
+                response.sort(
+                    key=lambda item: (
+                        0 if item.status in ("pending", "confirmed") else 1,
+                        -item.priority_score,
+                        item.starts_at,
+                        item.created_at,
+                        item.id,
+                    )
+                )
             AuditService.record(
                 session,
                 actor_user_id=user.id,
@@ -141,7 +172,9 @@ class AppointmentService:
                 appointment.ends_at,
                 exclude_id=appointment.id,
             ):
-                raise ConflictError("This time overlaps another confirmed appointment.")
+                raise ConflictError(
+                    "Doctor is busy and not available at this time. This time overlaps another confirmed appointment."
+                )
 
             appointment.status = decision
             appointment.responded_at = datetime.now(timezone.utc)
@@ -199,7 +232,9 @@ class AppointmentService:
                 payload.ends_at,
                 exclude_id=appointment.id,
             ):
-                raise ConflictError("The proposed time overlaps another confirmed appointment.")
+                raise ConflictError(
+                    "Doctor is busy and not available at this time. The proposed time overlaps another confirmed appointment."
+                )
             appointment.proposed_starts_at = payload.starts_at
             appointment.proposed_ends_at = payload.ends_at
             appointment.reschedule_requested_by_user_id = user.id
@@ -404,6 +439,80 @@ class AppointmentService:
         )
         if not fits:
             raise ConflictError("Requested time is outside the doctor's published availability.")
+
+    @staticmethod
+    def _patient_priorities(
+        session: Session, patient_ids: set[str]
+    ) -> dict[str, tuple[str, int, str | None]]:
+        if not patient_ids:
+            return {}
+        alert_rows = session.execute(
+            select(
+                ClinicalAlert.patient_id,
+                ClinicalAlert.severity,
+                ClinicalAlert.title,
+                ClinicalAlert.alert_type,
+            )
+            .where(
+                ClinicalAlert.patient_id.in_(patient_ids),
+                ClinicalAlert.acknowledged_at.is_(None),
+                ClinicalAlert.severity.in_(("urgent", "warning")),
+            )
+            .order_by(ClinicalAlert.created_at.desc())
+        ).all()
+        urgent_title: dict[str, str] = {}
+        warning_title: dict[str, str] = {}
+        alert_counts: dict[str, int] = {}
+        for pid, severity, title, _alert_type in alert_rows:
+            alert_counts[pid] = alert_counts.get(pid, 0) + 1
+            if severity == "urgent" and pid not in urgent_title:
+                urgent_title[pid] = title
+            elif severity == "warning" and pid not in warning_title:
+                warning_title[pid] = title
+
+        cutoff = datetime.now(timezone.utc) - timedelta(days=7)
+        abnormal_rows = session.scalars(
+            select(PatientVital.patient_id)
+            .where(
+                PatientVital.patient_id.in_(patient_ids),
+                PatientVital.is_abnormal.is_(True),
+                PatientVital.recorded_at >= cutoff,
+            )
+        ).all()
+        abnormal_counts: dict[str, int] = {}
+        for pid in abnormal_rows:
+            abnormal_counts[pid] = abnormal_counts.get(pid, 0) + 1
+
+        result: dict[str, tuple[str, int, str | None]] = {}
+        for pid in patient_ids:
+            score = 0
+            reasons: list[str] = []
+            if pid in urgent_title:
+                score += 60
+                reasons.append(f"Urgent: {urgent_title[pid]}")
+            if pid in warning_title:
+                score += 35
+                reasons.append(f"Warning: {warning_title[pid]}")
+            vital_count = abnormal_counts.get(pid, 0)
+            if vital_count > 0:
+                # 25 points for the first abnormal vital, +5 for each additional (up to +15).
+                score += min(25 + (vital_count - 1) * 5, 40)
+                label = "abnormal vital" if vital_count == 1 else "abnormal vitals"
+                reasons.append(f"{vital_count} recent {label}")
+            extra_alerts = alert_counts.get(pid, 0) - (
+                (1 if pid in urgent_title else 0) + (1 if pid in warning_title else 0)
+            )
+            if extra_alerts > 0:
+                score += min(extra_alerts * 5, 10)
+            score = min(score, 100)
+            if score >= 60:
+                level = "urgent"
+            elif score >= 25:
+                level = "high"
+            else:
+                level = "normal"
+            result[pid] = (level, score, " · ".join(reasons) if reasons else None)
+        return result
 
     @staticmethod
     def _utc(value: datetime) -> datetime:

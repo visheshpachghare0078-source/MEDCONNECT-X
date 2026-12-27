@@ -58,7 +58,7 @@ def test_users_can_create_structured_requests_and_only_list_their_own() -> None:
         assert payload["status"] == "received"
         assert set(payload) == {
             "id", "request_type", "status", "created_at", "updated_at", "resolved_at",
-            "export_completed_at", "admin_notes",
+            "export_completed_at", "description", "admin_notes",
         }
         created.append(payload)
 
