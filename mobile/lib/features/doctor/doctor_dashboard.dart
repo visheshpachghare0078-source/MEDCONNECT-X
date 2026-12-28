@@ -44,6 +44,11 @@ class DoctorDashboard extends StatefulWidget {
 }
 
 class _DoctorDashboardState extends State<DoctorDashboard> {
+  static const _xrayApiBaseUrl = String.fromEnvironment('XRAY_API_BASE_URL');
+  late final MedConnectApi _xrayApi = _xrayApiBaseUrl.isNotEmpty
+      ? MedConnectApi(baseUrl: _xrayApiBaseUrl)
+      : widget.api;
+
   final _specialty = TextEditingController();
   final _license = TextEditingController();
   final _region = TextEditingController();
@@ -618,7 +623,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                           token: widget.token,
                         ),
                         XrayScreeningScreen(
-                          api: widget.api,
+                          api: _xrayApi,
                           token: widget.token,
                           connections: _connections,
                           isRadiologist:
