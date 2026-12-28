@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -83,8 +85,7 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
     FilePickerResult? result;
     try {
       result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: const ['jpg', 'jpeg', 'png'],
+        type: FileType.image,
         withData: true,
       );
     } on PlatformException {
@@ -93,19 +94,59 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
     }
     if (result == null || result.files.isEmpty) return;
     final file = result.files.first;
-    final bytes = file.bytes;
-    final extension = file.extension?.toLowerCase();
-    if (bytes == null || !{'jpg', 'jpeg', 'png'}.contains(extension)) {
-      setState(() => _error = 'Choose a readable JPEG or PNG image.');
+    var bytes = file.bytes;
+    if (bytes == null && file.path != null) {
+      try {
+        bytes = await File(file.path!).readAsBytes();
+      } catch (_) {
+        bytes = null;
+      }
+    }
+    if (bytes == null || bytes.isEmpty) {
+      setState(() => _error = 'Choose a readable JPEG, PNG, or WEBP image.');
+      return;
+    }
+    final detectedMime = _sniffImageMime(bytes, file.extension);
+    if (detectedMime == null) {
+      setState(() => _error = 'Unsupported image format. Choose a JPEG, PNG, or WEBP image.');
       return;
     }
     setState(() {
       _imageBytes = bytes;
       _filename = file.name;
-      _contentType = extension == 'png' ? 'image/png' : 'image/jpeg';
+      _contentType = detectedMime;
       _selectedStudy = null;
       _imageUrl = null;
     });
+  }
+
+  static String? _sniffImageMime(List<int> bytes, String? extension) {
+    if (bytes.length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+      return 'image/jpeg';
+    }
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'image/png';
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'image/webp';
+    }
+    final ext = extension?.toLowerCase();
+    if (ext == 'png') return 'image/png';
+    if (ext == 'webp') return 'image/webp';
+    if (ext == 'jpg' || ext == 'jpeg') return 'image/jpeg';
+    return null;
   }
 
   Future<void> _loadStudies() async {

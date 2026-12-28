@@ -4,6 +4,7 @@ import { AuditLogPanel } from './features/audit/AuditLogPanel';
 import { OperationsPanel } from './features/operations/OperationsPanel';
 import { AIAnalyticsPanel } from './features/analytics/AIAnalyticsPanel';
 import { CoordinationRequestsPanel } from './features/coordination/CoordinationRequestsPanel';
+import { TechniciansPanel } from './features/technicians/TechniciansPanel';
 import { api } from './services/api';
 import './styles.css';
 
@@ -30,7 +31,7 @@ const PRIVACY_REQUEST_TYPE_DESCRIPTIONS: Record<PrivacyRequest['request_type'], 
 };
 
 type QueueFilter = 'pending' | 'approved' | 'rejected';
-type DashboardPage = 'verification' | 'audit' | 'privacy' | 'coordination' | 'operations' | 'ai_analytics';
+type DashboardPage = 'verification' | 'technicians' | 'audit' | 'privacy' | 'coordination' | 'operations' | 'ai_analytics';
 type PrivacyRequest = {
   id: string;
   user_id: string;
@@ -349,6 +350,7 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
       <main className="dashboard" id="main-content">
         <nav className="dashboard-tabs" aria-label="Administrator sections">
           <button type="button" aria-current={page === 'verification' ? 'page' : undefined} className={`section-tab ${page === 'verification' ? 'section-tab-active' : ''}`} onClick={() => setPage('verification')}>Doctor verification</button>
+          <button type="button" aria-current={page === 'technicians' ? 'page' : undefined} className={`section-tab ${page === 'technicians' ? 'section-tab-active' : ''}`} onClick={() => setPage('technicians')}>Manage Radiology Technicians</button>
           <button type="button" aria-current={page === 'audit' ? 'page' : undefined} className={`section-tab ${page === 'audit' ? 'section-tab-active' : ''}`} onClick={() => setPage('audit')}>Audit log</button>
           <button type="button" aria-current={page === 'privacy' ? 'page' : undefined} className={`section-tab ${page === 'privacy' ? 'section-tab-active' : ''}`} onClick={() => setPage('privacy')}>Privacy requests</button>
           <button type="button" aria-current={page === 'coordination' ? 'page' : undefined} className={`section-tab ${page === 'coordination' ? 'section-tab-active' : ''}`} onClick={() => setPage('coordination')}>Care coordination</button>
@@ -357,14 +359,14 @@ function AdminDashboard({ session, onLogout }: { session: Session; onLogout: () 
         </nav>
         <section className="page-heading">
           <div>
-            <p className="eyebrow">{page === 'verification' ? 'PRACTICE NETWORK' : page === 'audit' || page === 'operations' ? 'SECURITY & OPERATIONS' : 'USER SUPPORT'}</p>
-            <h1>{page === 'verification' ? 'Doctor verification' : page === 'audit' ? 'Audit log' : page === 'operations' ? 'Operations' : page === 'coordination' ? 'Care coordination' : 'Privacy requests'}</h1>
-            <p className="muted">{page === 'verification' ? 'Review license information before a doctor appears in patient discovery.' : page === 'audit' ? 'Review administrative actions and associated resource metadata.' : page === 'operations' ? 'Monitor service health and aggregate operational queues.' : page === 'coordination' ? 'Review patient-confirmed request categories and update their handling status.' : 'Review access, correction, and deletion requests using the approved fulfillment procedure.'}</p>
+            <p className="eyebrow">{page === 'verification' || page === 'technicians' ? 'PRACTICE NETWORK' : page === 'audit' || page === 'operations' ? 'SECURITY & OPERATIONS' : 'USER SUPPORT'}</p>
+            <h1>{page === 'verification' ? 'Doctor verification' : page === 'technicians' ? 'Manage Radiology Technicians' : page === 'audit' ? 'Audit log' : page === 'operations' ? 'Operations' : page === 'coordination' ? 'Care coordination' : 'Privacy requests'}</h1>
+            <p className="muted">{page === 'verification' ? 'Review license information before a doctor appears in patient discovery.' : page === 'technicians' ? 'Register, verify credentials, and manage activation status for radiology technicians.' : page === 'audit' ? 'Review administrative actions and associated resource metadata.' : page === 'operations' ? 'Monitor service health and aggregate operational queues.' : page === 'coordination' ? 'Review patient-confirmed request categories and update their handling status.' : 'Review access, correction, and deletion requests using the approved fulfillment procedure.'}</p>
           </div>
-          {page !== 'privacy' && page !== 'coordination' && <button className="button button-secondary" onClick={() => page === 'verification' ? setReloadKey((value) => value + 1) : page === 'audit' ? setAuditReloadKey((value) => value + 1) : setOperationsReloadKey((value) => value + 1)}>Refresh {page === 'verification' ? 'queue' : page === 'audit' ? 'log' : 'summary'}</button>}
+          {page !== 'privacy' && page !== 'coordination' && page !== 'technicians' && <button className="button button-secondary" onClick={() => page === 'verification' ? setReloadKey((value) => value + 1) : page === 'audit' ? setAuditReloadKey((value) => value + 1) : setOperationsReloadKey((value) => value + 1)}>Refresh {page === 'verification' ? 'queue' : page === 'audit' ? 'log' : 'summary'}</button>}
         </section>
 
-        {page === 'coordination' ? <CoordinationRequestsPanel token={session.accessToken} /> : page === 'ai_analytics' ? <AIAnalyticsPanel token={session.accessToken} /> : page === 'operations' ? <OperationsPanel token={session.accessToken} reloadKey={operationsReloadKey} onNavigateTab={setPage} /> : page === 'audit' ? <AuditLogPanel token={session.accessToken} reloadKey={auditReloadKey} /> : page === 'privacy' ? (
+        {page === 'technicians' ? <TechniciansPanel token={session.accessToken} /> : page === 'coordination' ? <CoordinationRequestsPanel token={session.accessToken} /> : page === 'ai_analytics' ? <AIAnalyticsPanel token={session.accessToken} /> : page === 'operations' ? <OperationsPanel token={session.accessToken} reloadKey={operationsReloadKey} onNavigateTab={setPage} /> : page === 'audit' ? <AuditLogPanel token={session.accessToken} reloadKey={auditReloadKey} /> : page === 'privacy' ? (
           <section className="queue-panel" aria-label="User privacy requests" aria-busy={privacyLoading}>
             <div className="queue-toolbar">
               <h2>Data access and account requests</h2>

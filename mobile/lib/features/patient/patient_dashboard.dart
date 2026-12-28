@@ -23,6 +23,7 @@ import '../settings/preferences_screen.dart';
 import 'care_navigator_screen.dart';
 import 'lab_report_ocr_modal.dart';
 import 'medical_timeline_modal.dart';
+import 'xray_upload_modal.dart';
 import 'request_category_modal.dart';
 import 'smart_intake_modal.dart';
 import 'vitals_tracker_card.dart';
@@ -456,7 +457,7 @@ class _PatientDashboardState extends State<PatientDashboard>
       doctorId: doctorId,
       doctorName: (connection['doctor_name'] as String?) ?? 'Doctor',
       specialty: connection['specialty'] as String?,
-      initialDate: DateTime.now().add(const Duration(days: 1)),
+      initialDate: DateTime.now(),
       durationMinutes: durationMinutes,
     );
     if (!mounted || selectedSlot == null) return;
@@ -466,50 +467,16 @@ class _PatientDashboardState extends State<PatientDashboard>
       return;
     }
 
-    final reasonController = TextEditingController();
     final doctorName = (connection['doctor_name'] as String?) ?? 'Doctor';
     final confirmedReason = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Confirm appointment'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Request a visit with $doctorName on '
-              '${formatAppointmentTime(selectedSlot.toUtc().toIso8601String())}.',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('appointment-reason-field'),
-              controller: reasonController,
-              maxLines: 3,
-              minLines: 2,
-              maxLength: 500,
-              decoration: const InputDecoration(
-                labelText: 'Reason for visit (optional)',
-                hintText: 'Briefly describe your symptoms or reason…',
-                border: OutlineInputBorder(),
-                alignLabelWithHint: true,
-              ),
-            ),
-          ],
+      builder: (dialogContext) => _ConfirmAppointmentDialog(
+        doctorName: doctorName,
+        formattedTime: formatAppointmentTime(
+          selectedSlot.toUtc().toIso8601String(),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, reasonController.text.trim()),
-            child: const Text('Request appointment'),
-          ),
-        ],
       ),
     );
-    reasonController.dispose();
     if (!mounted || confirmedReason == null) return;
 
     setState(() => _busyId = connectionId);
@@ -636,12 +603,32 @@ class _PatientDashboardState extends State<PatientDashboard>
     final current = DateTime.parse(appointment['starts_at'] as String)
         .toLocal();
     final end = DateTime.parse(appointment['ends_at'] as String).toLocal();
-    final slot = await chooseRescheduleTime(
-      context,
-      current,
-      end.difference(current),
-    );
-    if (slot == null) return;
+    final duration = end.difference(current);
+    final doctorId = appointment['doctor_id'] as String?;
+
+    DateTimeRange? slot;
+    if (doctorId != null && doctorId.isNotEmpty) {
+      final durationMinutes = duration.inMinutes.clamp(15, 120);
+      final pickedStart = await showDoctorSlotPicker(
+        context: context,
+        api: widget.api,
+        token: widget.token,
+        doctorId: doctorId,
+        doctorName: (appointment['doctor_name'] as String?) ?? 'Doctor',
+        specialty: appointment['specialty'] as String?,
+        initialDate: current.isAfter(DateTime.now()) ? current : DateTime.now(),
+        durationMinutes: durationMinutes,
+      );
+      if (pickedStart != null) {
+        slot = DateTimeRange(
+          start: pickedStart,
+          end: pickedStart.add(Duration(minutes: durationMinutes)),
+        );
+      }
+    } else {
+      slot = await chooseRescheduleTime(context, current, duration);
+    }
+    if (!mounted || slot == null) return;
     try {
       await widget.api.post(
         'appointments/${appointment['id']}/reschedule',
@@ -1725,6 +1712,25 @@ class _PatientDashboardState extends State<PatientDashboard>
               const SizedBox(width: 8),
               ActionChip(
                 avatar: const Icon(
+                  Icons.medical_information_outlined,
+                  size: 16,
+                  color: MedConnectTokens.brand,
+                ),
+                label: const Text('Upload Existing X-ray'),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => XrayUploadModal(
+                        api: widget.api,
+                        token: widget.token,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: 8),
+              ActionChip(
+                avatar: const Icon(
                   Icons.medication_liquid_outlined,
                   size: 16,
                   color: MedConnectTokens.brand,
@@ -1814,4 +1820,127 @@ class _PatientDashboardState extends State<PatientDashboard>
       label: Text(loading ? 'Loading…' : 'Load older'),
     ),
   );
+}
+
+class _ConfirmAppointmentDialog extends StatefulWidget {
+  const _ConfirmAppointmentDialog({
+    required this.doctorName,
+    required this.formattedTime,
+  });
+
+  final String doctorName;
+  final String formattedTime;
+
+  @override
+  State<_ConfirmAppointmentDialog> createState() =>
+      _ConfirmAppointmentDialogState();
+}
+
+class _ConfirmAppointmentDialogState extends State<_ConfirmAppointmentDialog> {
+  final _reasonController = TextEditingController();
+  String _priorityOption = 'standard';
+
+  @override
+  void dispose() {
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  String _composeReason() {
+    final text = _reasonController.text.trim();
+    if (_priorityOption == 'urgent') {
+      return text.isEmpty
+          ? '[URGENT] Urgent consultation requested'
+          : '[URGENT] $text';
+    }
+    if (_priorityOption == 'other') {
+      return text.isEmpty ? 'Other consultation' : '[OTHER] $text';
+    }
+    return text;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Confirm appointment'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Request a visit with ${widget.doctorName} on ${widget.formattedTime}.',
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Visit priority',
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
+                  label: const Text('Standard'),
+                  selected: _priorityOption == 'standard',
+                  onSelected: (_) =>
+                      setState(() => _priorityOption = 'standard'),
+                ),
+                ChoiceChip(
+                  label: const Text('Urgent'),
+                  selected: _priorityOption == 'urgent',
+                  onSelected: (_) =>
+                      setState(() => _priorityOption = 'urgent'),
+                ),
+                ChoiceChip(
+                  label: const Text('Other'),
+                  selected: _priorityOption == 'other',
+                  onSelected: (_) => setState(() => _priorityOption = 'other'),
+                ),
+              ],
+            ),
+            if (_priorityOption == 'urgent') ...[
+              const SizedBox(height: 8),
+              Text(
+                'For chest pain, severe bleeding, or breathing trouble, seek emergency care immediately.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('appointment-reason-field'),
+              controller: _reasonController,
+              maxLines: 3,
+              minLines: 2,
+              maxLength: 500,
+              decoration: InputDecoration(
+                labelText: _priorityOption == 'urgent'
+                    ? 'Describe urgent symptoms'
+                    : _priorityOption == 'other'
+                    ? 'Specify reason for visit'
+                    : 'Reason for visit (optional)',
+                hintText: 'Briefly describe your symptoms or reason…',
+                border: const OutlineInputBorder(),
+                alignLabelWithHint: true,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _composeReason()),
+          child: const Text('Request appointment'),
+        ),
+      ],
+    );
+  }
 }

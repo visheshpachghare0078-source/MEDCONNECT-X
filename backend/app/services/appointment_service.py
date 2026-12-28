@@ -79,8 +79,11 @@ class AppointmentService:
             ):
                 raise ConflictError("Doctor is busy and not available at this time.")
 
+            is_urgent_request = bool(
+                payload.reason and "[urgent]" in payload.reason.lower()
+            )
             availability = session.query(DoctorAvailability).filter_by(doctor_id=connection.doctor_id).all()
-            if availability:
+            if availability and not is_urgent_request:
                 fits_published_hours = False
                 for block in availability:
                     local_start = payload.starts_at.astimezone(ZoneInfo(block.timezone))
@@ -578,3 +581,89 @@ class AppointmentService:
     @classmethod
     def _utc_optional(cls, value: datetime | None) -> datetime | None:
         return cls._utc(value) if value is not None else None
+
+    _RED_FLAG_KEYWORDS = (
+        "chest pain",
+        "shortness of breath",
+        "difficulty breathing",
+        "unconscious",
+        "severe bleeding",
+        "stroke",
+        "suicidal",
+        "seizure",
+        "anaphylaxis",
+    )
+
+    @classmethod
+    def assess_rule_based_urgency(
+        cls,
+        *,
+        symptoms: list[str],
+        severity: str,
+        duration_days: int,
+        worsening: bool,
+        age: int | None = None,
+        chronic_conditions: list[str] | None = None,
+        vulnerable: bool = False,
+    ) -> dict[str, object]:
+        """Rule-based clinical urgency guidance; strictly decoupled from X-ray AI scores."""
+        combined = " ".join(s.lower() for s in symptoms)
+        matched_red_flags = [kw for kw in cls._RED_FLAG_KEYWORDS if kw in combined]
+        reasons: list[str] = []
+
+        if matched_red_flags:
+            reasons.append(f"Clinician-defined red flags detected: {', '.join(matched_red_flags)}")
+            return {
+                "priority_level": "emergency",
+                "emergency_care_recommended": True,
+                "emergency_guidance": (
+                    "Emergency symptoms detected. Seek immediate emergency medical care or call "
+                    "local emergency services instead of waiting for a routine appointment."
+                ),
+                "reasons": reasons,
+                "uses_ai_xray_scores": False,
+                "disclaimer": (
+                    "Rule-based appointment urgency guidance only; not clinically validated triage."
+                ),
+            }
+
+        score = 0
+        if severity == "severe":
+            score += 45
+            reasons.append("Severe symptom intensity reported")
+        elif severity == "moderate":
+            score += 20
+            reasons.append("Moderate symptom intensity reported")
+        else:
+            reasons.append("Mild symptom intensity reported")
+
+        if worsening:
+            score += 20
+            reasons.append("Symptoms reported as worsening")
+        if duration_days >= 7:
+            score += 15
+            reasons.append("Symptoms persisting for 7+ days")
+        if age is not None and (age >= 65 or age <= 5):
+            score += 15
+            reasons.append("Age-related vulnerability factor")
+        if vulnerable or (chronic_conditions and len(chronic_conditions) > 0):
+            score += 15
+            reasons.append("Relevant medical history or vulnerability factor")
+
+        if score >= 60:
+            level = "urgent"
+        elif score >= 35:
+            level = "high"
+        else:
+            level = "standard"
+
+        return {
+            "priority_level": level,
+            "emergency_care_recommended": False,
+            "emergency_guidance": None,
+            "reasons": reasons,
+            "uses_ai_xray_scores": False,
+            "disclaimer": (
+                "Rule-based appointment urgency guidance only; not clinically validated triage."
+            ),
+        }

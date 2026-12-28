@@ -99,10 +99,12 @@ class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
     final dosage = TextEditingController();
     final route = TextEditingController();
     final frequency = TextEditingController();
+    final durationDays = TextEditingController();
     final instructions = TextEditingController();
     final formKey = GlobalKey<FormState>();
     var startDate = DateTime.now();
     DateTime? endDate;
+    TimeOfDay? reminderTime;
 
     final payload = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -144,6 +146,49 @@ class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
                       maxLength: 120,
                       decoration: const InputDecoration(labelText: 'Frequency'),
                       validator: _requiredFormValue,
+                    ),
+                    TextFormField(
+                      controller: durationDays,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Duration (days, optional)',
+                        hintText: 'e.g. 3',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          TextButton.icon(
+                            onPressed: () async {
+                              final picked = await showTimePicker(
+                                context: dialogContext,
+                                initialTime:
+                                    reminderTime ??
+                                    const TimeOfDay(hour: 21, minute: 0),
+                              );
+                              if (picked != null) {
+                                setDialogState(() => reminderTime = picked);
+                              }
+                            },
+                            icon: const Icon(Icons.alarm_outlined),
+                            label: Text(
+                              reminderTime == null
+                                  ? 'Set daily reminder time'
+                                  : 'Daily reminder at ${reminderTime!.format(context)}',
+                            ),
+                          ),
+                          if (reminderTime != null)
+                            TextButton(
+                              onPressed: () =>
+                                  setDialogState(() => reminderTime = null),
+                              child: const Text('Clear'),
+                            ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Align(
@@ -231,6 +276,10 @@ class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
                 if (!formKey.currentState!.validate()) return;
                 String dateValue(DateTime date) =>
                     '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+                final parsedDays = int.tryParse(durationDays.text.trim());
+                final reminderStr = reminderTime == null
+                    ? null
+                    : '${reminderTime!.hour.toString().padLeft(2, '0')}:${reminderTime!.minute.toString().padLeft(2, '0')}';
                 Navigator.of(dialogContext).pop({
                   'medication_name': medication.text.trim(),
                   'dosage': dosage.text.trim(),
@@ -238,6 +287,10 @@ class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
                   'frequency': frequency.text.trim(),
                   'start_date': dateValue(startDate),
                   'end_date': endDate == null ? null : dateValue(endDate!),
+                  if (parsedDays != null && parsedDays > 0)
+                    'duration_days': parsedDays,
+                  'reminder_time': ?reminderStr,
+                  if (reminderStr != null) 'reminder_timezone': 'Asia/Kolkata',
                   'instructions': instructions.text.trim().isEmpty
                       ? null
                       : instructions.text.trim(),
@@ -253,6 +306,7 @@ class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
     dosage.dispose();
     route.dispose();
     frequency.dispose();
+    durationDays.dispose();
     instructions.dispose();
     if (payload == null || !mounted) return;
 

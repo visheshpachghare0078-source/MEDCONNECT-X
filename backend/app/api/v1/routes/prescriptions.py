@@ -6,7 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.core.deps import require_roles
 from app.models.user import User
-from app.schemas.prescriptions import PrescriptionCreate, PrescriptionResponse
+from app.schemas.prescriptions import (
+    PrescriptionCreate,
+    PrescriptionReminderResponse,
+    PrescriptionResponse,
+)
 from app.services.errors import ResourceNotFoundError
 from app.services.prescription_service import PrescriptionService
 
@@ -28,6 +32,19 @@ def list_my_prescriptions(
         before_created_at=before_created_at,
         before_prescription_id=before_prescription_id,
     )
+
+
+@router.get(
+    "/prescriptions/reminders",
+    response_model=list[PrescriptionReminderResponse],
+    tags=["prescriptions"],
+)
+def list_my_prescription_reminders(
+    limit: int = Query(default=100, ge=1, le=200),
+    patient: User = Depends(require_roles("patient")),
+) -> list[PrescriptionReminderResponse]:
+    """List scheduled daily medication reminders for the signed-in patient."""
+    return PrescriptionService.list_reminders_for_patient(patient, limit=limit)
 
 
 @router.get(

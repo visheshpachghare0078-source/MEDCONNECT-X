@@ -782,34 +782,87 @@ class MedicalReportAnalyzer:
                 if has_critical
                 else ""
             )
-            plain_summary = (
-                f"{intro} for '{title}': {len(biomarkers)} test(s) found; "
-                f"out-of-range finding(s): {flagged_str}.{urgent_note} "
-                f"{_ADVICE_TEMPLATES[lang]['discuss']}"
-            )
+            if lang == "hi":
+                plain_summary = (
+                    f"{intro} ('{title}'): {len(biomarkers)} जांच मिलीं; "
+                    f"सामान्य सीमा से बाहर परिणाम: {flagged_str}।{urgent_note} "
+                    f"{_ADVICE_TEMPLATES[lang]['discuss']}"
+                )
+            elif lang == "mr":
+                plain_summary = (
+                    f"{intro} ('{title}'): {len(biomarkers)} चाचण्या आढळल्या; "
+                    f"संदर्भ मर्यादेबाहेरील निष्कर्ष: {flagged_str}.{urgent_note} "
+                    f"{_ADVICE_TEMPLATES[lang]['discuss']}"
+                )
+            else:
+                plain_summary = (
+                    f"{intro} for '{title}': {len(biomarkers)} test(s) found; "
+                    f"out-of-range finding(s): {flagged_str}.{urgent_note} "
+                    f"{_ADVICE_TEMPLATES[lang]['discuss']}"
+                )
         elif biomarkers:
-            plain_summary = (
-                f"{intro} for '{title}': {len(biomarkers)} test(s) found within the "
-                "reference range shown on the report."
-            )
+            if lang == "hi":
+                plain_summary = (
+                    f"{intro} ('{title}'): {len(biomarkers)} जांच मिलीं और सभी "
+                    "रिपोर्ट में दी गई संदर्भ सीमा के भीतर हैं।"
+                )
+            elif lang == "mr":
+                plain_summary = (
+                    f"{intro} ('{title}'): {len(biomarkers)} चाचण्या आढळल्या आणि त्या "
+                    "अहवालातील संदर्भ मर्यादेत आहेत."
+                )
+            else:
+                plain_summary = (
+                    f"{intro} for '{title}': {len(biomarkers)} test(s) found within the "
+                    "reference range shown on the report."
+                )
         else:
-            plain_summary = (
-                f"{intro} for '{title}' ({category}): no clear numeric lab values were "
-                f"detected ({attachment_count} attachment(s)). Please review the original report "
-                "with your doctor rather than guessing missing details."
-            )
+            if lang == "hi":
+                plain_summary = (
+                    f"{intro} ('{title}'): कोई स्पष्ट संख्यात्मक जांच मान नहीं मिला "
+                    f"({attachment_count} संलग्नक)। कृपया अपने डॉक्टर के साथ मूल रिपोर्ट देखें।"
+                )
+            elif lang == "mr":
+                plain_summary = (
+                    f"{intro} ('{title}'): स्पष्ट संख्यात्मक तपासणी मूल्ये आढळली नाहीत "
+                    f"({attachment_count} संलग्नके). कृपया मूळ अहवाल डॉक्टरांसोबत तपासा."
+                )
+            else:
+                plain_summary = (
+                    f"{intro} for '{title}' ({category}): no clear numeric lab values were "
+                    f"detected ({attachment_count} attachment(s)). Please review the original report "
+                    "with your doctor rather than guessing missing details."
+                )
 
         doctor_discussion_points: list[str] = []
         if any(f["status"] == "critical" for f in abnormal_findings):
             doctor_discussion_points.append(_ADVICE_TEMPLATES[lang]["urgent"])
         for finding in abnormal_findings[:3]:
-            doctor_discussion_points.append(
-                f"Ask your doctor what your {finding['marker']} ({finding['value']} {finding['unit']}, {finding['status']}) means for you and whether a repeat test is needed."
-            )
+            if lang == "hi":
+                doctor_discussion_points.append(
+                    f"अपने डॉक्टर से पूछें कि {finding['marker']} ({finding['value']} {finding['unit']}, {finding['status_badge']}) का आपके लिए क्या अर्थ है और क्या दोबारा जांच की आवश्यकता है।"
+                )
+            elif lang == "mr":
+                doctor_discussion_points.append(
+                    f"तुमच्या डॉक्टरांना विचारा की {finding['marker']} ({finding['value']} {finding['unit']}, {finding['status_badge']}) याचा अर्थ काय आहे आणि पुन्हा तपासणी आवश्यक आहे का."
+                )
+            else:
+                doctor_discussion_points.append(
+                    f"Ask your doctor what your {finding['marker']} ({finding['value']} {finding['unit']}, {finding['status']}) means for you and whether a repeat test is needed."
+                )
         if not doctor_discussion_points and biomarkers:
-            doctor_discussion_points.append(
-                "Ask your doctor if these results look reassuring alongside how you have been feeling."
-            )
+            if lang == "hi":
+                doctor_discussion_points.append(
+                    "अपने डॉक्टर से पूछें कि क्या ये परिणाम आपके लक्षणों के साथ संतोषजनक हैं।"
+                )
+            elif lang == "mr":
+                doctor_discussion_points.append(
+                    "तुमच्या डॉक्टरांना विचारा की हे निष्कर्ष तुमच्या लक्षणांसोबत समाधानकारक आहेत का."
+                )
+            else:
+                doctor_discussion_points.append(
+                    "Ask your doctor if these results look reassuring alongside how you have been feeling."
+                )
 
         clinician_bullets = [
             f"Record: {title} ({category}) | Attachments: {attachment_count}",
@@ -826,6 +879,21 @@ class MedicalReportAnalyzer:
             )
 
         confidence = 0.88 if biomarkers else (0.74 if notes else 0.58)
+        localized_disclaimers = {
+            "en": (
+                "This explanation is for understanding your report only. It is not a medical "
+                "diagnosis and does not recommend medicines or dosages. Always confirm results "
+                "with your doctor."
+            ),
+            "hi": (
+                "यह व्याख्या केवल आपकी रिपोर्ट समझने के लिए है। यह कोई चिकित्सीय निदान नहीं है "
+                "और न ही किसी दवा या खुराक की सलाह देती है। कृपया परिणाम हमेशा अपने डॉक्टर से सत्यापित करें।"
+            ),
+            "mr": (
+                "हे स्पष्टीकरण फक्त तुमचा अहवाल समजून घेण्यासाठी आहे. हे वैद्यकीय निदान नाही आणि "
+                "कोणत्याही औषधांचा किंवा मात्रेचा सल्ला देत नाही. कृपया निष्कर्ष नेहमी तुमच्या डॉक्टरांकडून तपासून घ्या."
+            ),
+        }
 
         return {
             "title": title,
@@ -843,9 +911,5 @@ class MedicalReportAnalyzer:
             "extracted_symptoms": symptom_names,
             "follow_up_questions": follow_up_questions,
             "requires_doctor_approval": True,
-            "disclaimer": (
-                "This explanation is for understanding your report only. It is not a medical "
-                "diagnosis and does not recommend medicines or dosages. Always confirm results "
-                "with your doctor."
-            ),
+            "disclaimer": localized_disclaimers.get(lang, localized_disclaimers["en"]),
         }

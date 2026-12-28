@@ -42,7 +42,14 @@ _MODEL_NAME = "TorchXRayVision DenseNet-121 densenet121-res224-all"
 _MODEL_OUTPUT_THRESHOLD = 0.5
 _SUPPORTED_IMAGES = {
     "image/jpeg": (b"\xff\xd8\xff", ".jpg"),
+    "image/jpg": (b"\xff\xd8\xff", ".jpg"),
     "image/png": (b"\x89PNG\r\n\x1a\n", ".png"),
+    "image/webp": (b"RIFF", ".webp"),
+}
+_PIL_FORMAT_TO_MIME = {
+    "JPEG": ("image/jpeg", ".jpg"),
+    "PNG": ("image/png", ".png"),
+    "WEBP": ("image/webp", ".webp"),
 }
 _NO_FINDING_LABELS = {"no finding", "nofinding"}
 
@@ -58,14 +65,17 @@ class XrayScreeningService:
         content: bytes,
     ) -> XrayStudyResponse:
         cls._ensure_enabled()
-        normalized_type = (content_type or "").lower().strip()
-        if normalized_type not in _SUPPORTED_IMAGES:
-            raise InvalidXrayImageError("Only JPEG and PNG chest X-ray images are accepted.")
         if not content or len(content) > settings.xray_screening_max_bytes:
             raise InvalidXrayImageError("The image is empty or exceeds the configured size limit.")
-        signature, extension = _SUPPORTED_IMAGES[normalized_type]
-        if not content.startswith(signature):
-            raise InvalidXrayImageError("The file content does not match its declared image format.")
+        normalized_type = (content_type or "").lower().split(";")[0].strip()
+        try:
+            with Image.open(io.BytesIO(content)) as probe:
+                detected_format = (probe.format or "").upper()
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+            raise InvalidXrayImageError("The image is corrupted or cannot be decoded.") from exc
+        if detected_format not in _PIL_FORMAT_TO_MIME:
+            raise InvalidXrayImageError("Only JPEG, PNG, and WEBP chest X-ray images are accepted.")
+        normalized_type, extension = _PIL_FORMAT_TO_MIME[detected_format]
 
         quality_warning = cls._validate_image(content)
         init_db()
@@ -291,8 +301,8 @@ class XrayScreeningService:
     def _validate_image(content: bytes) -> str | None:
         try:
             with Image.open(io.BytesIO(content)) as image:
-                if image.format not in {"JPEG", "PNG"}:
-                    raise InvalidXrayImageError("Only JPEG and PNG chest X-ray images are accepted.")
+                if image.format not in {"JPEG", "PNG", "WEBP"}:
+                    raise InvalidXrayImageError("Only JPEG, PNG, and WEBP chest X-ray images are accepted.")
                 if image.width < 128 or image.height < 128:
                     raise InvalidXrayImageError("The image resolution is too small to process.")
                 if image.width * image.height > 40_000_000:

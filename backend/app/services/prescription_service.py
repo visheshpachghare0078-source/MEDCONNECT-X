@@ -2,18 +2,25 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, time, timedelta, timezone
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal, init_db
 from app.models.care_connection import CareConnection
 from app.models.prescription import Prescription
+from app.models.prescription_reminder import PrescriptionReminder
 from app.models.user import User
 from app.repositories.prescription_repository import PrescriptionRepository
 from app.repositories.user_repository import UserRepository
-from app.schemas.prescriptions import PrescriptionCreate, PrescriptionResponse
+from app.schemas.prescriptions import (
+    PrescriptionCreate,
+    PrescriptionReminderResponse,
+    PrescriptionResponse,
+)
 from app.services.audit_service import AuditService
 from app.services.errors import ResourceNotFoundError
 from app.services.notification_service import NotificationService
@@ -41,6 +48,9 @@ class PrescriptionService:
                 frequency=payload.frequency,
                 start_date=payload.start_date,
                 end_date=payload.end_date,
+                duration_days=payload.duration_days,
+                reminder_time=payload.reminder_time,
+                reminder_timezone=payload.reminder_timezone if payload.reminder_time else None,
                 instructions=payload.instructions,
             )
             AuditService.record(
@@ -51,6 +61,14 @@ class PrescriptionService:
                 resource_id=prescription.id,
             )
             PrescriptionRepository(session).create(prescription)
+            if payload.reminder_time:
+                cls._schedule_daily_reminders(
+                    session,
+                    prescription=prescription,
+                    reminder_time=payload.reminder_time,
+                    reminder_timezone=payload.reminder_timezone or "Asia/Kolkata",
+                )
+                session.commit()
             response = cls._response(session, prescription)
 
         NotificationService.send_to_user(
@@ -157,6 +175,75 @@ class PrescriptionService:
             frequency=prescription.frequency,
             start_date=prescription.start_date,
             end_date=prescription.end_date,
+            duration_days=prescription.duration_days,
+            reminder_time=prescription.reminder_time,
+            reminder_timezone=prescription.reminder_timezone,
             instructions=prescription.instructions,
             created_at=created_at.astimezone(timezone.utc),
         )
+
+    @staticmethod
+    def _schedule_daily_reminders(
+        session: Session,
+        *,
+        prescription: Prescription,
+        reminder_time: str,
+        reminder_timezone: str,
+    ) -> None:
+        zone = ZoneInfo(reminder_timezone)
+        parsed_time = time.fromisoformat(reminder_time)
+        total_days = prescription.duration_days
+        if total_days is None:
+            if prescription.end_date is not None:
+                total_days = (prescription.end_date - prescription.start_date).days + 1
+            else:
+                total_days = 1
+        for offset in range(max(total_days, 1)):
+            day = prescription.start_date + timedelta(days=offset)
+            scheduled_utc = datetime.combine(day, parsed_time, tzinfo=zone).astimezone(
+                timezone.utc
+            )
+            session.add(
+                PrescriptionReminder(
+                    id=str(uuid4()),
+                    prescription_id=prescription.id,
+                    patient_id=prescription.patient_id,
+                    medication_name=prescription.medication_name,
+                    dosage=prescription.dosage,
+                    reminder_date=day,
+                    scheduled_for=scheduled_utc,
+                )
+            )
+
+    @staticmethod
+    def list_reminders_for_patient(
+        patient: User, *, limit: int = 100
+    ) -> list[PrescriptionReminderResponse]:
+        init_db()
+        with SessionLocal() as session:
+            rows = session.scalars(
+                select(PrescriptionReminder)
+                .where(PrescriptionReminder.patient_id == patient.id)
+                .order_by(PrescriptionReminder.scheduled_for.asc())
+                .limit(limit)
+            ).all()
+            return [
+                PrescriptionReminderResponse(
+                    id=row.id,
+                    prescription_id=row.prescription_id,
+                    medication_name=row.medication_name,
+                    dosage=row.dosage,
+                    reminder_date=row.reminder_date,
+                    scheduled_for=(
+                        row.scheduled_for.replace(tzinfo=timezone.utc)
+                        if row.scheduled_for.tzinfo is None
+                        else row.scheduled_for.astimezone(timezone.utc)
+                    ),
+                    sent_at=(
+                        row.sent_at.replace(tzinfo=timezone.utc)
+                        if row.sent_at is not None and row.sent_at.tzinfo is None
+                        else row.sent_at
+                    ),
+                )
+                for row in rows
+            ]

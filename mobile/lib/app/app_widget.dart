@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import '../features/auth/auth_screen.dart';
 import '../features/doctor/doctor_dashboard.dart';
 import '../features/patient/patient_dashboard.dart';
+import '../features/technician/technician_dashboard.dart';
 import '../models/account_user.dart';
 import '../repositories/auth_repository.dart';
 import '../services/firebase_messaging_service.dart';
@@ -267,6 +268,14 @@ class _MedConnectAppState extends State<MedConnectApp> {
       },
       home: _token == null || _user == null
           ? AuthScreen(api: _api, onAuthenticated: _signIn)
+          : _user!['role'] == 'radiology_technician'
+          ? TechnicianDashboard(
+              key: ValueKey('tech-dashboard-$_notificationRevision'),
+              api: _api,
+              token: _token!,
+              user: _user!,
+              onSignOut: _signOut,
+            )
           : _user!['role'] == 'doctor'
           ? DoctorDashboard(
               key: ValueKey('dashboard-$_notificationRevision'),

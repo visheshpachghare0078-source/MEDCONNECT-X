@@ -8,6 +8,7 @@ import firebase_admin
 from app.db.session import SessionLocal, init_db
 from app.models.appointment import Appointment
 from app.models.appointment_reminder import AppointmentReminder
+from app.models.prescription_reminder import PrescriptionReminder
 from app.services.firebase_service import initialize_firebase_admin
 from app.services.notification_service import NotificationService
 
@@ -51,7 +52,32 @@ def send_due_reminders(*, limit: int = 250) -> int:
             body=f"You have a confirmed appointment in {lead}.",
             event="appointment_reminder",
         )
-    return len(deliveries)
+
+    med_deliveries: list[tuple[str, str, str]] = []
+    with SessionLocal() as session:
+        due_meds = session.scalars(
+            select(PrescriptionReminder)
+            .where(
+                PrescriptionReminder.sent_at.is_(None),
+                PrescriptionReminder.scheduled_for <= now,
+            )
+            .order_by(PrescriptionReminder.scheduled_for, PrescriptionReminder.id)
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        ).all()
+        for med in due_meds:
+            med_deliveries.append((med.patient_id, med.medication_name, med.dosage))
+            med.sent_at = now
+        session.commit()
+
+    for patient_id, medication_name, dosage in med_deliveries:
+        NotificationService.send_to_user(
+            patient_id,
+            title="Medication reminder",
+            body=f"Time to take {medication_name} ({dosage}).",
+            event="medication_reminder",
+        )
+    return len(deliveries) + len(med_deliveries)
 
 
 if __name__ == "__main__":

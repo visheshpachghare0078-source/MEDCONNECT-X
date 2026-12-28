@@ -10,9 +10,14 @@ export 'app/app_widget.dart' show MedConnectApp;
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!kIsWeb) {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    try {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+    } catch (_) {
+      // Allow platforms without Firebase options (e.g., unconfigured iOS/macOS)
+      // to launch cleanly without push notifications.
+    }
   }
   runApp(const MedConnectApp());
 }

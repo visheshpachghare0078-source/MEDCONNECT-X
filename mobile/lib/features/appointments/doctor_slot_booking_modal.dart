@@ -172,6 +172,15 @@ class _DoctorSlotBookingModalState extends State<DoctorSlotBookingModal> {
       for (final list in _slotsByDay.values) {
         list.sort((a, b) => a.compareTo(b));
       }
+      if ((_slotsByDay[_formatDayKey(_selectedDate)] ?? []).isEmpty &&
+          _slotsByDay.isNotEmpty) {
+        final sortedKeys = _slotsByDay.keys.toList()..sort();
+        final firstDaySlots = _slotsByDay[sortedKeys.first];
+        if (firstDaySlots != null && firstDaySlots.isNotEmpty) {
+          final firstSlot = firstDaySlots.first;
+          _selectedDate = DateTime(firstSlot.year, firstSlot.month, firstSlot.day);
+        }
+      }
 
       setState(() => _loading = false);
     } on ApiException catch (e) {
@@ -476,6 +485,24 @@ class _DoctorSlotBookingModalState extends State<DoctorSlotBookingModal> {
                                           color: colors.onSurfaceVariant,
                                         ),
                                       ),
+                                      if (_selectedDate.year == DateTime.now().year &&
+                                          _selectedDate.month == DateTime.now().month &&
+                                          _selectedDate.day == DateTime.now().day) ...[
+                                        const SizedBox(height: 16),
+                                        FilledButton.icon(
+                                          icon: const Icon(Icons.bolt_rounded, size: 18),
+                                          label: const Text('Request Urgent Appointment Today'),
+                                          onPressed: () {
+                                            final now = DateTime.now();
+                                            final candidate = now.add(const Duration(minutes: 10));
+                                            final endOfToday = DateTime(now.year, now.month, now.day, 23, 55);
+                                            final slot = candidate.isAfter(endOfToday)
+                                                ? now.add(const Duration(minutes: 2))
+                                                : candidate;
+                                            Navigator.of(context).pop(slot);
+                                          },
+                                        ),
+                                      ],
                                       if (_nextAvailableDay != null) ...[
                                         const SizedBox(height: 16),
                                         FilledButton.tonalIcon(

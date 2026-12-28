@@ -17,6 +17,7 @@ from .xray_study import XrayStudy
 from .ct_study import CtStudy
 from .password_reset_token import PasswordResetToken
 from .prescription import Prescription
+from .prescription_reminder import PrescriptionReminder
 from .privacy_request import PrivacyRequest
 from .profile import Profile
 from .rate_limit_bucket import RateLimitBucket
@@ -24,11 +25,19 @@ from .revoked_access_token import RevokedAccessToken
 from .user import User
 from .user_preference import UserPreference
 from .clinical_intelligence import PatientVital, ClinicalSummary, ClinicalAlert
+from .radiology import (
+    DoctorTechnicianConnection,
+    RadiologyCaseAuthorization,
+    RadiologyReport,
+    RadiologySubmission,
+    TechnicianProfile,
+)
 
 __all__ = [
     "Appointment",
     "AppointmentFeedback",
     "AppointmentReminder",
+    "PrescriptionReminder",
     "AuditEvent",
     "CareConnection",
     "CoordinationRequest",
@@ -51,4 +60,9 @@ __all__ = [
     "PatientVital",
     "ClinicalSummary",
     "ClinicalAlert",
+    "TechnicianProfile",
+    "DoctorTechnicianConnection",
+    "RadiologyCaseAuthorization",
+    "RadiologySubmission",
+    "RadiologyReport",
 ]

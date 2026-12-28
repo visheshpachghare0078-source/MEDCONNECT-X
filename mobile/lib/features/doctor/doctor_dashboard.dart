@@ -21,6 +21,7 @@ import 'clinical_copilot_modal.dart';
 import '../patient/medical_timeline_modal.dart';
 import 'xray_screening_screen.dart';
 import 'ct_screening_screen.dart';
+import 'radiology_review_section.dart';
 
 class DoctorDashboard extends StatefulWidget {
   const DoctorDashboard({
@@ -577,7 +578,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 7,
+      length: 8,
       initialIndex: widget.initialTab,
       child: Scaffold(
         appBar: DashboardAppBar(
@@ -610,6 +611,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             Tab(icon: Icon(Icons.privacy_tip_outlined), text: 'Privacy'),
             Tab(icon: Icon(Icons.monitor_heart_outlined), text: 'X-ray'),
             Tab(icon: Icon(Icons.medical_services_outlined), text: 'CT'),
+            Tab(icon: Icon(Icons.biotech_outlined), text: 'Radiology'),
           ],
         ),
         body: Column(
@@ -649,6 +651,10 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                                       ?.toLowerCase()
                                       .contains('radiolog') ??
                                   false),
+                        ),
+                        RadiologyReviewSection(
+                          api: widget.api,
+                          token: widget.token,
                         ),
                       ],
                     ),

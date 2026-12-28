@@ -3,7 +3,10 @@
 import logging
 from datetime import datetime
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
@@ -172,3 +175,32 @@ def create_video_session(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Video calling is temporarily unavailable. Please try again.",
         ) from exc
+
+
+class AppointmentUrgencyRequest(BaseModel):
+    """Rule-based clinical urgency assessment payload (decoupled from X-ray scores)."""
+
+    symptoms: list[str] = Field(min_length=1, max_length=20)
+    severity: Literal["mild", "moderate", "severe"] = "mild"
+    duration_days: int = Field(default=1, ge=0, le=365)
+    worsening: bool = False
+    age: int | None = Field(default=None, ge=0, le=125)
+    chronic_conditions: list[str] = Field(default_factory=list, max_length=20)
+    vulnerable: bool = False
+
+
+@router.post("/appointments/urgency-assessment", tags=["appointments"])
+def assess_appointment_urgency(
+    payload: AppointmentUrgencyRequest,
+    _user: User = Depends(require_roles("patient", "doctor")),
+) -> dict[str, object]:
+    """Evaluate appointment priority from clinical symptoms/red flags without AI X-ray scores."""
+    return AppointmentService.assess_rule_based_urgency(
+        symptoms=payload.symptoms,
+        severity=payload.severity,
+        duration_days=payload.duration_days,
+        worsening=payload.worsening,
+        age=payload.age,
+        chronic_conditions=payload.chronic_conditions,
+        vulnerable=payload.vulnerable,
+    )

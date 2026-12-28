@@ -33,6 +33,11 @@ def get_current_user(token: str = Depends(get_bearer_token)) -> User:
         user = UserRepository(session).get_by_id(user_id)
         if user is None or user.deleted_at is not None:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found.")
+        if not getattr(user, "is_active", True):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This account has been deactivated.",
+            )
         if user.role == "admin" and not user.mfa_secret_encrypted:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,

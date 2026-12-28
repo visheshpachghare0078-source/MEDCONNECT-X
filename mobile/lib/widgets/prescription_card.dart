@@ -10,6 +10,8 @@ class PrescriptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final endDate = prescription['end_date'] as String?;
+    final durationDays = prescription['duration_days'] as int?;
+    final reminderTime = prescription['reminder_time'] as String?;
     final instructions = prescription['instructions'] as String?;
     final prescribedBy = prescription['doctor_name'] as String?;
     return Card(
@@ -54,6 +56,29 @@ class PrescriptionCard extends StatelessWidget {
                     '${endDate == null ? '' : ' to ${formatDateLabel(endDate)}'}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
+                  if (reminderTime != null && reminderTime.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.alarm_on_outlined,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Daily reminder at $reminderTime'
+                            '${durationDays == null ? '' : ' · $durationDays days'}',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   if (prescribedBy != null) ...[
                     const SizedBox(height: 4),
                     Text(

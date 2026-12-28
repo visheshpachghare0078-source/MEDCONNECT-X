@@ -19,6 +19,7 @@ from .clinical_intelligence import router as clinical_intelligence_router
 from .coordination_requests import router as coordination_requests_router
 from .xray_screening import router as xray_screening_router
 from .ct_screening import router as ct_screening_router
+from .radiology import router as radiology_router
 
 __all__ = [
     "auth_router",
@@ -36,6 +37,7 @@ __all__ = [
     "prescriptions_router",
     "system_router",
     "operations_router",
+    "radiology_router",
     "clinical_intelligence_router",
     "coordination_requests_router",
     "xray_screening_router",

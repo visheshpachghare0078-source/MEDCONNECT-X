@@ -35,6 +35,8 @@
 	<string>Use the camera for video appointments with your doctor.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Use the microphone for voice messages and video appointments with your doctor.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Select medical report images or a profile photo from your library.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
