@@ -75,6 +75,12 @@ class XrayScreeningService:
             raise InvalidXrayImageError("The image is corrupted or cannot be decoded.") from exc
         if detected_format not in _PIL_FORMAT_TO_MIME:
             raise InvalidXrayImageError("Only JPEG, PNG, and WEBP chest X-ray images are accepted.")
+        if detected_format == "WEBP":
+            with Image.open(io.BytesIO(content)) as webp_img:
+                png_buf = io.BytesIO()
+                webp_img.convert("RGB").save(png_buf, format="PNG")
+                content = png_buf.getvalue()
+            detected_format = "PNG"
         normalized_type, extension = _PIL_FORMAT_TO_MIME[detected_format]
 
         quality_warning = cls._validate_image(content)

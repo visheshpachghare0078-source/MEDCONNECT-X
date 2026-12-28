@@ -656,7 +656,13 @@ class RadiologyService:
 
         with Image.open(BytesIO(content)) as probe:
             fmt = (probe.format or "").upper()
-        fmt_to_mime = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp"}
+        if fmt == "WEBP":
+            with Image.open(BytesIO(content)) as webp_img:
+                png_buf = BytesIO()
+                webp_img.convert("RGB").save(png_buf, format="PNG")
+                content = png_buf.getvalue()
+            fmt = "PNG"
+        fmt_to_mime = {"PNG": "image/png", "JPEG": "image/jpeg"}
         if fmt not in fmt_to_mime:
             raise InvalidXrayImageError("X-ray image must be PNG, JPEG, or WEBP.")
         normalized_type = fmt_to_mime[fmt]

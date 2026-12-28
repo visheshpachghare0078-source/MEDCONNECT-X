@@ -67,6 +67,7 @@ class _PatientDashboardState extends State<PatientDashboard>
   bool _hasMoreConnections = false;
   bool _loadingMoreConnections = false;
   List<Map<String, dynamic>> _appointments = [];
+  bool _showCancelledAppointments = false;
   bool _hasMoreAppointments = false;
   bool _loadingMoreAppointments = false;
   List<Map<String, dynamic>> _medicalRecords = [];
@@ -1365,10 +1366,34 @@ class _PatientDashboardState extends State<PatientDashboard>
             title: 'No appointments yet',
             subtitle: 'Request a 60-minute visit from a connected doctor.',
           )
-        else
+        else ...[
+          if (_appointments.any(
+            (item) =>
+                item['status'] == 'cancelled' || item['status'] == 'declined',
+          ))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FilterChip(
+                  label: Text(
+                    _showCancelledAppointments
+                        ? 'Hide cancelled'
+                        : 'Show cancelled',
+                  ),
+                  selected: _showCancelledAppointments,
+                  onSelected: (value) =>
+                      setState(() => _showCancelledAppointments = value),
+                ),
+              ),
+            ),
           ..._appointments
               .where(
-                (item) => item['id'] != _nextConfirmedAppointment?['id'],
+                (item) =>
+                    item['id'] != _nextConfirmedAppointment?['id'] &&
+                    (_showCancelledAppointments ||
+                        (item['status'] != 'cancelled' &&
+                            item['status'] != 'declined')),
               )
               .toList()
               .asMap()
@@ -1609,6 +1634,7 @@ class _PatientDashboardState extends State<PatientDashboard>
               ),
             );
           }),
+        ],
         if (_hasMoreAppointments)
           _loadOlderButton(_loadingMoreAppointments, _loadMoreAppointments),
       ],

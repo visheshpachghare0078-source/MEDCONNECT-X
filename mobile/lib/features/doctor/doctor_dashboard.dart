@@ -73,6 +73,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   bool _loadingMoreConnections = false;
   List<Map<String, dynamic>> _appointments = [];
   String _priorityFilter = 'all';
+  bool _showCancelledAppointments = false;
   bool _hasMoreAppointments = false;
   bool _loadingMoreAppointments = false;
   bool _loading = true;
@@ -1320,6 +1321,21 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                             setState(() => _priorityFilter = option.$1),
                       ),
                     ),
+                  if (_appointments.any(
+                    (item) =>
+                        item['status'] == 'cancelled' ||
+                        item['status'] == 'declined',
+                  ))
+                    FilterChip(
+                      label: Text(
+                        _showCancelledAppointments
+                            ? 'Hide cancelled'
+                            : 'Show cancelled',
+                      ),
+                      selected: _showCancelledAppointments,
+                      onSelected: (value) =>
+                          setState(() => _showCancelledAppointments = value),
+                    ),
                 ],
               ),
             ),
@@ -1327,6 +1343,9 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 .where(
                   (item) =>
                       item['id'] != _nextConfirmedAppointment?['id'] &&
+                      (_showCancelledAppointments ||
+                          (item['status'] != 'cancelled' &&
+                              item['status'] != 'declined')) &&
                       (_priorityFilter == 'all' ||
                           ((item['priority_level'] as String?) ?? 'normal') ==
                               _priorityFilter),
