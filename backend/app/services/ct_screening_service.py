@@ -618,7 +618,7 @@ def _load_monai_bundle(bundle_path: str):
                 detections_per_img=300,
             )
             detector.set_sliding_window_inferer(
-                roi_size=inference_cfg.get("infer_patch_size", [512, 512, 192]),
+                roi_size=[128, 128, 64],
                 overlap=0.25,
                 sw_batch_size=1,
                 mode="constant",
