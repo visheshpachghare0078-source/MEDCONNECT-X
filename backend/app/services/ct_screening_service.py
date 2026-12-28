@@ -101,8 +101,12 @@ class CtScreeningService:
         try:
             now = datetime.now(timezone.utc)
             try:
-                outputs = cls._infer(content, extension=extension, body_region=region)
-                analysis_status = "completed"
+                if extension not in {".nii", ".nii.gz"}:
+                    outputs = None
+                    analysis_status = "skipped_2d"
+                else:
+                    outputs = cls._infer(content, extension=extension, body_region=region)
+                    analysis_status = "completed"
             except CtModelUnavailableError as exc:
                 outputs = None
                 analysis_status = "failed"
@@ -526,9 +530,12 @@ class CtScreeningService:
 
     @staticmethod
     def _response(study: CtStudy) -> CtStudyResponse:
-        analysis_status = (
-            "AI Analysis Failed" if study.analysis_status == "failed" else "AI Analysis Completed"
-        )
+        if study.analysis_status == "skipped_2d":
+            analysis_status = "2D Slice (No 3D AI)"
+        elif study.analysis_status == "failed":
+            analysis_status = "AI Analysis Failed"
+        else:
+            analysis_status = "AI Analysis Completed"
         review_status = (
             "Reviewed by Radiologist"
             if study.verified_at is not None

@@ -172,25 +172,37 @@ def test_ct_inference_happy_path_and_2d_key_slice(monkeypatch) -> None:
         "_infer",
         staticmethod(
             lambda content, *, extension, body_region: [
-                {"label": "Lung Nodule", "score": 0.62, "flagged": True},
-                {"label": "Pleural Effusion", "score": 0.14, "flagged": False},
+                {"label": "Lung Nodule (candidate #1)", "score": 0.62, "flagged": True},
             ]
         ),
     )
     patient_id, doctor_headers, patient_headers = _create_connected_users()
 
-    upload = client.post(
+    # 3D NIfTI volume runs real inference hook.
+    upload_3d = client.post(
+        "/api/v1/ct-screening/studies",
+        headers=doctor_headers,
+        data={"patient_id": patient_id, "body_region": "chest"},
+        files={"file": ("chest.nii.gz", _fake_nifti_gz_bytes(), "application/gzip")},
+    )
+    assert upload_3d.status_code == 201, upload_3d.text
+    body_3d = upload_3d.json()
+    assert body_3d["analysis_status"] == "AI Analysis Completed"
+    assert body_3d["model_outputs"][0]["flagged"] is True
+
+    # 2D PNG key slice skips 3D AI honestly and awaits radiologist review.
+    upload_2d = client.post(
         "/api/v1/ct-screening/studies",
         headers=doctor_headers,
         data={"patient_id": patient_id, "body_region": "chest"},
         files={"file": ("slice.png", _fake_png_bytes(), "image/png")},
     )
-    assert upload.status_code == 201, upload.text
-    body = upload.json()
-    assert body["analysis_status"] == "AI Analysis Completed"
-    assert body["model_outputs"][0]["label"] == "Lung Nodule"
-    assert body["model_outputs"][0]["flagged"] is True
+    assert upload_2d.status_code == 201, upload_2d.text
+    body_2d = upload_2d.json()
+    assert body_2d["analysis_status"] == "2D Slice (No 3D AI)"
+    assert body_2d["status"] == "Awaiting Radiologist Review"
+    assert body_2d["model_outputs"] is None
 
     listed = client.get("/api/v1/ct-screening/studies", headers=patient_headers)
     assert listed.status_code == 200
-    assert len(listed.json()) == 1
+    assert len(listed.json()) == 2

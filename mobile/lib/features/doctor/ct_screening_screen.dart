@@ -39,6 +39,7 @@ class _CtScreeningScreenState extends State<CtScreeningScreen> {
   String? _contentType;
   List<Map<String, dynamic>> _studies = [];
   Map<String, dynamic>? _selectedStudy;
+  String? _imageUrl;
   bool _loading = false;
   bool _busy = false;
   String? _error;
@@ -182,9 +183,11 @@ class _CtScreeningScreenState extends State<CtScreeningScreen> {
       setState(() {
         _studies = [study, ..._studies];
         _selectedStudy = study;
+        _imageUrl = null;
         _fileBytes = null;
         _filename = null;
       });
+      await _loadImageLinkIf2D(study);
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
@@ -234,6 +237,31 @@ class _CtScreeningScreenState extends State<CtScreeningScreen> {
       if (mounted) setState(() => _error = error.message);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _selectStudy(Map<String, dynamic> study) async {
+    setState(() {
+      _selectedStudy = study;
+      _imageUrl = null;
+    });
+    await _loadImageLinkIf2D(study);
+  }
+
+  Future<void> _loadImageLinkIf2D(Map<String, dynamic> study) async {
+    final ct = (study['content_type'] as String? ?? '').toLowerCase();
+    if (ct != 'image/jpeg' && ct != 'image/png') return;
+    try {
+      final res = await widget.api.post(
+        'ct-screening/studies/${study['id']}/file-link',
+        token: widget.token,
+      );
+      if (!mounted || _selectedStudy?['id'] != study['id']) return;
+      if (res is Map && res['url'] is String) {
+        setState(() => _imageUrl = res['url'] as String);
+      }
+    } catch (_) {
+      // Non-fatal: metadata and radiologist review still work.
     }
   }
 
@@ -389,7 +417,7 @@ class _CtScreeningScreenState extends State<CtScreeningScreen> {
                   '${study['status']} · ${_formatDateTime(context, study['created_at'] as String?)}',
                 ),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => setState(() => _selectedStudy = study),
+                onTap: () => _selectStudy(study),
               ),
             ),
           if (_selectedStudy != null) ...[
@@ -435,10 +463,26 @@ class _CtScreeningScreenState extends State<CtScreeningScreen> {
             ),
             if (study['quality_warning'] is String)
               _warningCard(context, study['quality_warning'] as String),
+            if (_imageUrl != null) ...[
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(
+                  _imageUrl!,
+                  height: 240,
+                  width: double.infinity,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) =>
+                      const Text('The CT image preview could not be loaded.'),
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             _infoCard(
               context,
-              study['analysis_status'] == 'AI Analysis Failed'
+              study['analysis_status'] == '2D Slice (No 3D AI)'
+                  ? 'In simple words: This 2D CT image is saved safely for a specialist doctor to review. Automatic 3D AI screening only runs on full .nii / .nii.gz CT volumes.'
+                  : study['analysis_status'] == 'AI Analysis Failed'
                   ? 'In simple words: The computer CT check could not run (no fake score is shown). A specialist doctor must review the scan directly.'
                   : flagged.isEmpty
                   ? 'In simple words: The computer check did not mark any area for a closer look. A specialist doctor still needs to confirm the CT scan.'
