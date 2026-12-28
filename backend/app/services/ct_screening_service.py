@@ -624,6 +624,7 @@ def _load_monai_bundle(bundle_path: str):
                 mode="constant",
                 device="cpu",
             )
+            detector.eval()
             return "retinanet_detector", detector, labels
 
         return "classifier", network, labels
