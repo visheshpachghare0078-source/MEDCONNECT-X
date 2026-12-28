@@ -11,8 +11,8 @@ values (
     'medical-record-documents',
     'medical-record-documents',
     false,
-    20971520,
-    array['application/pdf', 'image/jpeg', 'image/png']::text[]
+    52428800,
+    array['application/pdf', 'image/jpeg', 'image/png', 'application/octet-stream', 'application/gzip']::text[]
 )
 on conflict (id) do update
 set name = excluded.name,

@@ -107,7 +107,10 @@ class CtScreeningService:
                 outputs = None
                 analysis_status = "failed"
                 note = str(exc)
-                quality_warning = f"{quality_warning} {note}".strip() if quality_warning else note
+                if not quality_warning:
+                    quality_warning = note
+                elif note not in quality_warning and "2D key-slice" not in quality_warning:
+                    quality_warning = f"{quality_warning} {note}".strip()
             analyzed_at = datetime.now(timezone.utc)
             study = CtStudy(
                 id=study_id,
