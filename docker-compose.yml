@@ -2,6 +2,8 @@ services:
   api:
     build:
       context: ./backend
+      args:
+        INSTALL_CT_DEPS: "true"
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://medconnect_local:medconnect_local@postgres:5432/medconnect}
