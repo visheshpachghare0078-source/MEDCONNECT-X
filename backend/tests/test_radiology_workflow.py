@@ -338,3 +338,38 @@ def test_lab_report_localized_explanations_and_appointment_urgency() -> None:
     assert emerg.json()["priority_level"] == "emergency"
     assert emerg.json()["emergency_care_recommended"] is True
     assert emerg.json()["uses_ai_xray_scores"] is False
+
+
+def test_gradcam_overlay_returns_valid_png_for_cnn_model() -> None:
+    import torch
+    import torch.nn as nn
+    from app.ai.radiology_screening import _compute_gradcam_overlay_b64, _prepare_tensor
+
+    class _TinyChestNet(nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.features = nn.Sequential(
+                nn.Conv2d(1, 8, kernel_size=3, padding=1),
+                nn.ReLU(),
+            )
+            self.head = nn.Linear(8, 2)
+
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            feat = self.features(x)
+            pooled = feat.mean(dim=(2, 3))
+            return self.head(pooled)
+
+    model = _TinyChestNet()
+    img = Image.new("RGB", (64, 64), color=(60, 60, 60))
+    for y in range(20, 44):
+        for x in range(20, 44):
+            img.putpixel((x, y), (220, 220, 220))
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    img_bytes = buf.getvalue()
+    tensor = _prepare_tensor(img_bytes)
+    full_b64, region_b64 = _compute_gradcam_overlay_b64(model, tensor, img_bytes, target_index=0)
+    assert full_b64 is not None
+    assert len(full_b64) > 50
+    assert region_b64 is not None
+    assert len(region_b64) > 50

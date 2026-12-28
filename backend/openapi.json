@@ -3739,6 +3739,39 @@
             "title": "Findings",
             "type": "array"
           },
+          "highlighted_image_base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highlighted Image Base64"
+          },
+          "highlighted_region_image_base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highlighted Region Image Base64"
+          },
+          "localization_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Localization Method"
+          },
           "localization_supported": {
             "default": false,
             "title": "Localization Supported",

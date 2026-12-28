@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from io import BytesIO
 import logging
 import threading
@@ -121,6 +122,98 @@ def _prepare_tensor(content: bytes) -> Any:
     return resized
 
 
+def _compute_gradcam_overlay_b64(
+    model: Any, tensor: Any, content: bytes, target_index: int
+) -> tuple[str | None, str | None]:
+    """Compute genuine Grad-CAM spatial activation overlay + zoomed region crop from DenseNet-121.
+
+    Returns (full_overlay_b64, zoomed_region_b64) only when real gradients are computed.
+    """
+    import numpy as np
+    import torch
+    import torch.nn.functional as F
+
+    features_layer = getattr(model, "features", None)
+    if features_layer is None:
+        return None, None
+
+    activations: list[Any] = []
+    gradients: list[Any] = []
+
+    def _fwd_hook(_mod: Any, _inp: Any, out: Any) -> None:
+        activations.append(out)
+
+    def _bwd_hook(_mod: Any, _grad_in: Any, grad_out: Any) -> None:
+        if grad_out and grad_out[0] is not None:
+            gradients.append(grad_out[0])
+
+    h_fwd = features_layer.register_forward_hook(_fwd_hook)
+    h_bwd = features_layer.register_full_backward_hook(_bwd_hook)
+    try:
+        model.zero_grad(set_to_none=True)
+        grad_tensor = tensor.clone().detach().requires_grad_(True)
+        logits = model(grad_tensor)
+        score = logits[0, target_index]
+        score.backward()
+
+        if not activations or not gradients:
+            return None, None
+        act = activations[0].detach()
+        grad = gradients[0].detach()
+        weights = grad.mean(dim=(2, 3), keepdim=True)
+        cam = torch.relu((weights * act).sum(dim=1, keepdim=True))
+        cam_max = float(cam.max())
+        if cam_max <= 1e-8:
+            return None, None
+        cam = cam / cam_max
+
+        with Image.open(BytesIO(content)) as orig_img:
+            orig_rgb = orig_img.convert("RGB")
+            w, h = orig_rgb.size
+            orig_arr = np.asarray(orig_rgb, dtype=np.float32)
+
+        upsampled = F.interpolate(cam, size=(h, w), mode="bilinear", align_corners=False)
+        heat = upsampled[0, 0].cpu().numpy()
+
+        # Blend translucent warm highlight where activation > 0.35
+        mask = np.clip((heat - 0.35) / 0.65, 0.0, 1.0)[..., None] * 0.55
+        overlay_color = np.zeros_like(orig_arr)
+        overlay_color[..., 0] = 255.0
+        overlay_color[..., 1] = np.clip((1.0 - heat) * 220.0, 0.0, 220.0)
+        overlay_color[..., 2] = 30.0
+
+        blended = np.clip(orig_arr * (1.0 - mask) + overlay_color * mask, 0.0, 255.0).astype(
+            np.uint8
+        )
+        blended_img = Image.fromarray(blended, mode="RGB")
+        out_buf = BytesIO()
+        blended_img.save(out_buf, format="PNG")
+        full_b64 = base64.b64encode(out_buf.getvalue()).decode("ascii")
+
+        # Crop zoomed view of the genuinely activated region (heat >= 0.45)
+        ys, xs = np.where(heat >= 0.45)
+        region_b64: str | None = None
+        if ys.size > 0 and xs.size > 0:
+            pad_x = max(int(w * 0.08), 16)
+            pad_y = max(int(h * 0.08), 16)
+            x1 = max(int(xs.min()) - pad_x, 0)
+            y1 = max(int(ys.min()) - pad_y, 0)
+            x2 = min(int(xs.max()) + pad_x + 1, w)
+            y2 = min(int(ys.max()) + pad_y + 1, h)
+            crop = blended_img.crop((x1, y1, x2, y2))
+            reg_buf = BytesIO()
+            crop.save(reg_buf, format="PNG")
+            region_b64 = base64.b64encode(reg_buf.getvalue()).decode("ascii")
+
+        return full_b64, region_b64
+    except Exception as exc:
+        logger.warning("Grad-CAM generation skipped: %s", type(exc).__name__)
+        return None, None
+    finally:
+        h_fwd.remove()
+        h_bwd.remove()
+
+
 def screen_chest_xray(content: bytes, *, scan_type: str = "chest_xray") -> dict[str, Any]:
     """Run experimental chest X-ray screening; never invent findings on failure."""
     if scan_type != "chest_xray":
@@ -172,21 +265,40 @@ def screen_chest_xray(content: bytes, *, scan_type: str = "chest_xray") -> dict[
         pathologies = list(getattr(model, "pathologies", []))
         findings: list[dict[str, Any]] = []
         any_flagged = False
-        for label, raw_score in zip(pathologies, preds):
+        top_flagged_idx: int | None = None
+        top_flagged_score = -1.0
+        for idx, (label, raw_score) in enumerate(zip(pathologies, preds)):
             if not label:
                 continue
             score = round(float(raw_score), 4)
             flagged = score >= FLAGGED_THRESHOLD
             if flagged:
                 any_flagged = True
+                if score > top_flagged_score:
+                    top_flagged_score = score
+                    top_flagged_idx = idx
             findings.append({"label": str(label), "score": score, "flagged": flagged})
+
+        highlighted_b64: str | None = None
+        highlighted_region_b64: str | None = None
+        if top_flagged_idx is not None:
+            highlighted_b64, highlighted_region_b64 = _compute_gradcam_overlay_b64(
+                model, tensor, content, top_flagged_idx
+            )
 
         findings.sort(key=lambda item: item["score"], reverse=True)
         return {
             "model_name": MODEL_NAME,
             "model_license": MODEL_LICENSE,
             "experimental": True,
-            "localization_supported": False,
+            "localization_supported": highlighted_b64 is not None,
+            "localization_method": (
+                "Grad-CAM (experimental activation map, not a diagnostic boundary)"
+                if highlighted_b64 is not None
+                else None
+            ),
+            "highlighted_image_base64": highlighted_b64,
+            "highlighted_region_image_base64": highlighted_region_b64,
             "status": "completed",
             "message": FLAGGED_MESSAGE if any_flagged else NOT_FLAGGED_MESSAGE,
             "findings": findings,

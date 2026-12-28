@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../../services/medconnect_api.dart';
@@ -179,6 +181,8 @@ class _RadiologyReviewSectionState extends State<RadiologyReviewSection> {
     final selectedFindings = <String>{
       ...List<String>.from((existingReport?['confirmed_findings'] as List?) ?? []),
     };
+    final highlightedB64 = ai?['highlighted_image_base64'] as String?;
+    final highlightedRegionB64 = ai?['highlighted_region_image_base64'] as String?;
 
     await showDialog<void>(
       context: context,
@@ -211,6 +215,36 @@ class _RadiologyReviewSectionState extends State<RadiologyReviewSection> {
                         errorBuilder: (_, _, _) => const Text('Unable to preview X-ray image.'),
                       ),
                     ),
+                  if (highlightedB64 != null && highlightedB64.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      'AI Grad-CAM Highlight (Experimental)',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Image.memory(
+                        base64Decode(highlightedB64),
+                        height: 200,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ],
+                  if (highlightedRegionB64 != null && highlightedRegionB64.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Highlighted Region Crop (Experimental)',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Image.memory(
+                        base64Decode(highlightedRegionB64),
+                        height: 180,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ],
                   if (ai != null) ...[
                     Text('AI Screening (${ai['model_name']})',
                         style: const TextStyle(fontWeight: FontWeight.bold)),

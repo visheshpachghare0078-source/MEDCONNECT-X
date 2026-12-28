@@ -116,6 +116,9 @@ class RadiologyScreeningOutput(BaseModel):
     model_license: str
     experimental: bool = True
     localization_supported: bool = False
+    localization_method: str | None = None
+    highlighted_image_base64: str | None = None
+    highlighted_region_image_base64: str | None = None
     status: str
     message: str
     findings: list[RadiologyScreeningFinding] = Field(default_factory=list)
