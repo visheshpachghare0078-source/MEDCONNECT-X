@@ -49,3 +49,4 @@ htmlcov/
 coverage/
 *.log
 *.db
+backend/ct_bundles/
