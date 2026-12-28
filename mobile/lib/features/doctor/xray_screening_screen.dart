@@ -269,6 +269,70 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
     }
   }
 
+  static const Map<String, String> _plainMeanings = {
+    'Atelectasis': 'Part of the lung looks less full of air than usual.',
+    'Consolidation': 'An area of the lung looks fuller or thicker than normal air.',
+    'Infiltration': 'A small area in the lung looks cloudy on the picture.',
+    'Pneumothorax': 'There may be air trapped outside the lung in the chest.',
+    'Edema': 'There may be extra fluid inside the lungs.',
+    'Emphysema': 'The tiny air sacs in the lung may be stretched or worn.',
+    'Fibrosis': 'Some lung tissue may look scarred or stiff.',
+    'Effusion': 'There may be extra fluid sitting around the lung.',
+    'Pneumonia': 'Signs that can sometimes happen with a lung infection.',
+    'Pleural Thickening': 'The thin outer lining around the lung looks thicker than usual.',
+    'Cardiomegaly': 'The heart shadow looks bigger than usual on the X-ray.',
+    'Nodule': 'A small round spot shows up in the lung area.',
+    'Mass': 'A larger spot shows up in the lung area.',
+    'Hernia': 'Part of the stomach area may be pushing up near the chest.',
+    'Lung Lesion': 'An unusual spot appears in the lung area.',
+    'Fracture': 'A rib or bone in the picture may look cracked or broken.',
+    'Lung Opacity': 'A hazy or cloudy patch shows up on the lung picture.',
+    'Enlarged Cardiomediastinum':
+        'The middle area of the chest around the heart looks wider than usual.',
+  };
+
+  static String _humanLabel(String raw) => raw.replaceAll('_', ' ').trim();
+
+  static String _formatScore(Object? raw) {
+    final value = raw is num ? raw.toDouble() : double.tryParse('$raw');
+    if (value == null) return '—';
+    return value.toStringAsFixed(2);
+  }
+
+  static double _scoreValue(Object? raw) {
+    final value = raw is num ? raw.toDouble() : double.tryParse('$raw');
+    if (value == null) return 0;
+    return value.clamp(0.0, 1.0);
+  }
+
+  String _formatDateTime(BuildContext context, String? raw) {
+    final parsed = DateTime.tryParse(raw ?? '')?.toLocal();
+    if (parsed == null) return 'Time unavailable';
+    final loc = MaterialLocalizations.of(context);
+    final date = loc.formatMediumDate(parsed);
+    final time = loc.formatTimeOfDay(TimeOfDay.fromDateTime(parsed));
+    return '$date · $time';
+  }
+
+  List<Map> _dedupedSortedOutputs(Map<String, dynamic> study) {
+    final rawOutputs = study['model_outputs'];
+    if (rawOutputs is! List) return const <Map>[];
+    final byLabel = <String, Map>{};
+    for (final item in rawOutputs.whereType<Map>()) {
+      final label = _humanLabel(item['label'].toString());
+      final existing = byLabel[label];
+      if (existing == null ||
+          _scoreValue(item['score']) > _scoreValue(existing['score'])) {
+        byLabel[label] = item;
+      }
+    }
+    final list = byLabel.values.toList();
+    list.sort(
+      (a, b) => _scoreValue(b['score']).compareTo(_scoreValue(a['score'])),
+    );
+    return list;
+  }
+
   List<String> _flaggedLabels(Map<String, dynamic> study) {
     final outputs = study['model_outputs'];
     if (outputs is! List) return [];
@@ -285,17 +349,13 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Card(
-          color: Color(0xFFFFF4D6),
-          child: Padding(
-            padding: EdgeInsets.all(14),
-            child: Text(
-              'Experimental research-only screening. This model is not for '
-              'medical use and does not provide a diagnosis. Review the '
-              'original image; a qualified radiologist must make the final '
-              'interpretation. Do not use this feature for patient-care decisions.',
-            ),
-          ),
+        _warningCard(
+          context,
+          'Experimental research-only screening. This model is not for '
+          'medical use and does not provide a diagnosis. Review the '
+          'original image; a qualified radiologist must make the final '
+          'interpretation. Do not use this feature for patient-care decisions.',
+          icon: Icons.warning_amber_rounded,
         ),
         if (_error != null) ...[
           const SizedBox(height: 8),
@@ -387,10 +447,7 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
                   study['status'] as String? ?? 'Analysis status unavailable',
                 ),
                 subtitle: Text(
-                  DateTime.tryParse(study['created_at'] as String? ?? '')
-                          ?.toLocal()
-                          .toString() ??
-                      '',
+                  _formatDateTime(context, study['created_at'] as String?),
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _selectStudy(study),
@@ -406,15 +463,15 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
   }
 
   Widget _buildResult(BuildContext context, Map<String, dynamic> study) {
-    final outputs = study['model_outputs'] is List
-        ? (study['model_outputs'] as List).whereType<Map>().toList(
-            growable: false,
-          )
-        : const <Map>[];
+    final outputs = _dedupedSortedOutputs(study);
     final flagged = outputs
         .where((output) => output['flagged'] == true)
         .toList();
     final reviewed = study['review_status'] == 'Reviewed by Radiologist';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final flagColor = isDark ? Colors.orange.shade300 : Colors.orange.shade800;
+    final normalColor = isDark ? Colors.teal.shade200 : Colors.teal.shade700;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -422,17 +479,45 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Status: ${study['status']}',
-              style: Theme.of(context).textTheme.titleMedium,
+              study['status'] as String? ?? 'Awaiting Radiologist Review',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
             ),
-            Text(
-              'AI: ${study['analysis_status']} • Review: ${study['review_status']}',
-            ),
+            const SizedBox(height: 6),
             Text(
               'Patient: ${_patientDisplayName(study['patient_id'] as String)}',
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
             Text(
-              'Analyzed: ${DateTime.tryParse(study['analyzed_at'] as String? ?? '')?.toLocal().toString() ?? 'Time unavailable'}',
+              'Analyzed: ${_formatDateTime(context, study['analyzed_at'] as String?)}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                Chip(
+                  visualDensity: VisualDensity.compact,
+                  avatar: const Icon(Icons.auto_awesome, size: 14),
+                  label: Text(
+                    study['analysis_status'] as String? ?? 'Analysis status',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+                Chip(
+                  visualDensity: VisualDensity.compact,
+                  avatar: Icon(
+                    reviewed ? Icons.verified_outlined : Icons.schedule,
+                    size: 14,
+                  ),
+                  label: Text(
+                    study['review_status'] as String? ?? 'Review status',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             if (_imageUrl != null)
@@ -450,58 +535,101 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
             else
               const Text('Loading the private original image…'),
             if (study['quality_warning'] is String)
-              _warningCard(study['quality_warning'] as String),
-            const SizedBox(height: 10),
+              _warningCard(context, study['quality_warning'] as String),
+            const SizedBox(height: 12),
+            _infoCard(
+              context,
+              study['analysis_status'] == 'AI Analysis Failed'
+                  ? 'In simple words: The computer check could not finish reading this picture. A specialist doctor still needs to look at the X-ray.'
+                  : flagged.isEmpty
+                  ? 'In simple words: The computer check did not mark any area for a closer look. This does not mean everything is definitely fine — a specialist doctor still needs to check the X-ray.'
+                  : 'In simple words: The computer check marked ${flagged.length} area${flagged.length == 1 ? '' : 's'} for a doctor to look at more closely (${flagged.map((o) => _humanLabel(o['label'].toString())).join(', ')}). This is NOT a diagnosis — only a doctor can confirm what the X-ray shows.',
+              flagged.isEmpty ? normalColor : flagColor,
+              flagged.isEmpty
+                  ? Icons.check_circle_outline
+                  : Icons.lightbulb_outline,
+            ),
+            const SizedBox(height: 8),
             Text(
-              'Experimental model outputs — scores are not probabilities '
-              'or diagnostic certainty.',
+              'What the computer saw',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Each item has a score from 0.00 to 1.00. Items at 0.50 or higher '
+              'are marked for a doctor to check. Scores are experimental model '
+              'outputs — not probabilities or a diagnosis.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (study['analysis_status'] == 'AI Analysis Failed')
-              const Text(
-                'AI analysis failed. Do not rely on model output; the original image still requires radiologist review.',
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'AI analysis failed. Do not rely on model output; the original image still requires radiologist review.',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               )
             else if (flagged.isEmpty)
-              const Text(
-                'No finding flagged by this AI model. This does not rule out disease. Radiologist review is still required.',
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: _infoCard(
+                  context,
+                  'No findings flagged by this AI model. This does not rule out disease — radiologist review is still required.',
+                  normalColor,
+                  Icons.check_circle_outline,
+                ),
               )
             else ...[
-              _warningCard(
-                'Potential finding flagged by an experimental AI model. '
-                'This is not a confirmed diagnosis. Radiologist verification is required.',
-              ),
+              const SizedBox(height: 8),
               for (final output in flagged)
-                ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(output['label'].toString()),
-                  subtitle: Text(
-                    'Experimental model score: ${output['score']}',
-                  ),
+                _findingCard(
+                  context,
+                  output,
+                  accentColor: flagColor,
+                  isFlagged: true,
                 ),
             ],
-            if (study['model_name'] is String)
-              Text('Model: ${study['model_name']}'),
+            const SizedBox(height: 8),
+            _infoCard(
+              context,
+              reviewed
+                  ? 'Next step: A specialist doctor has already reviewed this X-ray. Check the doctor’s note below.'
+                  : 'Next step: Wait for a qualified radiologist to review the original X-ray picture and write the final report. Do not worry based on the computer score alone.',
+              normalColor,
+              reviewed ? Icons.verified_outlined : Icons.medical_information_outlined,
+            ),
+            const SizedBox(height: 4),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
-              title: const Text('All supported model outputs'),
+              title: Text('See all ${outputs.length} checked items'),
               subtitle: const Text(
-                'Scores are experimental model outputs only.',
+                'Ordered from highest score to lowest.',
               ),
               children: [
                 for (final output in outputs)
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(output['label'].toString()),
-                    subtitle: Text('Model score: ${output['score']}'),
-                    trailing: output['flagged'] == true
-                        ? const Icon(Icons.flag_outlined)
-                        : null,
+                  _findingCard(
+                    context,
+                    output,
+                    accentColor: output['flagged'] == true
+                        ? flagColor
+                        : normalColor,
+                    isFlagged: output['flagged'] == true,
                   ),
-                const Text(
+                const SizedBox(height: 4),
+                Text(
                   'A score without a flag is not evidence that the finding is absent.',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
+                if (study['model_name'] is String) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Model: ${study['model_name']}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+                const SizedBox(height: 8),
               ],
             ),
             if (reviewed) ...[
@@ -553,25 +681,146 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
     );
   }
 
-  Widget _warningCard(String message) => Container(
+  Widget _findingCard(
+    BuildContext context,
+    Map output, {
+    required Color accentColor,
+    required bool isFlagged,
+  }) {
+    final label = _humanLabel(output['label'].toString());
+    final meaning = _plainMeanings[label];
+    final score = _scoreValue(output['score']);
+    final scoreText = _formatScore(output['score']);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: accentColor.withValues(alpha: isFlagged ? 0.14 : 0.06),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: accentColor.withValues(alpha: isFlagged ? 0.65 : 0.25),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  isFlagged
+                      ? 'Needs doctor look · $scoreText'
+                      : 'Lower score · $scoreText',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: accentColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (meaning != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              meaning,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: score,
+              minHeight: 5,
+              backgroundColor: accentColor.withValues(alpha: 0.15),
+              valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _infoCard(
+    BuildContext context,
+    String message,
+    Color color,
+    IconData icon,
+  ) => Container(
     width: double.infinity,
     margin: const EdgeInsets.symmetric(vertical: 8),
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: const Color(0xFFFFF4D6),
+      color: color.withValues(alpha: 0.12),
       borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: color.withValues(alpha: 0.45)),
     ),
-    child: Text(message),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: color, size: 18),
+        const SizedBox(width: 8),
+        Expanded(child: Text(message, style: const TextStyle(fontSize: 13))),
+      ],
+    ),
   );
+
+  Widget _warningCard(
+    BuildContext context,
+    String message, {
+    IconData icon = Icons.info_outline,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark ? const Color(0xFF3A2D12) : const Color(0xFFFFF4D6);
+    final fg = isDark ? const Color(0xFFFFE6A7) : const Color(0xFF3D2E05);
+    final border = isDark ? const Color(0xFF9C7824) : const Color(0xFFE6C667);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: fg, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(color: fg, fontSize: 13, height: 1.35),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   String _patientDisplayName(String patientId) {
     final connection = _acceptedConnections.where(
       (item) => item['patient_id'] == patientId,
     );
-    if (connection.isEmpty) return patientId;
+    if (connection.isEmpty) return 'Patient';
     final name = connection.first['patient_name'] as String?;
-    return name == null || name.trim().isEmpty
-        ? patientId
-        : '$name ($patientId)';
+    return name == null || name.trim().isEmpty ? 'Patient' : name.trim();
   }
 }

@@ -64,6 +64,12 @@ services:
         value: "false"
       - key: XRAY_SCREENING_RETENTION_DAYS
         value: "0"
+      - key: CT_SCREENING_ENABLED
+        value: "false"
+      - key: CT_SCREENING_MODEL_LICENSE_ACKNOWLEDGED
+        value: "false"
+      - key: CT_SCREENING_RETENTION_DAYS
+        value: "0"
       - key: LLM_API_KEY
         sync: false
       - key: LLM_BASE_URL

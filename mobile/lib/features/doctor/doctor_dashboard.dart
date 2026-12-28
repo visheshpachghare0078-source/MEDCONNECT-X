@@ -20,6 +20,7 @@ import '../settings/preferences_screen.dart';
 import 'clinical_copilot_modal.dart';
 import '../patient/medical_timeline_modal.dart';
 import 'xray_screening_screen.dart';
+import 'ct_screening_screen.dart';
 
 class DoctorDashboard extends StatefulWidget {
   const DoctorDashboard({
@@ -45,9 +46,13 @@ class DoctorDashboard extends StatefulWidget {
 
 class _DoctorDashboardState extends State<DoctorDashboard> {
   static const _xrayApiBaseUrl = String.fromEnvironment('XRAY_API_BASE_URL');
+  static const _ctApiBaseUrl = String.fromEnvironment('CT_API_BASE_URL');
   late final MedConnectApi _xrayApi = _xrayApiBaseUrl.isNotEmpty
       ? MedConnectApi(baseUrl: _xrayApiBaseUrl)
       : widget.api;
+  late final MedConnectApi _ctApi = _ctApiBaseUrl.isNotEmpty
+      ? MedConnectApi(baseUrl: _ctApiBaseUrl)
+      : _xrayApi;
 
   final _specialty = TextEditingController();
   final _license = TextEditingController();
@@ -572,7 +577,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 6,
+      length: 7,
       initialIndex: widget.initialTab,
       child: Scaffold(
         appBar: DashboardAppBar(
@@ -604,6 +609,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             Tab(icon: Icon(Icons.calendar_month_outlined), text: 'Visits'),
             Tab(icon: Icon(Icons.privacy_tip_outlined), text: 'Privacy'),
             Tab(icon: Icon(Icons.monitor_heart_outlined), text: 'X-ray'),
+            Tab(icon: Icon(Icons.medical_services_outlined), text: 'CT'),
           ],
         ),
         body: Column(
@@ -624,6 +630,17 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                         ),
                         XrayScreeningScreen(
                           api: _xrayApi,
+                          token: widget.token,
+                          connections: _connections,
+                          isRadiologist:
+                              _verification?['status'] == 'approved' &&
+                              ((_verification?['specialty'] as String?)
+                                      ?.toLowerCase()
+                                      .contains('radiolog') ??
+                                  false),
+                        ),
+                        CtScreeningScreen(
+                          api: _ctApi,
                           token: widget.token,
                           connections: _connections,
                           isRadiologist:

@@ -14,6 +14,7 @@ from .doctor_availability import DoctorAvailability
 from .medical_record import MedicalRecord
 from .medical_record_document import MedicalRecordDocument
 from .xray_study import XrayStudy
+from .ct_study import CtStudy
 from .password_reset_token import PasswordResetToken
 from .prescription import Prescription
 from .privacy_request import PrivacyRequest

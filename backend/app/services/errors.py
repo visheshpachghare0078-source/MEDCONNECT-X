@@ -51,3 +51,15 @@ class XrayModelUnavailableError(Exception):
 
 class XrayScreeningDisabledError(Exception):
     """Raised when the research-only screening feature is disabled."""
+
+
+class InvalidCtVolumeError(Exception):
+    """Raised when an uploaded CT volume or slice is not processable."""
+
+
+class CtModelUnavailableError(Exception):
+    """Raised when MONAI or the configured pretrained CT bundle cannot be loaded."""
+
+
+class CtScreeningDisabledError(Exception):
+    """Raised when the research-only CT screening feature is disabled."""
