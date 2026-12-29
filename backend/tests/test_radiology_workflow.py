@@ -38,6 +38,12 @@ def _png_bytes(color: tuple[int, int, int] = (120, 120, 120)) -> bytes:
 def setup_function() -> None:
     init_db()
     with SessionLocal() as session:
+        dialect_name = session.get_bind().dialect.name
+        if dialect_name != "sqlite":
+            raise RuntimeError(
+                f"Refusing to wipe tables in test_radiology_workflow on non-sqlite database "
+                f"(dialect={dialect_name!r}). Set DATABASE_URL to a local sqlite test database."
+            )
         session.query(RadiologyReport).delete(synchronize_session=False)
         session.query(RadiologySubmission).delete(synchronize_session=False)
         session.query(RadiologyCaseAuthorization).delete(synchronize_session=False)

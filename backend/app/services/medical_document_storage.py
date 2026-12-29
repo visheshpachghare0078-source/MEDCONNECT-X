@@ -56,6 +56,18 @@ class MedicalDocumentStorage:
         return url
 
     @staticmethod
+    def download(*, storage_key: str) -> bytes:
+        try:
+            data = _client().storage.from_(settings.medical_documents_bucket).download(storage_key)
+        except MedicalDocumentStorageError:
+            raise
+        except Exception as exc:
+            raise MedicalDocumentStorageError("Document download failed.") from exc
+        if not isinstance(data, (bytes, bytearray)) or not data:
+            raise MedicalDocumentStorageError("Document download failed.")
+        return bytes(data)
+
+    @staticmethod
     def remove(*, storage_key: str) -> None:
         try:
             _client().storage.from_(settings.medical_documents_bucket).remove([storage_key])

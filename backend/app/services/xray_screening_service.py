@@ -13,6 +13,10 @@ from PIL import Image, ImageFilter, ImageStat, UnidentifiedImageError
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.ai.radiology_screening import (
+    _compute_gradcam_overlay_b64,
+    _prepare_tensor,
+)
 from app.core.config import settings
 from app.db.session import SessionLocal, init_db
 from app.models.care_connection import CareConnection
@@ -21,6 +25,7 @@ from app.models.medical_record import MedicalRecord
 from app.models.user import User
 from app.models.xray_study import XrayStudy
 from app.schemas.xray_screening import (
+    XrayHighlightResponse,
     XrayImageLinkResponse,
     XrayReviewRequest,
     XrayStudyResponse,
@@ -206,6 +211,66 @@ class XrayScreeningService:
             )
             session.commit()
             return cls._response(study)
+
+    @classmethod
+    def get_study_highlight(cls, actor: User, study_id: str) -> XrayHighlightResponse:
+        cls._ensure_enabled()
+        init_db()
+        with SessionLocal() as session:
+            study = cls._authorized_study(session, actor, study_id)
+            if study.analysis_status == "failed" or not study.model_outputs:
+                return XrayHighlightResponse(study_id=study.id)
+            flagged = [
+                item
+                for item in study.model_outputs
+                if item.get("flagged")
+                and str(item.get("label", "")).strip().casefold() not in _NO_FINDING_LABELS
+            ]
+            if not flagged:
+                return XrayHighlightResponse(study_id=study.id)
+            top = max(flagged, key=lambda item: float(item.get("score", 0.0)))
+            target_label = str(top.get("label", ""))
+            storage_key = study.image_storage_key
+            AuditService.record(
+                session,
+                actor_user_id=actor.id,
+                action="xray_screening.highlight_read",
+                resource_type="xray_study",
+                resource_id=study.id,
+            )
+            session.commit()
+
+        content = MedicalDocumentStorage.download(storage_key=storage_key)
+        try:
+            import torchxrayvision as xrv  # type: ignore[import-untyped]
+
+            model = _load_model(xrv)
+            pathologies = list(getattr(model, "pathologies", []))
+            target_index = next(
+                (i for i, lbl in enumerate(pathologies) if str(lbl) == target_label),
+                None,
+            )
+            if target_index is None:
+                return XrayHighlightResponse(study_id=study_id, target_label=target_label)
+            tensor = _prepare_tensor(content)
+            full_b64, region_b64 = _compute_gradcam_overlay_b64(
+                model, tensor, content, target_index
+            )
+            return XrayHighlightResponse(
+                study_id=study_id,
+                localization_supported=full_b64 is not None,
+                localization_method=(
+                    "Grad-CAM (experimental activation map, not a diagnostic boundary)"
+                    if full_b64 is not None
+                    else None
+                ),
+                target_label=target_label,
+                highlighted_image_base64=full_b64,
+                highlighted_region_image_base64=region_b64,
+            )
+        except Exception:
+            logger.exception("Grad-CAM highlight generation failed for study %s", study_id)
+            return XrayHighlightResponse(study_id=study_id, target_label=target_label)
 
     @classmethod
     def create_image_link(cls, actor: User, study_id: str) -> XrayImageLinkResponse:

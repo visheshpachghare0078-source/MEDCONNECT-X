@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -32,6 +33,10 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
   List<Map<String, dynamic>> _studies = [];
   Map<String, dynamic>? _selectedStudy;
   String? _imageUrl;
+  String? _highlightedB64;
+  String? _highlightedRegionB64;
+  String? _highlightTargetLabel;
+  bool _loadingHighlight = false;
   final _findingsController = TextEditingController();
   final _interpretationController = TextEditingController();
   final _commentsController = TextEditingController();
@@ -40,6 +45,7 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
   String? _error;
   int _historyRequestId = 0;
   int _imageLinkRequestId = 0;
+  int _highlightRequestId = 0;
 
   List<Map<String, dynamic>> get _acceptedConnections => widget.connections
       .where((connection) => connection['status'] == 'accepted')
@@ -216,6 +222,9 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
       setState(() {
         _selectedStudy = study;
         _imageUrl = null;
+        _highlightedB64 = null;
+        _highlightedRegionB64 = null;
+        _highlightTargetLabel = null;
         _imageBytes = null;
         _filename = null;
         _contentType = null;
@@ -224,7 +233,10 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
         _interpretationController.clear();
         _commentsController.clear();
       });
-      await _loadImageLink(study['id'] as String);
+      await Future.wait([
+        _loadImageLink(study['id'] as String),
+        _loadHighlight(study),
+      ]);
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } finally {
@@ -236,12 +248,50 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
     setState(() {
       _selectedStudy = study;
       _imageUrl = null;
+      _highlightedB64 = null;
+      _highlightedRegionB64 = null;
+      _highlightTargetLabel = null;
       _findingsController.text = _flaggedLabels(study).join(', ');
       _interpretationController.text =
           study['radiologist_interpretation'] as String? ?? '';
       _commentsController.text = study['radiologist_comments'] as String? ?? '';
     });
-    await _loadImageLink(study['id'] as String);
+    await Future.wait([
+      _loadImageLink(study['id'] as String),
+      _loadHighlight(study),
+    ]);
+  }
+
+  Future<void> _loadHighlight(Map<String, dynamic> study) async {
+    final studyId = study['id'] as String;
+    if (_flaggedLabels(study).isEmpty) return;
+    final requestId = ++_highlightRequestId;
+    if (mounted) setState(() => _loadingHighlight = true);
+    try {
+      final result = await widget.api.get(
+        'xray-screening/studies/$studyId/highlight',
+        token: widget.token,
+      );
+      if (mounted &&
+          requestId == _highlightRequestId &&
+          _selectedStudy?['id'] == studyId) {
+        final data = result as Map;
+        setState(() {
+          _highlightedB64 = data['highlighted_image_base64'] as String?;
+          _highlightedRegionB64 =
+              data['highlighted_region_image_base64'] as String?;
+          _highlightTargetLabel = data['target_label'] as String?;
+        });
+      }
+    } on ApiException {
+      // Optional visual aid; keep original image visible even if unavailable.
+    } finally {
+      if (mounted &&
+          requestId == _highlightRequestId &&
+          _selectedStudy?['id'] == studyId) {
+        setState(() => _loadingHighlight = false);
+      }
+    }
   }
 
   Future<void> _loadImageLink(String studyId) async {
@@ -575,6 +625,72 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
               )
             else
               const Text('Loading the private original image…'),
+            if (flagged.isNotEmpty && _loadingHighlight)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Generating experimental Grad-CAM highlight & arrow…',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (_highlightedB64 != null && _highlightedB64!.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                _highlightTargetLabel != null && _highlightTargetLabel!.isNotEmpty
+                    ? 'AI Highlight with Arrow · ${_humanLabel(_highlightTargetLabel!)} (Experimental)'
+                    : 'AI Highlight with Arrow (Experimental)',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Arrow marks peak experimental model attention — not a confirmed diagnosis. Radiologist verification required.',
+                style: TextStyle(fontSize: 11),
+              ),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.memory(
+                  base64Decode(_highlightedB64!),
+                  height: 260,
+                  width: double.infinity,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ],
+            if (_highlightedRegionB64 != null &&
+                _highlightedRegionB64!.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Zoomed Highlighted Region with Arrow (Experimental)',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.memory(
+                  base64Decode(_highlightedRegionB64!),
+                  height: 200,
+                  width: double.infinity,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ],
             if (study['quality_warning'] is String)
               _warningCard(context, study['quality_warning'] as String),
             const SizedBox(height: 12),

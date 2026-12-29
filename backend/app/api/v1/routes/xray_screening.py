@@ -7,6 +7,7 @@ from app.core.deps import require_roles
 from app.core.rate_limit import enforce_user_rate_limit
 from app.models.user import User
 from app.schemas.xray_screening import (
+    XrayHighlightResponse,
     XrayImageLinkResponse,
     XrayReviewRequest,
     XrayStudyResponse,
@@ -112,6 +113,30 @@ def get_xray_study(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except XrayScreeningDisabledError as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+
+@router.get(
+    "/xray-screening/studies/{study_id}/highlight",
+    response_model=XrayHighlightResponse,
+    tags=["experimental X-ray screening"],
+)
+def get_xray_study_highlight(
+    study_id: str,
+    response: Response,
+    actor: User = Depends(require_roles("patient", "doctor")),
+) -> XrayHighlightResponse:
+    response.headers["Cache-Control"] = "no-store, private"
+    try:
+        return XrayScreeningService.get_study_highlight(actor, study_id)
+    except ResourceNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except XrayScreeningDisabledError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    except MedicalDocumentStorageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Private X-ray storage is temporarily unavailable.",
+        ) from exc
 
 
 @router.post(

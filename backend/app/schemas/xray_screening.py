@@ -39,6 +39,15 @@ class XrayImageLinkResponse(BaseModel):
     expires_at: datetime
 
 
+class XrayHighlightResponse(BaseModel):
+    study_id: str
+    localization_supported: bool = False
+    localization_method: str | None = None
+    target_label: str | None = None
+    highlighted_image_base64: str | None = None
+    highlighted_region_image_base64: str | None = None
+
+
 class XrayReviewRequest(BaseModel):
     verified_findings: list[Annotated[str, Field(min_length=1, max_length=160)]] = Field(
         max_length=30
