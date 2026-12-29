@@ -233,8 +233,12 @@ class _RadiologyReviewSectionState extends State<RadiologyReviewSection> {
                   if (highlightedRegionB64 != null && highlightedRegionB64.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     const Text(
-                      'Highlighted Region Crop (Experimental)',
+                      'Highlighted Region Crop with Arrow (Experimental)',
                       style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const Text(
+                      'Arrow marks peak experimental model attention — not a confirmed diagnosis. Radiologist verification required.',
+                      style: TextStyle(fontSize: 11),
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),

@@ -8,13 +8,14 @@ import logging
 import threading
 from typing import Any
 
-from PIL import Image, UnidentifiedImageError
+import math
+from PIL import Image, ImageDraw, UnidentifiedImageError
 
 logger = logging.getLogger(__name__)
 
 MODEL_NAME = "TorchXRayVision DenseNet-121 (densenet121-res224-all)"
 MODEL_LICENSE = "Apache-2.0 (TorchXRayVision)"
-FLAGGED_THRESHOLD = 0.55
+FLAGGED_THRESHOLD = 0.50
 
 FLAGGED_MESSAGE = (
     "Potential finding flagged by an experimental AI model. "
@@ -138,17 +139,12 @@ def _compute_gradcam_overlay_b64(
         return None, None
 
     activations: list[Any] = []
-    gradients: list[Any] = []
 
     def _fwd_hook(_mod: Any, _inp: Any, out: Any) -> None:
+        out.retain_grad()
         activations.append(out)
 
-    def _bwd_hook(_mod: Any, _grad_in: Any, grad_out: Any) -> None:
-        if grad_out and grad_out[0] is not None:
-            gradients.append(grad_out[0])
-
     h_fwd = features_layer.register_forward_hook(_fwd_hook)
-    h_bwd = features_layer.register_full_backward_hook(_bwd_hook)
     try:
         model.zero_grad(set_to_none=True)
         grad_tensor = tensor.clone().detach().requires_grad_(True)
@@ -156,10 +152,10 @@ def _compute_gradcam_overlay_b64(
         score = logits[0, target_index]
         score.backward()
 
-        if not activations or not gradients:
+        if not activations or activations[0].grad is None:
             return None, None
         act = activations[0].detach()
-        grad = gradients[0].detach()
+        grad = activations[0].grad.detach()
         weights = grad.mean(dim=(2, 3), keepdim=True)
         cam = torch.relu((weights * act).sum(dim=1, keepdim=True))
         cam_max = float(cam.max())
@@ -186,8 +182,40 @@ def _compute_gradcam_overlay_b64(
             np.uint8
         )
         blended_img = Image.fromarray(blended, mode="RGB")
+
+        # Draw an arrow pointing directly to the peak Grad-CAM activation pixel.
+        peak_y, peak_x = np.unravel_index(int(np.argmax(heat)), heat.shape)
+        peak_x, peak_y = int(peak_x), int(peak_y)
+
+        def _draw_attention_arrow(img: Image.Image, tx: int, ty: int) -> None:
+            iw, ih = img.size
+            draw = ImageDraw.Draw(img)
+            # Start shaft from whichever quadrant keeps it comfortably inside frame.
+            offset = max(min(iw, ih) // 5, 22)
+            sx = tx - offset if tx >= iw // 2 else tx + offset
+            sy = ty - offset if ty >= ih // 2 else ty + offset
+            sx = max(6, min(iw - 7, sx))
+            sy = max(6, min(ih - 7, sy))
+            line_w = max(min(iw, ih) // 110, 3)
+            # Outline for contrast over both bright bone and dark lung fields.
+            draw.line((sx, sy, tx, ty), fill=(0, 0, 0), width=line_w + 3)
+            draw.line((sx, sy, tx, ty), fill=(0, 255, 230), width=line_w)
+            angle = math.atan2(ty - sy, tx - sx)
+            head_len = max(line_w * 4, 12)
+            p1 = (
+                tx - head_len * math.cos(angle - math.pi / 6),
+                ty - head_len * math.sin(angle - math.pi / 6),
+            )
+            p2 = (
+                tx - head_len * math.cos(angle + math.pi / 6),
+                ty - head_len * math.sin(angle + math.pi / 6),
+            )
+            draw.polygon([(tx, ty), p1, p2], fill=(0, 255, 230), outline=(0, 0, 0))
+
+        full_annotated = blended_img.copy()
+        _draw_attention_arrow(full_annotated, peak_x, peak_y)
         out_buf = BytesIO()
-        blended_img.save(out_buf, format="PNG")
+        full_annotated.save(out_buf, format="PNG")
         full_b64 = base64.b64encode(out_buf.getvalue()).decode("ascii")
 
         # Crop zoomed view of the genuinely activated region (heat >= 0.45)
@@ -201,6 +229,7 @@ def _compute_gradcam_overlay_b64(
             x2 = min(int(xs.max()) + pad_x + 1, w)
             y2 = min(int(ys.max()) + pad_y + 1, h)
             crop = blended_img.crop((x1, y1, x2, y2))
+            _draw_attention_arrow(crop, peak_x - x1, peak_y - y1)
             reg_buf = BytesIO()
             crop.save(reg_buf, format="PNG")
             region_b64 = base64.b64encode(reg_buf.getvalue()).decode("ascii")
@@ -211,7 +240,6 @@ def _compute_gradcam_overlay_b64(
         return None, None
     finally:
         h_fwd.remove()
-        h_bwd.remove()
 
 
 def screen_chest_xray(content: bytes, *, scan_type: str = "chest_xray") -> dict[str, Any]:
