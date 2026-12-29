@@ -359,8 +359,29 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
     );
   }
 
+  Future<void> _deleteVital(String vitalId) async {
+    try {
+      await widget.api.delete(
+        'patients/${Uri.encodeComponent(widget.patientId)}/vitals/${Uri.encodeComponent(vitalId)}',
+        token: widget.token,
+      );
+      if (!mounted) return;
+      setState(() {
+        _vitals = _vitals
+            .where((item) => item['id']?.toString() != vitalId)
+            .toList();
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not delete vital: $e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return GlassCard(
       blur: true,
       padding: const EdgeInsets.all(16),
@@ -434,6 +455,7 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
               runSpacing: 8,
               children: _vitals.map((v) {
                 final bool abnormal = v['is_abnormal'] == true;
+                final vitalId = v['id']?.toString();
                 return Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -441,11 +463,13 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
                   ),
                   decoration: BoxDecoration(
                     color: abnormal
-                        ? Colors.red.withValues(alpha: 0.1)
-                        : Colors.white.withValues(alpha: 0.8),
+                        ? Colors.red.withValues(alpha: 0.12)
+                        : colors.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                      color: abnormal ? Colors.redAccent : Colors.black12,
+                      color: abnormal
+                          ? Colors.redAccent
+                          : colors.outlineVariant.withValues(alpha: 0.6),
                       width: abnormal ? 1.5 : 1,
                     ),
                   ),
@@ -463,9 +487,10 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
                         ),
                       Text(
                         '${v['vital_type'].toString().replaceAll('_', ' ')}: ',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
+                          color: colors.onSurface,
                         ),
                       ),
                       Text(
@@ -478,6 +503,18 @@ class _VitalsTrackerCardState extends State<VitalsTrackerCard> {
                               : MedConnectTokens.brand,
                         ),
                       ),
+                      if (vitalId != null && vitalId.isNotEmpty) ...[
+                        const SizedBox(width: 4),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => _deleteVital(vitalId),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 14,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 );

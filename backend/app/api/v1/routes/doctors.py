@@ -52,6 +52,11 @@ def list_verified_doctors(
         ),
     ),
     specialty: str | None = Query(default=None, max_length=100),
+    region: str | None = Query(
+        default=None,
+        max_length=128,
+        description="Filter verified doctors by region (e.g. Maharashtra, Pune, India).",
+    ),
     limit: int = Query(default=25, ge=1, le=100),
     after_doctor_id: str | None = Query(default=None, min_length=1, max_length=64),
     available_weekday: int | None = Query(default=None, ge=0, le=6),
@@ -68,6 +73,7 @@ def list_verified_doctors(
     return DoctorVerificationService.list_verified_doctors(
         query=query,
         specialty=specialty,
+        region=region,
         limit=limit,
         after_doctor_id=after_doctor_id,
         available_weekday=available_weekday,
@@ -116,7 +122,7 @@ def submit_doctor_verification_with_document(
         values = (specialty.strip(), license_number.strip(), issuing_region.strip())
         if not all(values):
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="Complete all credential fields before submitting.",
             )
         payload = VerificationSubmission(
@@ -143,7 +149,7 @@ def submit_doctor_verification_with_document(
         ) from exc
     except MedicalDocumentMalwareDetectedError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
     except MedicalDocumentStorageError as exc:
         raise HTTPException(
@@ -191,7 +197,7 @@ def attach_doctor_verification_document(
         ) from exc
     except MedicalDocumentMalwareDetectedError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
     except MedicalDocumentStorageError as exc:
         raise HTTPException(
@@ -232,12 +238,12 @@ def list_doctor_verifications(
     """List credential requests for an administrator to review."""
     if (after_submitted_at is None) != (after_request_id is None):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="after_submitted_at and after_request_id must be provided together.",
         )
     if after_submitted_at is not None and after_submitted_at.tzinfo is None:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Cursor timestamps must include a timezone.",
         )
     return DoctorVerificationService.list_queue(

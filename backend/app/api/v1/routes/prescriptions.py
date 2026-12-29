@@ -76,12 +76,12 @@ def list_connection_prescriptions(
 def _validate_cursor(timestamp: datetime | None, prescription_id: str | None) -> None:
     if (timestamp is None) != (prescription_id is None):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="before_created_at and before_prescription_id must be provided together.",
         )
     if timestamp is not None and timestamp.tzinfo is None:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Cursor timestamps must include a timezone.",
         )
 

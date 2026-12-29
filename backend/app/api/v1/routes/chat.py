@@ -92,7 +92,7 @@ def list_messages(
 ) -> list[ChatMessageResponse]:
     if (before_created_at is None) != (before_message_id is None):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="before_created_at and before_message_id must be provided together.",
         )
     try:

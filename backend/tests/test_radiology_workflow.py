@@ -345,6 +345,8 @@ def test_gradcam_overlay_returns_valid_png_for_cnn_model() -> None:
     import torch.nn as nn
     from app.ai.radiology_screening import _compute_gradcam_overlay_b64, _prepare_tensor
 
+    torch.manual_seed(42)
+
     class _TinyChestNet(nn.Module):
         def __init__(self) -> None:
             super().__init__()

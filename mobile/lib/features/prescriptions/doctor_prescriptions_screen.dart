@@ -95,219 +95,11 @@ class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
   }
 
   Future<void> _addPrescription() async {
-    final medication = TextEditingController();
-    final dosage = TextEditingController();
-    final route = TextEditingController();
-    final frequency = TextEditingController();
-    final durationDays = TextEditingController();
-    final instructions = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-    var startDate = DateTime.now();
-    DateTime? endDate;
-    TimeOfDay? reminderTime;
-
     final payload = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text('Prescription for ${widget.patientName}'),
-          content: SizedBox(
-            width: 440,
-            child: SingleChildScrollView(
-              child: Form(
-                key: formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextFormField(
-                      controller: medication,
-                      maxLength: 160,
-                      decoration: const InputDecoration(
-                        labelText: 'Medication name',
-                      ),
-                      validator: _requiredFormValue,
-                    ),
-                    TextFormField(
-                      controller: dosage,
-                      maxLength: 120,
-                      decoration: const InputDecoration(
-                        labelText: 'Dose / strength',
-                      ),
-                      validator: _requiredFormValue,
-                    ),
-                    TextFormField(
-                      controller: route,
-                      maxLength: 80,
-                      decoration: const InputDecoration(labelText: 'Route'),
-                      validator: _requiredFormValue,
-                    ),
-                    TextFormField(
-                      controller: frequency,
-                      maxLength: 120,
-                      decoration: const InputDecoration(labelText: 'Frequency'),
-                      validator: _requiredFormValue,
-                    ),
-                    TextFormField(
-                      controller: durationDays,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Duration (days, optional)',
-                        hintText: 'e.g. 3',
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Wrap(
-                        spacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          TextButton.icon(
-                            onPressed: () async {
-                              final picked = await showTimePicker(
-                                context: dialogContext,
-                                initialTime:
-                                    reminderTime ??
-                                    const TimeOfDay(hour: 21, minute: 0),
-                              );
-                              if (picked != null) {
-                                setDialogState(() => reminderTime = picked);
-                              }
-                            },
-                            icon: const Icon(Icons.alarm_outlined),
-                            label: Text(
-                              reminderTime == null
-                                  ? 'Set daily reminder time'
-                                  : 'Daily reminder at ${reminderTime!.format(context)}',
-                            ),
-                          ),
-                          if (reminderTime != null)
-                            TextButton(
-                              onPressed: () =>
-                                  setDialogState(() => reminderTime = null),
-                              child: const Text('Clear'),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        onPressed: () async {
-                          final picked = await showDatePicker(
-                            context: dialogContext,
-                            initialDate: startDate,
-                            firstDate: DateTime(1900),
-                            lastDate: DateTime(2100),
-                          );
-                          if (picked != null) {
-                            setDialogState(() {
-                              startDate = picked;
-                              if (endDate != null &&
-                                  endDate!.isBefore(startDate)) {
-                                endDate = null;
-                              }
-                            });
-                          }
-                        },
-                        icon: const Icon(Icons.calendar_today_outlined),
-                        label: Text(
-                          'Starts ${formatDateLabel(startDate.toIso8601String())}',
-                        ),
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Wrap(
-                        spacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          TextButton.icon(
-                            onPressed: () async {
-                              final picked = await showDatePicker(
-                                context: dialogContext,
-                                initialDate: endDate ?? startDate,
-                                firstDate: startDate,
-                                lastDate: DateTime(2100),
-                              );
-                              if (picked != null) {
-                                setDialogState(() => endDate = picked);
-                              }
-                            },
-                            icon: const Icon(Icons.event_outlined),
-                            label: Text(
-                              endDate == null
-                                  ? 'Set end date'
-                                  : 'Ends ${formatDateLabel(endDate!.toIso8601String())}',
-                            ),
-                          ),
-                          if (endDate != null)
-                            TextButton(
-                              onPressed: () =>
-                                  setDialogState(() => endDate = null),
-                              child: const Text('Clear'),
-                            ),
-                        ],
-                      ),
-                    ),
-                    TextFormField(
-                      controller: instructions,
-                      minLines: 2,
-                      maxLines: 4,
-                      maxLength: 2000,
-                      decoration: const InputDecoration(
-                        labelText: 'Instructions (optional)',
-                        alignLabelWithHint: true,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (!formKey.currentState!.validate()) return;
-                String dateValue(DateTime date) =>
-                    '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-                final parsedDays = int.tryParse(durationDays.text.trim());
-                final reminderStr = reminderTime == null
-                    ? null
-                    : '${reminderTime!.hour.toString().padLeft(2, '0')}:${reminderTime!.minute.toString().padLeft(2, '0')}';
-                Navigator.of(dialogContext).pop({
-                  'medication_name': medication.text.trim(),
-                  'dosage': dosage.text.trim(),
-                  'route': route.text.trim(),
-                  'frequency': frequency.text.trim(),
-                  'start_date': dateValue(startDate),
-                  'end_date': endDate == null ? null : dateValue(endDate!),
-                  if (parsedDays != null && parsedDays > 0)
-                    'duration_days': parsedDays,
-                  'reminder_time': ?reminderStr,
-                  if (reminderStr != null) 'reminder_timezone': 'Asia/Kolkata',
-                  'instructions': instructions.text.trim().isEmpty
-                      ? null
-                      : instructions.text.trim(),
-                });
-              },
-              child: const Text('Save prescription'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) =>
+          _CreatePrescriptionDialog(patientName: widget.patientName),
     );
-    medication.dispose();
-    dosage.dispose();
-    route.dispose();
-    frequency.dispose();
-    durationDays.dispose();
-    instructions.dispose();
     if (payload == null || !mounted) return;
 
     setState(() => _saving = true);
@@ -409,3 +201,231 @@ class _DoctorPrescriptionsScreenState extends State<DoctorPrescriptionsScreen> {
 
 String? _requiredFormValue(String? value) =>
     value == null || value.trim().isEmpty ? 'Enter a value.' : null;
+
+class _CreatePrescriptionDialog extends StatefulWidget {
+  const _CreatePrescriptionDialog({required this.patientName});
+
+  final String patientName;
+
+  @override
+  State<_CreatePrescriptionDialog> createState() =>
+      _CreatePrescriptionDialogState();
+}
+
+class _CreatePrescriptionDialogState extends State<_CreatePrescriptionDialog> {
+  final _medication = TextEditingController();
+  final _dosage = TextEditingController();
+  final _route = TextEditingController();
+  final _frequency = TextEditingController();
+  final _durationDays = TextEditingController();
+  final _instructions = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  DateTime _startDate = DateTime.now();
+  DateTime? _endDate;
+  TimeOfDay? _reminderTime;
+
+  @override
+  void dispose() {
+    _medication.dispose();
+    _dosage.dispose();
+    _route.dispose();
+    _frequency.dispose();
+    _durationDays.dispose();
+    _instructions.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Prescription for ${widget.patientName}'),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: _medication,
+                  maxLength: 160,
+                  decoration: const InputDecoration(
+                    labelText: 'Medication name',
+                  ),
+                  validator: _requiredFormValue,
+                ),
+                TextFormField(
+                  controller: _dosage,
+                  maxLength: 120,
+                  decoration: const InputDecoration(
+                    labelText: 'Dose / strength',
+                  ),
+                  validator: _requiredFormValue,
+                ),
+                TextFormField(
+                  controller: _route,
+                  maxLength: 80,
+                  decoration: const InputDecoration(labelText: 'Route'),
+                  validator: _requiredFormValue,
+                ),
+                TextFormField(
+                  controller: _frequency,
+                  maxLength: 120,
+                  decoration: const InputDecoration(labelText: 'Frequency'),
+                  validator: _requiredFormValue,
+                ),
+                TextFormField(
+                  controller: _durationDays,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Duration (days, optional)',
+                    hintText: 'e.g. 3',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () async {
+                          final picked = await showTimePicker(
+                            context: context,
+                            initialTime:
+                                _reminderTime ??
+                                const TimeOfDay(hour: 21, minute: 0),
+                          );
+                          if (picked != null && mounted) {
+                            setState(() => _reminderTime = picked);
+                          }
+                        },
+                        icon: const Icon(Icons.alarm_outlined),
+                        label: Text(
+                          _reminderTime == null
+                              ? 'Set daily reminder time'
+                              : 'Daily reminder at ${_reminderTime!.format(context)}',
+                        ),
+                      ),
+                      if (_reminderTime != null)
+                        TextButton(
+                          onPressed: () =>
+                              setState(() => _reminderTime = null),
+                          child: const Text('Clear'),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _startDate,
+                        firstDate: DateTime(1900),
+                        lastDate: DateTime(2100),
+                      );
+                      if (picked != null && mounted) {
+                        setState(() {
+                          _startDate = picked;
+                          if (_endDate != null &&
+                              _endDate!.isBefore(_startDate)) {
+                            _endDate = null;
+                          }
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.calendar_today_outlined),
+                    label: Text(
+                      'Starts ${formatDateLabel(_startDate.toIso8601String())}',
+                    ),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: _endDate ?? _startDate,
+                            firstDate: _startDate,
+                            lastDate: DateTime(2100),
+                          );
+                          if (picked != null && mounted) {
+                            setState(() => _endDate = picked);
+                          }
+                        },
+                        icon: const Icon(Icons.event_outlined),
+                        label: Text(
+                          _endDate == null
+                              ? 'Set end date'
+                              : 'Ends ${formatDateLabel(_endDate!.toIso8601String())}',
+                        ),
+                      ),
+                      if (_endDate != null)
+                        TextButton(
+                          onPressed: () => setState(() => _endDate = null),
+                          child: const Text('Clear'),
+                        ),
+                    ],
+                  ),
+                ),
+                TextFormField(
+                  controller: _instructions,
+                  minLines: 2,
+                  maxLines: 4,
+                  maxLength: 2000,
+                  decoration: const InputDecoration(
+                    labelText: 'Instructions (optional)',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) return;
+            String dateValue(DateTime date) =>
+                '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+            final parsedDays = int.tryParse(_durationDays.text.trim());
+            final reminderStr = _reminderTime == null
+                ? null
+                : '${_reminderTime!.hour.toString().padLeft(2, '0')}:${_reminderTime!.minute.toString().padLeft(2, '0')}';
+            Navigator.of(context).pop({
+              'medication_name': _medication.text.trim(),
+              'dosage': _dosage.text.trim(),
+              'route': _route.text.trim(),
+              'frequency': _frequency.text.trim(),
+              'start_date': dateValue(_startDate),
+              'end_date': _endDate == null ? null : dateValue(_endDate!),
+              if (parsedDays != null && parsedDays > 0)
+                'duration_days': parsedDays,
+              'reminder_time': ?reminderStr,
+              if (reminderStr != null) 'reminder_timezone': 'Asia/Kolkata',
+              'instructions': _instructions.text.trim().isEmpty
+                  ? null
+                  : _instructions.text.trim(),
+            });
+          },
+          child: const Text('Save prescription'),
+        ),
+      ],
+    );
+  }
+}

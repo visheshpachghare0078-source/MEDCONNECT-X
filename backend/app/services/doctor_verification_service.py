@@ -322,6 +322,7 @@ class DoctorVerificationService:
         *,
         query: str | None,
         specialty: str | None,
+        region: str | None = None,
         limit: int,
         after_doctor_id: str | None = None,
         available_weekday: int | None = None,
@@ -353,6 +354,10 @@ class DoctorVerificationService:
             if specialty:
                 statement = statement.filter(
                     DoctorVerification.specialty.ilike(f"%{specialty.strip()}%")
+                )
+            if region and region.strip():
+                statement = statement.filter(
+                    DoctorVerification.issuing_region.ilike(f"%{region.strip()}%")
                 )
             if available_weekday is not None or available_at is not None:
                 statement = statement.join(

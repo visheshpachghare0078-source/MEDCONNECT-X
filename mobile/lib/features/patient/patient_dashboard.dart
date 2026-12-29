@@ -53,6 +53,7 @@ class PatientDashboard extends StatefulWidget {
 class _PatientDashboardState extends State<PatientDashboard>
     with SingleTickerProviderStateMixin {
   final _search = TextEditingController();
+  final _regionFilter = TextEditingController();
   late final TabController _tabController;
   CancelToken? _doctorSearchCancelToken;
   int _loadRevision = 0;
@@ -117,6 +118,7 @@ class _PatientDashboardState extends State<PatientDashboard>
   void dispose() {
     _doctorSearchCancelToken?.cancel('Patient dashboard disposed.');
     _search.dispose();
+    _regionFilter.dispose();
     _tabController.dispose();
     super.dispose();
   }
@@ -140,6 +142,7 @@ class _PatientDashboardState extends State<PatientDashboard>
       final careRepository = CareRepository(widget.api, widget.token);
       final doctorsFuture = careRepository.listDoctors(
         nameQuery: query,
+        region: _regionFilter.text.trim(),
         availableWeekday: _availableWeekday,
         availableAt: _availableAt,
         limit: 25,
@@ -368,6 +371,7 @@ class _PatientDashboardState extends State<PatientDashboard>
     try {
       final page = await CareRepository(widget.api, widget.token).listDoctors(
         nameQuery: query,
+        region: _regionFilter.text.trim(),
         availableWeekday: _availableWeekday,
         availableAt: _availableAt,
         limit: 25,
@@ -469,6 +473,8 @@ class _PatientDashboardState extends State<PatientDashboard>
     }
 
     final doctorName = (connection['doctor_name'] as String?) ?? 'Doctor';
+    final isImmediate =
+        selectedSlot.difference(DateTime.now()).inMinutes <= 15;
     final confirmedReason = await showDialog<String>(
       context: context,
       builder: (dialogContext) => _ConfirmAppointmentDialog(
@@ -476,6 +482,7 @@ class _PatientDashboardState extends State<PatientDashboard>
         formattedTime: formatAppointmentTime(
           selectedSlot.toUtc().toIso8601String(),
         ),
+        initialPriority: isImmediate ? 'urgent' : 'standard',
       ),
     );
     if (!mounted || confirmedReason == null) return;
@@ -505,58 +512,10 @@ class _PatientDashboardState extends State<PatientDashboard>
   }
 
   Future<void> _leaveAppointmentFeedback(String appointmentId) async {
-    var rating = 5;
-    final comment = TextEditingController();
     final payload = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, refresh) => AlertDialog(
-          title: const Text('Share appointment feedback'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<int>(
-                initialValue: rating,
-                decoration: const InputDecoration(labelText: 'Rating'),
-                items: List.generate(
-                  5,
-                  (i) => DropdownMenuItem(
-                    value: i + 1,
-                    child: Text('${i + 1} ${i == 0 ? 'star' : 'stars'}'),
-                  ),
-                ),
-                onChanged: (value) => refresh(() => rating = value ?? 5),
-              ),
-              TextField(
-                controller: comment,
-                maxLength: 1000,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Comment (optional)',
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, {
-                'appointment_id': appointmentId,
-                'rating': rating,
-                'comment': comment.text.trim().isEmpty
-                    ? null
-                    : comment.text.trim(),
-              }),
-              child: const Text('Submit'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _FeedbackDialog(appointmentId: appointmentId),
     );
-    comment.dispose();
     if (payload == null) return;
     try {
       await widget.api.post(
@@ -680,122 +639,10 @@ class _PatientDashboardState extends State<PatientDashboard>
   }
 
   Future<void> _addMedicalRecord() async {
-    final titleController = TextEditingController();
-    final notesController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-    var category = 'visit_summary';
-    var recordedOn = DateTime.now();
-
     final record = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Add a health record'),
-          content: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: titleController,
-                    maxLength: 160,
-                    decoration: const InputDecoration(labelText: 'Title'),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Enter a title.'
-                        : null,
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: category,
-                    decoration: const InputDecoration(labelText: 'Type'),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'visit_summary',
-                        child: Text('Visit summary'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'lab_result',
-                        child: Text('Lab result'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'prescription',
-                        child: Text('Prescription'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'imaging',
-                        child: Text('Imaging'),
-                      ),
-                      DropdownMenuItem(value: 'other', child: Text('Other')),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        setDialogState(() => category = value);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: dialogContext,
-                          initialDate: recordedOn,
-                          firstDate: DateTime(1900),
-                          lastDate: DateTime.now(),
-                        );
-                        if (picked != null) {
-                          setDialogState(() => recordedOn = picked);
-                        }
-                      },
-                      icon: const Icon(Icons.calendar_today_outlined),
-                      label: Text(
-                        'Date: ${formatDateLabel(recordedOn.toIso8601String())}',
-                      ),
-                    ),
-                  ),
-                  TextFormField(
-                    controller: notesController,
-                    minLines: 2,
-                    maxLines: 4,
-                    maxLength: 4000,
-                    decoration: const InputDecoration(
-                      labelText: 'Notes (optional)',
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (!formKey.currentState!.validate()) return;
-                final date = recordedOn;
-                Navigator.of(dialogContext).pop({
-                  'title': titleController.text.trim(),
-                  'category': category,
-                  'recorded_on':
-                      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
-                  'notes': notesController.text.trim().isEmpty
-                      ? null
-                      : notesController.text.trim(),
-                });
-              },
-              child: const Text('Save record'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => const _AddMedicalRecordDialog(),
     );
-    titleController.dispose();
-    notesController.dispose();
     if (record == null || !mounted) return;
 
     setState(() => _busyId = 'medical-record');
@@ -1003,6 +850,26 @@ class _PatientDashboardState extends State<PatientDashboard>
                 onPressed: _load,
                 icon: const Icon(Icons.arrow_forward_rounded),
               ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _regionFilter,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _load(),
+            decoration: InputDecoration(
+              hintText: 'Filter by region (e.g. Maharashtra, India)',
+              prefixIcon: const Icon(Icons.location_on_outlined),
+              suffixIcon: _regionFilter.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear region',
+                      onPressed: () {
+                        setState(() => _regionFilter.clear());
+                        _load();
+                      },
+                      icon: const Icon(Icons.close_rounded),
+                    ),
             ),
           ),
           const SizedBox(height: 12),
@@ -1852,10 +1719,12 @@ class _ConfirmAppointmentDialog extends StatefulWidget {
   const _ConfirmAppointmentDialog({
     required this.doctorName,
     required this.formattedTime,
+    this.initialPriority = 'standard',
   });
 
   final String doctorName;
   final String formattedTime;
+  final String initialPriority;
 
   @override
   State<_ConfirmAppointmentDialog> createState() =>
@@ -1864,7 +1733,7 @@ class _ConfirmAppointmentDialog extends StatefulWidget {
 
 class _ConfirmAppointmentDialogState extends State<_ConfirmAppointmentDialog> {
   final _reasonController = TextEditingController();
-  String _priorityOption = 'standard';
+  late String _priorityOption = widget.initialPriority;
 
   @override
   void dispose() {
@@ -1965,6 +1834,201 @@ class _ConfirmAppointmentDialogState extends State<_ConfirmAppointmentDialog> {
         FilledButton(
           onPressed: () => Navigator.pop(context, _composeReason()),
           child: const Text('Request appointment'),
+        ),
+      ],
+    );
+  }
+}
+
+class _FeedbackDialog extends StatefulWidget {
+  const _FeedbackDialog({required this.appointmentId});
+
+  final String appointmentId;
+
+  @override
+  State<_FeedbackDialog> createState() => _FeedbackDialogState();
+}
+
+class _FeedbackDialogState extends State<_FeedbackDialog> {
+  final _comment = TextEditingController();
+  int _rating = 5;
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Share appointment feedback'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButtonFormField<int>(
+              initialValue: _rating,
+              decoration: const InputDecoration(labelText: 'Rating'),
+              items: List.generate(
+                5,
+                (i) => DropdownMenuItem(
+                  value: i + 1,
+                  child: Text('${i + 1} ${i == 0 ? 'star' : 'stars'}'),
+                ),
+              ),
+              onChanged: (value) => setState(() => _rating = value ?? 5),
+            ),
+            TextField(
+              controller: _comment,
+              maxLength: 1000,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Comment (optional)',
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, {
+            'appointment_id': widget.appointmentId,
+            'rating': _rating,
+            'comment': _comment.text.trim().isEmpty
+                ? null
+                : _comment.text.trim(),
+          }),
+          child: const Text('Submit'),
+        ),
+      ],
+    );
+  }
+}
+
+class _AddMedicalRecordDialog extends StatefulWidget {
+  const _AddMedicalRecordDialog();
+
+  @override
+  State<_AddMedicalRecordDialog> createState() =>
+      _AddMedicalRecordDialogState();
+}
+
+class _AddMedicalRecordDialogState extends State<_AddMedicalRecordDialog> {
+  final _titleController = TextEditingController();
+  final _notesController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  String _category = 'visit_summary';
+  DateTime _recordedOn = DateTime.now();
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add a health record'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _titleController,
+                maxLength: 160,
+                decoration: const InputDecoration(labelText: 'Title'),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter a title.'
+                    : null,
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: _category,
+                decoration: const InputDecoration(labelText: 'Type'),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'visit_summary',
+                    child: Text('Visit summary'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'lab_result',
+                    child: Text('Lab result'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'prescription',
+                    child: Text('Prescription'),
+                  ),
+                  DropdownMenuItem(value: 'imaging', child: Text('Imaging')),
+                  DropdownMenuItem(value: 'other', child: Text('Other')),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _category = value);
+                },
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _recordedOn,
+                      firstDate: DateTime(1900),
+                      lastDate: DateTime.now(),
+                    );
+                    if (picked != null && mounted) {
+                      setState(() => _recordedOn = picked);
+                    }
+                  },
+                  icon: const Icon(Icons.calendar_today_outlined),
+                  label: Text(
+                    'Date: ${formatDateLabel(_recordedOn.toIso8601String())}',
+                  ),
+                ),
+              ),
+              TextFormField(
+                controller: _notesController,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 4000,
+                decoration: const InputDecoration(
+                  labelText: 'Notes (optional)',
+                  alignLabelWithHint: true,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) return;
+            final date = _recordedOn;
+            Navigator.of(context).pop({
+              'title': _titleController.text.trim(),
+              'category': _category,
+              'recorded_on':
+                  '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+              'notes': _notesController.text.trim().isEmpty
+                  ? null
+                  : _notesController.text.trim(),
+            });
+          },
+          child: const Text('Save record'),
         ),
       ],
     );

@@ -507,6 +507,28 @@ def list_patient_vitals(
         ]
 
 
+@router.delete(
+    "/patients/{patient_id}/vitals/{vital_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["vitals & safety"],
+)
+def delete_patient_vital(
+    patient_id: str,
+    vital_id: str,
+    current_user: User = Depends(require_roles("patient")),
+) -> None:
+    """Allow a patient to remove an erroneous or test vital reading."""
+    if current_user.id != patient_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized.")
+    init_db()
+    with SessionLocal() as session:
+        vital = session.get(PatientVital, vital_id)
+        if vital is None or vital.patient_id != patient_id:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vital reading not found.")
+        session.delete(vital)
+        session.commit()
+
+
 # -------------------------------------------------------------
 # 3. Clinical Summary Generation & Doctor Human-In-The-Loop Approval
 # -------------------------------------------------------------

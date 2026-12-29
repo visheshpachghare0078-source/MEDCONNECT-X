@@ -491,15 +491,11 @@ class _DoctorSlotBookingModalState extends State<DoctorSlotBookingModal> {
                                         const SizedBox(height: 16),
                                         FilledButton.icon(
                                           icon: const Icon(Icons.bolt_rounded, size: 18),
-                                          label: const Text('Request Urgent Appointment Today'),
+                                          label: const Text('Book for Right Now (Urgent)'),
                                           onPressed: () {
-                                            final now = DateTime.now();
-                                            final candidate = now.add(const Duration(minutes: 10));
-                                            final endOfToday = DateTime(now.year, now.month, now.day, 23, 55);
-                                            final slot = candidate.isAfter(endOfToday)
-                                                ? now.add(const Duration(minutes: 2))
-                                                : candidate;
-                                            Navigator.of(context).pop(slot);
+                                            Navigator.of(context).pop(
+                                              DateTime.now().add(const Duration(minutes: 2)),
+                                            );
                                           },
                                         ),
                                       ],
@@ -523,6 +519,21 @@ class _DoctorSlotBookingModalState extends State<DoctorSlotBookingModal> {
                                 controller: scrollController,
                                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                                 children: [
+                                  if (_selectedDate.year == DateTime.now().year &&
+                                      _selectedDate.month == DateTime.now().month &&
+                                      _selectedDate.day == DateTime.now().day)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 12),
+                                      child: FilledButton.icon(
+                                        icon: const Icon(Icons.bolt_rounded, size: 18),
+                                        label: const Text('Book for Right Now (Urgent)'),
+                                        onPressed: () {
+                                          Navigator.of(context).pop(
+                                            DateTime.now().add(const Duration(minutes: 2)),
+                                          );
+                                        },
+                                      ),
+                                    ),
                                   Padding(
                                     padding: const EdgeInsets.only(bottom: 8, left: 4),
                                     child: Text(

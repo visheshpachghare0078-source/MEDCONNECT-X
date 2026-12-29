@@ -146,11 +146,11 @@ def _validate_cursor(
 ) -> None:
     if (timestamp is None) != (item_id is None):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"{direction}_requested_at and {direction}_connection_id must be provided together.",
         )
     if timestamp is not None and timestamp.tzinfo is None:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Cursor timestamps must include a timezone.",
         )

@@ -12,6 +12,7 @@ class CareRepository {
 
   Future<List<DoctorDirectoryEntry>> listDoctors({
     String? nameQuery,
+    String? region,
     int limit = 25,
     String? afterDoctorId,
     int? availableWeekday,
@@ -25,6 +26,10 @@ class CareRepository {
       ..._optionalParameter(
         'query',
         nameQuery?.trim().isNotEmpty == true ? nameQuery!.trim() : null,
+      ),
+      ..._optionalParameter(
+        'region',
+        region?.trim().isNotEmpty == true ? region!.trim() : null,
       ),
       ..._optionalParameter('after_doctor_id', afterDoctorId),
       ..._optionalParameter('available_weekday', availableWeekday),

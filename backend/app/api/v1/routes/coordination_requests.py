@@ -69,7 +69,7 @@ def create_request(
     )
     if payload.suggestion_token and feedback is None:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="The category suggestion expired. Please request a new suggestion.",
         )
     init_db()

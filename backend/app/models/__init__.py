@@ -49,6 +49,7 @@ __all__ = [
     "MedicalRecord",
     "MedicalRecordDocument",
     "XrayStudy",
+    "CtStudy",
     "PasswordResetToken",
     "Prescription",
     "PrivacyRequest",

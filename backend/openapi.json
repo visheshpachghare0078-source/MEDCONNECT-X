@@ -9466,6 +9466,25 @@
             }
           },
           {
+            "description": "Filter verified doctors by region (e.g. Maharashtra, Pune, India).",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter verified doctors by region (e.g. Maharashtra, Pune, India).",
+              "title": "Region"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -10934,6 +10953,60 @@
           }
         },
         "summary": "List Patient Vitals",
+        "tags": [
+          "vitals & safety"
+        ]
+      }
+    },
+    "/api/v1/patients/{patient_id}/vitals/{vital_id}": {
+      "delete": {
+        "description": "Allow a patient to remove an erroneous or test vital reading.",
+        "operationId": "delete_patient_vital_api_v1_patients__patient_id__vitals__vital_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "title": "Patient Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vital_id",
+            "required": true,
+            "schema": {
+              "title": "Vital Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": true,
+            "schema": {
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Patient Vital",
         "tags": [
           "vitals & safety"
         ]

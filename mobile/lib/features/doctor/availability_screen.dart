@@ -174,6 +174,31 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
     if (result != null) setState(() => _blocks.add(result));
   }
 
+  void _set24x7() {
+    setState(() {
+      _blocks
+        ..clear()
+        ..addAll(
+          List.generate(
+            7,
+            (weekday) => {
+              'weekday': weekday,
+              'starts_at': '00:00',
+              'ends_at': '23:59',
+              'timezone': 'Asia/Kolkata',
+            },
+          ),
+        );
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          '24×7 (Any Time) hours added. Tap Save availability to apply.',
+        ),
+      ),
+    );
+  }
+
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
@@ -301,6 +326,12 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
                 onPressed: _addBlock,
                 icon: const Icon(Icons.add),
                 label: const Text('Add weekly hours'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _set24x7,
+                icon: const Icon(Icons.all_inclusive_rounded),
+                label: const Text('Set 24×7 (Any Time)'),
               ),
               const SizedBox(height: 12),
               FilledButton(

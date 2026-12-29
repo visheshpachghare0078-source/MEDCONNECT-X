@@ -102,7 +102,7 @@ def _validate_cursor(
     supplied = (recorded_on is not None, created_at is not None, record_id is not None)
     if any(supplied) and not all(supplied):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=(
                 "before_recorded_on, before_created_at, and before_record_id "
                 "must be provided together."

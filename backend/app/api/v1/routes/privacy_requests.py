@@ -96,12 +96,12 @@ def list_privacy_requests(
     )
     if (after_created_at is None) != (after_request_id is None):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="after_created_at and after_request_id must be provided together.",
         )
     if after_created_at is not None and after_created_at.tzinfo is None:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="after_created_at must include a timezone.",
         )
     return [
