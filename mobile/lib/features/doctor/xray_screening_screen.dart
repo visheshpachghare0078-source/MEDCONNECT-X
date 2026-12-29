@@ -11,14 +11,18 @@ class XrayScreeningScreen extends StatefulWidget {
   const XrayScreeningScreen({
     required this.api,
     required this.token,
-    required this.connections,
-    required this.isRadiologist,
+    this.connections = const [],
+    this.selfPatientId,
+    this.selfPatientName,
+    this.isRadiologist = false,
     super.key,
   });
 
   final MedConnectApi api;
   final String token;
   final List<Map<String, dynamic>> connections;
+  final String? selfPatientId;
+  final String? selfPatientName;
   final bool isRadiologist;
 
   @override
@@ -51,10 +55,15 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
       .where((connection) => connection['status'] == 'accepted')
       .toList(growable: false);
 
+  bool get _isSelfMode => widget.selfPatientId != null && widget.selfPatientId!.isNotEmpty;
+
   @override
   void initState() {
     super.initState();
-    if (_acceptedConnections.isNotEmpty) {
+    if (_isSelfMode) {
+      _patientId = widget.selfPatientId;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadStudies());
+    } else if (_acceptedConnections.isNotEmpty) {
       _patientId = _acceptedConnections.first['patient_id'] as String?;
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadStudies());
     }
@@ -63,6 +72,15 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
   @override
   void didUpdateWidget(covariant XrayScreeningScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_isSelfMode) {
+      if (_patientId != widget.selfPatientId) {
+        _patientId = widget.selfPatientId;
+        _studies = [];
+        _selectedStudy = null;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _loadStudies());
+      }
+      return;
+    }
     final validIds = _acceptedConnections
         .map((connection) => connection['patient_id'] as String)
         .toSet();
@@ -315,51 +333,6 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
     }
   }
 
-  Future<void> _saveReview() async {
-    final study = _selectedStudy;
-    if (study == null) return;
-    final interpretation = _interpretationController.text.trim();
-    if (interpretation.isEmpty) {
-      setState(
-        () => _error = 'Enter your independent radiologist interpretation.',
-      );
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final result = await widget.api.post(
-        'xray-screening/studies/${study['id']}/review',
-        token: widget.token,
-        body: {
-          'verified_findings': _findingsController.text
-              .split(',')
-              .map((finding) => finding.trim())
-              .where((finding) => finding.isNotEmpty)
-              .toList(),
-          'interpretation': interpretation,
-          'comments': _commentsController.text.trim().isEmpty
-              ? null
-              : _commentsController.text.trim(),
-        },
-      );
-      final reviewed = Map<String, dynamic>.from(result as Map);
-      if (!mounted) return;
-      setState(() {
-        _selectedStudy = reviewed;
-        _studies = _studies
-            .map((item) => item['id'] == reviewed['id'] ? reviewed : item)
-            .toList(growable: false);
-      });
-    } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   static const Map<String, String> _plainMeanings = {
     'Atelectasis': 'Part of the lung looks less full of air than usual.',
     'Consolidation': 'An area of the lung looks fuller or thicker than normal air.',
@@ -443,9 +416,8 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
         _warningCard(
           context,
           'Experimental research-only screening. This model is not for '
-          'medical use and does not provide a diagnosis. Review the '
-          'original image; a qualified radiologist must make the final '
-          'interpretation. Do not use this feature for patient-care decisions.',
+          'medical use and does not provide a diagnosis. Consult a qualified '
+          'doctor for final medical advice.',
           icon: Icons.warning_amber_rounded,
         ),
         if (_error != null) ...[
@@ -456,7 +428,7 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
           ),
         ],
         const SizedBox(height: 8),
-        if (connections.isEmpty)
+        if (!_isSelfMode && connections.isEmpty)
           const Card(
             child: Padding(
               padding: EdgeInsets.all(16),
@@ -466,28 +438,30 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
             ),
           )
         else ...[
-          DropdownButtonFormField<String>(
-            initialValue: _patientId,
-            decoration: const InputDecoration(labelText: 'Connected patient'),
-            items: connections
-                .map(
-                  (connection) => DropdownMenuItem(
-                    value: connection['patient_id'] as String,
-                    child: Text(
-                      connection['patient_name'] as String? ?? 'Patient',
-                      overflow: TextOverflow.ellipsis,
+          if (!_isSelfMode) ...[
+            DropdownButtonFormField<String>(
+              initialValue: _patientId,
+              decoration: const InputDecoration(labelText: 'Connected patient'),
+              items: connections
+                  .map(
+                    (connection) => DropdownMenuItem(
+                      value: connection['patient_id'] as String,
+                      child: Text(
+                        connection['patient_name'] as String? ?? 'Patient',
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                )
-                .toList(growable: false),
-            onChanged: _busy
-                ? null
-                : (value) {
-                    setState(() => _patientId = value);
-                    _loadStudies();
-                  },
-          ),
-          const SizedBox(height: 12),
+                  )
+                  .toList(growable: false),
+              onChanged: _busy
+                  ? null
+                  : (value) {
+                      setState(() => _patientId = value);
+                      _loadStudies();
+                    },
+            ),
+            const SizedBox(height: 12),
+          ],
           OutlinedButton.icon(
             onPressed: _busy ? null : _pickImage,
             icon: const Icon(Icons.upload_file),
@@ -558,7 +532,6 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
     final flagged = outputs
         .where((output) => output['flagged'] == true)
         .toList();
-    final reviewed = study['review_status'] == 'Reviewed by Radiologist';
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final flagColor = isDark ? Colors.orange.shade300 : Colors.orange.shade800;
     final normalColor = isDark ? Colors.teal.shade200 : Colors.teal.shade700;
@@ -570,14 +543,14 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              study['status'] as String? ?? 'Awaiting Radiologist Review',
+              study['analysis_status'] as String? ?? 'AI Analysis Completed',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 6),
             Text(
-              'Patient: ${_patientDisplayName(study['patient_id'] as String)}',
+              'Patient: ${_isSelfMode ? (widget.selfPatientName ?? 'You') : _patientDisplayName(study['patient_id'] as String)}',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             Text(
@@ -594,17 +567,6 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
                   avatar: const Icon(Icons.auto_awesome, size: 14),
                   label: Text(
                     study['analysis_status'] as String? ?? 'Analysis status',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ),
-                Chip(
-                  visualDensity: VisualDensity.compact,
-                  avatar: Icon(
-                    reviewed ? Icons.verified_outlined : Icons.schedule,
-                    size: 14,
-                  ),
-                  label: Text(
-                    study['review_status'] as String? ?? 'Review status',
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
@@ -657,7 +619,7 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
               ),
               const SizedBox(height: 4),
               const Text(
-                'Arrow marks peak experimental model attention — not a confirmed diagnosis. Radiologist verification required.',
+                'Arrow marks peak experimental model attention — not a confirmed diagnosis.',
                 style: TextStyle(fontSize: 11),
               ),
               const SizedBox(height: 6),
@@ -724,7 +686,7 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  'AI analysis failed. Do not rely on model output; the original image still requires radiologist review.',
+                  'AI analysis failed. Do not rely on model output; consult a qualified doctor.',
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               )
@@ -733,7 +695,7 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
                 padding: const EdgeInsets.only(top: 8),
                 child: _infoCard(
                   context,
-                  'No findings flagged by this AI model. This does not rule out disease — radiologist review is still required.',
+                  'No findings flagged by this AI model. This does not rule out disease.',
                   normalColor,
                   Icons.check_circle_outline,
                 ),
@@ -751,11 +713,9 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
             const SizedBox(height: 8),
             _infoCard(
               context,
-              reviewed
-                  ? 'Next step: A specialist doctor has already reviewed this X-ray. Check the doctor’s note below.'
-                  : 'Next step: Wait for a qualified radiologist to review the original X-ray picture and write the final report. Do not worry based on the computer score alone.',
+              'Next step: Share this scan with a qualified doctor for medical advice. Do not worry based on the computer score alone.',
               normalColor,
-              reviewed ? Icons.verified_outlined : Icons.medical_information_outlined,
+              Icons.medical_information_outlined,
             ),
             const SizedBox(height: 4),
             ExpansionTile(
@@ -789,49 +749,6 @@ class _XrayScreeningScreenState extends State<XrayScreeningScreen> {
                 const SizedBox(height: 8),
               ],
             ),
-            if (reviewed) ...[
-              const Divider(height: 24),
-              Text('Reviewed by Radiologist'),
-              if (study['radiologist_interpretation'] is String)
-                Text(study['radiologist_interpretation'] as String),
-              if (study['radiologist_comments'] is String)
-                Text('Comments: ${study['radiologist_comments']}'),
-              if (study['final_report_id'] is String)
-                Text('Final report reference: ${study['final_report_id']}'),
-            ] else if (widget.isRadiologist && !reviewed) ...[
-              const Divider(height: 24),
-              TextField(
-                controller: _findingsController,
-                decoration: const InputDecoration(
-                  labelText: 'Verified findings (comma-separated)',
-                  helperText: 'Confirm, modify, or remove AI-flagged findings.',
-                ),
-              ),
-              TextField(
-                controller: _interpretationController,
-                minLines: 3,
-                maxLines: 8,
-                decoration: const InputDecoration(
-                  labelText: 'Independent radiologist interpretation',
-                ),
-              ),
-              TextField(
-                controller: _commentsController,
-                minLines: 2,
-                maxLines: 5,
-                decoration: const InputDecoration(
-                  labelText: 'Comments (optional)',
-                ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _busy ? null : _saveReview,
-                child: Text(_busy ? 'Saving…' : 'Save verified report'),
-              ),
-            ] else if (!reviewed) ...[
-              const Divider(height: 24),
-              const Text('Awaiting Radiologist Review'),
-            ],
           ],
         ),
       ),

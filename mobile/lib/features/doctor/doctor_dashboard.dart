@@ -19,9 +19,6 @@ import '../privacy/privacy_request_screen.dart';
 import '../settings/preferences_screen.dart';
 import 'clinical_copilot_modal.dart';
 import '../patient/medical_timeline_modal.dart';
-import 'xray_screening_screen.dart';
-import 'ct_screening_screen.dart';
-import 'radiology_review_section.dart';
 
 class DoctorDashboard extends StatefulWidget {
   const DoctorDashboard({
@@ -46,15 +43,6 @@ class DoctorDashboard extends StatefulWidget {
 }
 
 class _DoctorDashboardState extends State<DoctorDashboard> {
-  static const _xrayApiBaseUrl = String.fromEnvironment('XRAY_API_BASE_URL');
-  static const _ctApiBaseUrl = String.fromEnvironment('CT_API_BASE_URL');
-  late final MedConnectApi _xrayApi = _xrayApiBaseUrl.isNotEmpty
-      ? MedConnectApi(baseUrl: _xrayApiBaseUrl)
-      : widget.api;
-  late final MedConnectApi _ctApi = _ctApiBaseUrl.isNotEmpty
-      ? MedConnectApi(baseUrl: _ctApiBaseUrl)
-      : _xrayApi;
-
   final _specialty = TextEditingController();
   final _license = TextEditingController();
   final _region = TextEditingController();
@@ -579,7 +567,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 8,
+      length: 5,
       initialIndex: widget.initialTab,
       child: Scaffold(
         appBar: DashboardAppBar(
@@ -610,9 +598,6 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             Tab(icon: Icon(Icons.people_outline), text: 'Connected'),
             Tab(icon: Icon(Icons.calendar_month_outlined), text: 'Visits'),
             Tab(icon: Icon(Icons.privacy_tip_outlined), text: 'Privacy'),
-            Tab(icon: Icon(Icons.monitor_heart_outlined), text: 'X-ray'),
-            Tab(icon: Icon(Icons.medical_services_outlined), text: 'CT'),
-            Tab(icon: Icon(Icons.biotech_outlined), text: 'Radiology'),
           ],
         ),
         body: Column(
@@ -628,32 +613,6 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                         _buildConnections(),
                         _buildAppointments(),
                         PrivacyRequestScreen(
-                          api: widget.api,
-                          token: widget.token,
-                        ),
-                        XrayScreeningScreen(
-                          api: _xrayApi,
-                          token: widget.token,
-                          connections: _connections,
-                          isRadiologist:
-                              _verification?['status'] == 'approved' &&
-                              ((_verification?['specialty'] as String?)
-                                      ?.toLowerCase()
-                                      .contains('radiolog') ??
-                                  false),
-                        ),
-                        CtScreeningScreen(
-                          api: _ctApi,
-                          token: widget.token,
-                          connections: _connections,
-                          isRadiologist:
-                              _verification?['status'] == 'approved' &&
-                              ((_verification?['specialty'] as String?)
-                                      ?.toLowerCase()
-                                      .contains('radiolog') ??
-                                  false),
-                        ),
-                        RadiologyReviewSection(
                           api: widget.api,
                           token: widget.token,
                         ),

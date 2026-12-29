@@ -17,6 +17,8 @@ import '../appointments/doctor_slot_booking_modal.dart';
 import '../appointments/upcoming_appointment_banner.dart';
 import '../chat/chat_screen.dart';
 import '../doctor/doctor_profile_modal.dart';
+import '../doctor/xray_screening_screen.dart';
+import '../doctor/ct_screening_screen.dart';
 import '../appointments/reschedule_time_picker.dart';
 import '../privacy/privacy_request_screen.dart';
 import '../settings/preferences_screen.dart';
@@ -52,6 +54,15 @@ class PatientDashboard extends StatefulWidget {
 
 class _PatientDashboardState extends State<PatientDashboard>
     with SingleTickerProviderStateMixin {
+  static const _xrayApiBaseUrl = String.fromEnvironment('XRAY_API_BASE_URL');
+  static const _ctApiBaseUrl = String.fromEnvironment('CT_API_BASE_URL');
+  late final MedConnectApi _xrayApi = _xrayApiBaseUrl.isNotEmpty
+      ? MedConnectApi(baseUrl: _xrayApiBaseUrl)
+      : widget.api;
+  late final MedConnectApi _ctApi = _ctApiBaseUrl.isNotEmpty
+      ? MedConnectApi(baseUrl: _ctApiBaseUrl)
+      : _xrayApi;
+
   final _search = TextEditingController();
   final _regionFilter = TextEditingController();
   late final TabController _tabController;
@@ -107,7 +118,7 @@ class _PatientDashboardState extends State<PatientDashboard>
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 6,
+      length: 8,
       vsync: this,
       initialIndex: widget.initialTab,
     );
@@ -734,6 +745,8 @@ class _PatientDashboardState extends State<PatientDashboard>
             Tab(icon: Icon(Icons.link_rounded), text: 'Connected'),
             Tab(icon: Icon(Icons.calendar_month_outlined), text: 'Visits'),
             Tab(icon: Icon(Icons.folder_open_outlined), text: 'Records'),
+            Tab(icon: Icon(Icons.monitor_heart_outlined), text: 'X-ray'),
+            Tab(icon: Icon(Icons.medical_services_outlined), text: 'CT'),
             Tab(icon: Icon(Icons.privacy_tip_outlined), text: 'Privacy'),
           ],
         ),
@@ -751,6 +764,18 @@ class _PatientDashboardState extends State<PatientDashboard>
                         _buildConnections(),
                         _buildAppointments(),
                         _buildMedicalRecords(),
+                        XrayScreeningScreen(
+                          api: _xrayApi,
+                          token: widget.token,
+                          selfPatientId: widget.user['id']?.toString(),
+                          selfPatientName: widget.user['full_name']?.toString(),
+                        ),
+                        CtScreeningScreen(
+                          api: _ctApi,
+                          token: widget.token,
+                          selfPatientId: widget.user['id']?.toString(),
+                          selfPatientName: widget.user['full_name']?.toString(),
+                        ),
                         PrivacyRequestScreen(
                           api: widget.api,
                           token: widget.token,

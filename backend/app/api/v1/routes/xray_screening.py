@@ -34,10 +34,10 @@ router = APIRouter()
 def upload_xray_study(
     patient_id: str = Form(..., min_length=1, max_length=64),
     file: UploadFile = File(...),
-    doctor: User = Depends(require_roles("doctor")),
+    actor: User = Depends(require_roles("patient", "doctor")),
 ) -> XrayStudyResponse:
     enforce_user_rate_limit(
-        doctor.id,
+        actor.id,
         scope="xray_screening.upload",
         max_requests=settings.xray_screening_upload_user_rate_limit,
         window_seconds=settings.xray_screening_upload_user_rate_window_seconds,
@@ -50,7 +50,7 @@ def upload_xray_study(
                 detail="Image exceeds the configured size limit.",
             )
         return XrayScreeningService.create_study(
-            doctor,
+            actor,
             patient_id=patient_id,
             content_type=file.content_type,
             content=content,

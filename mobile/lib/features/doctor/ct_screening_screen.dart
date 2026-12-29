@@ -8,14 +8,18 @@ class CtScreeningScreen extends StatefulWidget {
   const CtScreeningScreen({
     required this.api,
     required this.token,
-    required this.connections,
-    required this.isRadiologist,
+    this.connections = const [],
+    this.selfPatientId,
+    this.selfPatientName,
+    this.isRadiologist = false,
     super.key,
   });
 
   final MedConnectApi api;
   final String token;
   final List<Map<String, dynamic>> connections;
+  final String? selfPatientId;
+  final String? selfPatientName;
   final bool isRadiologist;
 
   @override
@@ -53,19 +57,35 @@ class _CtScreeningScreenState extends State<CtScreeningScreen> {
       .where((connection) => connection['status'] == 'accepted')
       .toList(growable: false);
 
+  bool get _isSelfMode => widget.selfPatientId != null && widget.selfPatientId!.isNotEmpty;
+
   @override
   void initState() {
     super.initState();
-    final connections = _acceptedConnections;
-    if (connections.isNotEmpty) {
-      _patientId = connections.first['patient_id'] as String?;
+    if (_isSelfMode) {
+      _patientId = widget.selfPatientId;
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadStudies());
+    } else {
+      final connections = _acceptedConnections;
+      if (connections.isNotEmpty) {
+        _patientId = connections.first['patient_id'] as String?;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _loadStudies());
+      }
     }
   }
 
   @override
   void didUpdateWidget(covariant CtScreeningScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_isSelfMode) {
+      if (_patientId != widget.selfPatientId) {
+        _patientId = widget.selfPatientId;
+        _studies = [];
+        _selectedStudy = null;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _loadStudies());
+      }
+      return;
+    }
     final validIds = _acceptedConnections
         .map((c) => c['patient_id'] as String)
         .toSet();
@@ -197,49 +217,6 @@ class _CtScreeningScreenState extends State<CtScreeningScreen> {
     }
   }
 
-  Future<void> _saveReview(Map<String, dynamic> study) async {
-    final interpretation = _interpretationController.text.trim();
-    if (interpretation.isEmpty) {
-      setState(
-        () => _error = 'Enter your independent radiologist interpretation.',
-      );
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final result = await widget.api.post(
-        'ct-screening/studies/${study['id']}/review',
-        token: widget.token,
-        body: {
-          'verified_findings': _findingsController.text
-              .split(',')
-              .map((f) => f.trim())
-              .where((f) => f.isNotEmpty)
-              .toList(),
-          'interpretation': interpretation,
-          'comments': _commentsController.text.trim().isEmpty
-              ? null
-              : _commentsController.text.trim(),
-        },
-      );
-      if (!mounted) return;
-      final reviewed = Map<String, dynamic>.from(result as Map);
-      setState(() {
-        _selectedStudy = reviewed;
-        _studies = _studies
-            .map((item) => item['id'] == reviewed['id'] ? reviewed : item)
-            .toList(growable: false);
-      });
-    } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   Future<void> _selectStudy(Map<String, dynamic> study) async {
     setState(() {
       _selectedStudy = study;
@@ -305,7 +282,7 @@ class _CtScreeningScreenState extends State<CtScreeningScreen> {
           'Experimental research-only CT screening (MONAI). Not for medical use '
           'and does not provide a diagnosis. 3D AI analysis requires a NIfTI '
           '(.nii/.nii.gz) volume and a licensed MONAI bundle; 2D JPEG/PNG key '
-          'slices are saved for radiologist review only.',
+          'slices are saved for reference only.',
           icon: Icons.warning_amber_rounded,
         ),
         if (_error != null) ...[
@@ -316,7 +293,7 @@ class _CtScreeningScreenState extends State<CtScreeningScreen> {
           ),
         ],
         const SizedBox(height: 8),
-        if (connections.isEmpty)
+        if (!_isSelfMode && connections.isEmpty)
           const Card(
             child: Padding(
               padding: EdgeInsets.all(16),
@@ -326,25 +303,27 @@ class _CtScreeningScreenState extends State<CtScreeningScreen> {
             ),
           )
         else ...[
-          DropdownButtonFormField<String>(
-            initialValue: _patientId,
-            decoration: const InputDecoration(labelText: 'Connected patient'),
-            items: connections
-                .map(
-                  (c) => DropdownMenuItem(
-                    value: c['patient_id'] as String,
-                    child: Text(c['patient_name'] as String? ?? 'Patient'),
-                  ),
-                )
-                .toList(growable: false),
-            onChanged: _busy
-                ? null
-                : (value) {
-                    setState(() => _patientId = value);
-                    _loadStudies();
-                  },
-          ),
-          const SizedBox(height: 10),
+          if (!_isSelfMode) ...[
+            DropdownButtonFormField<String>(
+              initialValue: _patientId,
+              decoration: const InputDecoration(labelText: 'Connected patient'),
+              items: connections
+                  .map(
+                    (c) => DropdownMenuItem(
+                      value: c['patient_id'] as String,
+                      child: Text(c['patient_name'] as String? ?? 'Patient'),
+                    ),
+                  )
+                  .toList(growable: false),
+              onChanged: _busy
+                  ? null
+                  : (value) {
+                      setState(() => _patientId = value);
+                      _loadStudies();
+                    },
+            ),
+            const SizedBox(height: 10),
+          ],
           DropdownButtonFormField<String>(
             initialValue: _bodyRegion,
             decoration: const InputDecoration(labelText: 'CT body region'),
@@ -437,7 +416,6 @@ class _CtScreeningScreenState extends State<CtScreeningScreen> {
       (a, b) => _scoreValue(b['score']).compareTo(_scoreValue(a['score'])),
     );
     final flagged = outputs.where((o) => o['flagged'] == true).toList();
-    final reviewed = study['review_status'] == 'Reviewed by Radiologist';
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final flagColor = isDark ? Colors.orange.shade300 : Colors.orange.shade800;
     final normalColor = isDark ? Colors.teal.shade200 : Colors.teal.shade700;
@@ -449,13 +427,15 @@ class _CtScreeningScreenState extends State<CtScreeningScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              study['status'] as String? ?? 'Awaiting Radiologist Review',
+              study['analysis_status'] as String? ?? 'AI Analysis Completed',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 4),
-            Text('Patient: ${_patientDisplayName(study['patient_id'] as String)}'),
+            Text(
+              'Patient: ${_isSelfMode ? (widget.selfPatientName ?? 'You') : _patientDisplayName(study['patient_id'] as String)}',
+            ),
             Text(
               'Region: ${(study['body_region'] ?? 'chest').toString().toUpperCase()} · '
               '${_formatDateTime(context, study['analyzed_at'] as String?)}',
@@ -541,51 +521,6 @@ class _CtScreeningScreenState extends State<CtScreeningScreen> {
                     ],
                   ),
                 ),
-            ],
-            if (reviewed) ...[
-              const Divider(height: 24),
-              const Text(
-                'Reviewed by Radiologist',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              if (study['radiologist_interpretation'] is String)
-                Text(study['radiologist_interpretation'] as String),
-              if (study['radiologist_comments'] is String)
-                Text('Comments: ${study['radiologist_comments']}'),
-              if (study['final_report_id'] is String)
-                Text('Final report reference: ${study['final_report_id']}'),
-            ] else if (widget.isRadiologist) ...[
-              const Divider(height: 24),
-              TextField(
-                controller: _findingsController,
-                decoration: const InputDecoration(
-                  labelText: 'Verified findings (comma-separated)',
-                ),
-              ),
-              TextField(
-                controller: _interpretationController,
-                minLines: 3,
-                maxLines: 6,
-                decoration: const InputDecoration(
-                  labelText: 'Independent radiologist interpretation',
-                ),
-              ),
-              TextField(
-                controller: _commentsController,
-                minLines: 2,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'Comments (optional)',
-                ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _busy ? null : () => _saveReview(study),
-                child: Text(_busy ? 'Saving…' : 'Save verified CT report'),
-              ),
-            ] else ...[
-              const Divider(height: 24),
-              const Text('Awaiting Radiologist Review'),
             ],
           ],
         ),

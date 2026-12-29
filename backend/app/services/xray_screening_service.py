@@ -91,21 +91,25 @@ class XrayScreeningService:
         quality_warning = cls._validate_image(content)
         init_db()
         with SessionLocal() as session:
-            patient = session.get(User, patient_id)
-            connection = session.scalars(
-                select(CareConnection).where(
-                    CareConnection.patient_id == patient_id,
-                    CareConnection.doctor_id == doctor.id,
-                    CareConnection.status == "accepted",
-                )
-            ).first()
-            if (
-                patient is None
-                or patient.role != "patient"
-                or connection is None
-                or not XrayScreeningService._is_approved_doctor(session, doctor.id)
-            ):
-                raise ResourceNotFoundError("Connected patient not found.")
+            if doctor.role == "patient":
+                if patient_id != doctor.id:
+                    raise ResourceNotFoundError("Patient not found.")
+            else:
+                patient = session.get(User, patient_id)
+                connection = session.scalars(
+                    select(CareConnection).where(
+                        CareConnection.patient_id == patient_id,
+                        CareConnection.doctor_id == doctor.id,
+                        CareConnection.status == "accepted",
+                    )
+                ).first()
+                if (
+                    patient is None
+                    or patient.role != "patient"
+                    or connection is None
+                    or not XrayScreeningService._is_approved_doctor(session, doctor.id)
+                ):
+                    raise ResourceNotFoundError("Connected patient not found.")
 
         MedicalDocumentScanner.scan(content)
         study_id = str(uuid4())

@@ -34,10 +34,10 @@ def upload_ct_study(
     patient_id: str = Form(..., min_length=1, max_length=64),
     body_region: str = Form(default="chest", min_length=1, max_length=64),
     file: UploadFile = File(...),
-    doctor: User = Depends(require_roles("doctor")),
+    actor: User = Depends(require_roles("patient", "doctor")),
 ) -> CtStudyResponse:
     enforce_user_rate_limit(
-        doctor.id,
+        actor.id,
         scope="ct_screening.upload",
         max_requests=settings.ct_screening_upload_user_rate_limit,
         window_seconds=settings.ct_screening_upload_user_rate_window_seconds,
@@ -50,7 +50,7 @@ def upload_ct_study(
                 detail="CT file exceeds the configured size limit.",
             )
         return CtScreeningService.create_study(
-            doctor,
+            actor,
             patient_id=patient_id,
             filename=file.filename or "ct-study",
             content_type=file.content_type,
