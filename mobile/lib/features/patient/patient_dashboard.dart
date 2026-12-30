@@ -25,7 +25,6 @@ import '../settings/preferences_screen.dart';
 import 'care_navigator_screen.dart';
 import 'lab_report_ocr_modal.dart';
 import 'medical_timeline_modal.dart';
-import 'xray_upload_modal.dart';
 import 'request_category_modal.dart';
 import 'smart_intake_modal.dart';
 import 'vitals_tracker_card.dart';
@@ -1623,25 +1622,6 @@ class _PatientDashboardState extends State<PatientDashboard>
                       api: widget.api,
                       token: widget.token,
                       onRecordSaved: _load,
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(width: 8),
-              ActionChip(
-                avatar: const Icon(
-                  Icons.medical_information_outlined,
-                  size: 16,
-                  color: MedConnectTokens.brand,
-                ),
-                label: const Text('Upload Existing X-ray'),
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => XrayUploadModal(
-                        api: widget.api,
-                        token: widget.token,
-                      ),
                     ),
                   );
                 },

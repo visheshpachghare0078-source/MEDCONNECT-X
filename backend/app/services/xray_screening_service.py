@@ -383,10 +383,42 @@ class XrayScreeningService:
                 if image.width * image.height > 40_000_000:
                     raise InvalidXrayImageError("The image dimensions exceed the supported limit.")
                 image.load()
+                aspect = image.width / max(image.height, 1)
+                if aspect < 0.55 or aspect > 1.85:
+                    raise InvalidXrayImageError(
+                        "This image does not appear to be a chest X-ray (unsupported aspect ratio). "
+                        "Please upload a standard chest X-ray radiograph."
+                    )
+
+                thumb_rgb = image.convert("RGB").resize((256, 256), Image.Resampling.BILINEAR)
+                rgb_arr = np.asarray(thumb_rgb, dtype=np.float32)
+                spread = rgb_arr.max(axis=2) - rgb_arr.min(axis=2)
+                mean_spread = float(spread.mean())
+                high_sat_ratio = float((spread > 35.0).mean())
+                if mean_spread > 18.0 or high_sat_ratio > 0.12:
+                    raise InvalidXrayImageError(
+                        "This image does not appear to be a chest X-ray (color image detected). "
+                        "Please upload a grayscale chest X-ray radiograph, not a photo, logo, or screenshot."
+                    )
+
                 grayscale = image.convert("L")
                 low, high = grayscale.getextrema()
                 if low == high:
                     raise InvalidXrayImageError("The image appears blank and cannot be analyzed.")
+
+                gray_arr = np.asarray(
+                    grayscale.resize((256, 256), Image.Resampling.BILINEAR),
+                    dtype=np.uint8,
+                )
+                white_bg_ratio = float((gray_arr > 242).mean())
+                flat_extremes_ratio = float(((gray_arr < 10) | (gray_arr > 245)).mean())
+                unique_levels = int(np.unique(gray_arr).size)
+                if white_bg_ratio > 0.45 or flat_extremes_ratio > 0.72 or unique_levels < 45:
+                    raise InvalidXrayImageError(
+                        "This image does not appear to be a chest X-ray (looks like a document, logo, or graphic). "
+                        "Please upload a real chest X-ray radiograph."
+                    )
+
                 edge_variance = ImageStat.Stat(
                     grayscale.filter(ImageFilter.FIND_EDGES)
                 ).var[0]
