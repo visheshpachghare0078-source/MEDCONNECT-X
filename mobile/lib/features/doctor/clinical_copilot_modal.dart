@@ -38,11 +38,43 @@ class _ClinicalCopilotModalState extends State<ClinicalCopilotModal> {
   bool _runningAgent = false;
   bool _summarizingAudio = false;
   bool _transcribingAudio = false;
+  bool _loadingSummaries = false;
+  List<Map<String, dynamic>> _allSummaries = [];
   Map<String, dynamic>? _agentResult;
   Map<String, dynamic>? _audioSoapResult;
+  Map<String, dynamic>? _generatedSummary;
   String? _summaryId;
   String? _statusMessage;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadSummaries());
+  }
+
+  Future<void> _loadSummaries() async {
+    if (!mounted) return;
+    setState(() => _loadingSummaries = true);
+    try {
+      final res = await widget.api.get(
+        'patients/${widget.patientId}/clinical-summaries',
+        token: widget.token,
+      );
+      if (mounted && res is List) {
+        setState(() {
+          _allSummaries = res
+              .whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item))
+              .toList(growable: false);
+        });
+      }
+    } catch (_) {
+      // Keep modal usable even if backend hasn't deployed the list route yet.
+    } finally {
+      if (mounted) setState(() => _loadingSummaries = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -86,11 +118,23 @@ class _ClinicalCopilotModalState extends State<ClinicalCopilotModal> {
       ) as Map;
 
       if (mounted) {
+        final summaryData = Map<String, dynamic>.from(res);
         setState(() {
-          _summaryId = res['id'] as String?;
+          _summaryId = summaryData['id'] as String?;
+          _generatedSummary = summaryData;
+          final returnedAssessment =
+              summaryData['assessment']?.toString().trim() ?? '';
+          final returnedPlan = summaryData['plan']?.toString().trim() ?? '';
+          if (_assessment.text.trim().isEmpty && returnedAssessment.isNotEmpty) {
+            _assessment.text = returnedAssessment;
+          }
+          if (_plan.text.trim().isEmpty && returnedPlan.isNotEmpty) {
+            _plan.text = returnedPlan;
+          }
           _drafting = false;
           _statusMessage = 'Draft summary generated. Doctor review required.';
         });
+        await _loadSummaries();
       }
     } catch (_) {
       if (mounted) {
@@ -581,6 +625,85 @@ class _ClinicalCopilotModalState extends State<ClinicalCopilotModal> {
                   border: OutlineInputBorder(),
                 ),
               ),
+              if (_generatedSummary != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: MedConnectTokens.brand.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: MedConnectTokens.brand.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _generatedSummary!['is_doctor_approved'] == true
+                            ? 'Generated Clinical Summary · Approved'
+                            : 'Generated Clinical Summary (Draft · Awaiting Approval)',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      if ((_generatedSummary!['chief_complaint']?.toString() ?? '')
+                          .isNotEmpty)
+                        Text(
+                          'Chief Complaint: ${_generatedSummary!['chief_complaint']}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      if (_generatedSummary!['symptoms'] is List &&
+                          (_generatedSummary!['symptoms'] as List).isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          'Symptoms: ${(_generatedSummary!['symptoms'] as List).join(', ')}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                      if ((_generatedSummary!['medical_history_summary']?.toString() ?? '')
+                          .trim()
+                          .isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Summary: ${_generatedSummary!['medical_history_summary']}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                      if ((_generatedSummary!['assessment']?.toString() ?? '')
+                          .trim()
+                          .isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Assessment: ${_generatedSummary!['assessment']}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                      if ((_generatedSummary!['plan']?.toString() ?? '')
+                          .trim()
+                          .isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Plan: ${_generatedSummary!['plan']}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                      if ((_generatedSummary!['missing_information']?.toString() ?? '')
+                          .trim()
+                          .isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Follow-up / Missing Info: ${_generatedSummary!['missing_information']}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
               if (_summaryId != null) ...[
                 const SizedBox(height: 12),
                 TextField(
@@ -757,6 +880,99 @@ class _ClinicalCopilotModalState extends State<ClinicalCopilotModal> {
                     ),
                 ],
               ),
+              const SizedBox(height: 16),
+              const Divider(),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'All Generated Summaries',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    tooltip: 'Refresh summaries',
+                    onPressed: _loadingSummaries ? null : _loadSummaries,
+                  ),
+                ],
+              ),
+              if (_loadingSummaries)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                )
+              else if (_allSummaries.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    'No summaries generated yet for this patient.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                )
+              else
+                ..._allSummaries.map((item) {
+                  final approved = item['is_doctor_approved'] == true;
+                  final symptoms = item['symptoms'] is List
+                      ? (item['symptoms'] as List).join(', ')
+                      : '';
+                  return Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: (approved ? Colors.teal : Colors.amber)
+                          .withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: (approved ? Colors.teal : Colors.amber)
+                            .withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                item['chief_complaint']?.toString() ??
+                                    'Consultation summary',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              approved ? 'Approved' : 'Draft',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: approved ? Colors.teal : Colors.amber.shade800,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (symptoms.isNotEmpty)
+                          Text('Symptoms: $symptoms', style: const TextStyle(fontSize: 11.5)),
+                        if ((item['medical_history_summary']?.toString() ?? '').trim().isNotEmpty)
+                          Text('Summary: ${item['medical_history_summary']}', style: const TextStyle(fontSize: 11.5)),
+                        if ((item['assessment']?.toString() ?? '').trim().isNotEmpty)
+                          Text('Assessment: ${item['assessment']}', style: const TextStyle(fontSize: 11.5)),
+                        if ((item['plan']?.toString() ?? '').trim().isNotEmpty)
+                          Text('Plan: ${item['plan']}', style: const TextStyle(fontSize: 11.5)),
+                        if ((item['missing_information']?.toString() ?? '').trim().isNotEmpty)
+                          Text('Follow-up: ${item['missing_information']}', style: const TextStyle(fontSize: 11.5)),
+                        if ((item['doctor_notes']?.toString() ?? '').trim().isNotEmpty)
+                          Text('Doctor Notes: ${item['doctor_notes']}', style: const TextStyle(fontSize: 11.5)),
+                      ],
+                    ),
+                  );
+                }),
             ],
           ),
         ),

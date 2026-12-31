@@ -85,6 +85,7 @@ class _PatientDashboardState extends State<PatientDashboard>
   bool _hasMoreMedicalRecords = false;
   bool _loadingMoreMedicalRecords = false;
   List<Map<String, dynamic>> _prescriptions = [];
+  List<Map<String, dynamic>> _approvedSummaries = [];
   bool _hasMorePrescriptions = false;
   bool _loadingMorePrescriptions = false;
   bool _loading = true;
@@ -143,6 +144,7 @@ class _PatientDashboardState extends State<PatientDashboard>
     _doctorSearchCancelToken?.cancel('Superseded by a newer dashboard load.');
     final doctorSearchCancelToken = CancelToken();
     _doctorSearchCancelToken = doctorSearchCancelToken;
+    _loadApprovedSummaries();
     setState(() {
       _loading = true;
       _error = null;
@@ -226,6 +228,27 @@ class _PatientDashboardState extends State<PatientDashboard>
       if (mounted && revision == _loadRevision) {
         setState(() => _loading = false);
       }
+    }
+  }
+
+  Future<void> _loadApprovedSummaries() async {
+    final patientId = widget.user['id']?.toString();
+    if (patientId == null || patientId.isEmpty) return;
+    try {
+      final res = await widget.api.get(
+        'patients/$patientId/clinical-summaries',
+        token: widget.token,
+      );
+      if (!mounted || res is! List) return;
+      setState(() {
+        _approvedSummaries = res
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .where((item) => item['is_doctor_approved'] == true)
+            .toList(growable: false);
+      });
+    } catch (_) {
+      // Optional section; keep Records usable if backend route isn't deployed yet.
     }
   }
 
@@ -1549,6 +1572,75 @@ class _PatientDashboardState extends State<PatientDashboard>
           token: widget.token,
           patientId: widget.user['id'] as String,
         ),
+        if (_approvedSummaries.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const SectionHeading(
+            title: 'Doctor-approved summaries',
+            subtitle: 'Visit summaries reviewed and signed by your doctor',
+          ),
+          const SizedBox(height: 8),
+          ..._approvedSummaries.map((item) {
+            final symptoms = item['symptoms'] is List
+                ? (item['symptoms'] as List).join(', ')
+                : '';
+            return Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item['chief_complaint']?.toString() ??
+                                'Consultation summary',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.verified_outlined,
+                          size: 16,
+                          color: MedConnectTokens.brand,
+                        ),
+                      ],
+                    ),
+                    if (symptoms.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text('Symptoms: $symptoms'),
+                    ],
+                    if ((item['medical_history_summary']?.toString() ?? '')
+                        .trim()
+                        .isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text('Summary: ${item['medical_history_summary']}'),
+                    ],
+                    if ((item['assessment']?.toString() ?? '')
+                        .trim()
+                        .isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text('Assessment: ${item['assessment']}'),
+                    ],
+                    if ((item['plan']?.toString() ?? '').trim().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text('Plan: ${item['plan']}'),
+                    ],
+                    if ((item['doctor_notes']?.toString() ?? '')
+                        .trim()
+                        .isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text('Doctor Notes: ${item['doctor_notes']}'),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          }),
+        ],
         Text(
           'Doctors can view these records while they are connected to your care.',
           style: TextStyle(

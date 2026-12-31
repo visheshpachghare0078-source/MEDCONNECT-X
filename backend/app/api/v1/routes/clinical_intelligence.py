@@ -638,6 +638,54 @@ async def create_clinical_summary(
         )
 
 
+@router.get(
+    "/patients/{patient_id}/clinical-summaries",
+    response_model=list[ClinicalSummaryResponse],
+    tags=["clinical ai"],
+)
+def list_clinical_summaries(
+    patient_id: str,
+    limit: int = Query(default=50, ge=1, le=100),
+    current_user: User = Depends(require_roles("patient", "doctor")),
+) -> list[ClinicalSummaryResponse]:
+    """List clinical summaries for a patient.
+
+    Doctors see all summaries (drafts and approved) for connected patients.
+    Patients see only doctor-approved summaries.
+    """
+    init_db()
+    with SessionLocal() as session:
+        _require_patient_access(session, patient_id, current_user)
+        stmt = (
+            select(ClinicalSummary)
+            .where(ClinicalSummary.patient_id == patient_id)
+            .order_by(ClinicalSummary.created_at.desc())
+            .limit(limit)
+        )
+        if current_user.role == "patient":
+            stmt = stmt.where(ClinicalSummary.is_doctor_approved.is_(True))
+        rows = session.scalars(stmt).all()
+        return [
+            ClinicalSummaryResponse(
+                id=row.id,
+                patient_id=row.patient_id,
+                doctor_id=row.doctor_id,
+                appointment_id=row.appointment_id,
+                chief_complaint=row.chief_complaint,
+                symptoms=json.loads(row.symptoms_json) if row.symptoms_json else [],
+                medical_history_summary=row.medical_history_summary,
+                assessment=row.assessment,
+                plan=row.plan,
+                missing_information=row.missing_information,
+                is_doctor_approved=row.is_doctor_approved,
+                doctor_notes=row.doctor_notes,
+                approved_at=row.approved_at,
+                created_at=row.created_at,
+            )
+            for row in rows
+        ]
+
+
 @router.patch("/clinical-summaries/{summary_id}/approve", response_model=ClinicalSummaryResponse, tags=["clinical ai"])
 def approve_clinical_summary(
     summary_id: str,
