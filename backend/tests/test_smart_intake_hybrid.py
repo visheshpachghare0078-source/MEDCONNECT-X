@@ -20,9 +20,15 @@ def test_negation_hindi_fever_and_medication_false_positive() -> None:
     assert negated.duration_overall == "two days"
     assert negated.extraction_method == "local_rules"
 
-    hindi = NLPEngine.extract_structured_intake("मुझे कल से तेज बुखार है")
+    hindi = NLPEngine.extract_structured_intake("मुझे कल से तेज बुखार है, खांसी नहीं है")
     assert hindi.detected_language == "hi"
     assert any(s.name == "Fever" and s.severity == "severe" for s in hindi.symptoms)
+    assert "Cough" in hindi.negated_symptoms
+
+    marathi = NLPEngine.extract_structured_intake("मला दोन दिवसांपासून डोकेदुखी आणि मळमळ आहे, ताप नाही")
+    assert marathi.detected_language == "mr"
+    assert {s.name for s in marathi.symptoms} == {"Headache", "Nausea / Vomiting"}
+    assert "Fever" in marathi.negated_symptoms
 
 
 def test_hybrid_llm_handles_unseen_symptoms_and_falls_back_cleanly() -> None:
