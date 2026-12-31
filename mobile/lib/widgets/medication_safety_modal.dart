@@ -84,6 +84,7 @@ class _MedicationSafetyModalState extends State<MedicationSafetyModal> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final interactions =
         (_result?['drug_interactions'] as List?)?.cast<Map<String, dynamic>>() ??
             const [];
@@ -91,6 +92,16 @@ class _MedicationSafetyModalState extends State<MedicationSafetyModal> {
         (_result?['allergy_conflicts'] as List?)?.cast<Map<String, dynamic>>() ??
             const [];
     final isSafe = _result?['is_safe'] as bool?;
+    final isHybrid = _result?['check_method'] == 'hybrid_llm';
+    final disclaimer = _result?['disclaimer'] as String?;
+
+    final safeBg = isDark ? const Color(0xFF0F2F28) : const Color(0xFFE6F7F2);
+    final safeBorder = isDark ? const Color(0xFF2DD4BF) : const Color(0xFF0F766E);
+    final safeFg = isDark ? const Color(0xFF99F6E4) : const Color(0xFF115E59);
+
+    final warnBg = isDark ? const Color(0xFF421919) : const Color(0xFFFEE2E2);
+    final warnBorder = isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626);
+    final warnFg = isDark ? const Color(0xFFFECACA) : const Color(0xFF7F1D1D);
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -125,16 +136,19 @@ class _MedicationSafetyModalState extends State<MedicationSafetyModal> {
                 ],
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Check drug-drug interactions and allergy cross-reactivities before prescribing or taking medications.',
-                style: TextStyle(fontSize: 12.5, color: Colors.black54),
+              Text(
+                'Check drug-drug interactions and allergy cross-reactivities (including brand names) before prescribing or taking medications.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 14),
               TextField(
                 controller: _medicationsController,
                 decoration: const InputDecoration(
                   labelText: 'Medications (comma-separated)',
-                  hintText: 'e.g. Warfarin, Aspirin, Amoxicillin',
+                  hintText: 'e.g. Warfarin, Ecosprin, Amoxicillin',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -174,40 +188,64 @@ class _MedicationSafetyModalState extends State<MedicationSafetyModal> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: (isSafe ?? false)
-                        ? Colors.green.withValues(alpha: 0.1)
-                        : Colors.red.withValues(alpha: 0.1),
+                    color: (isSafe ?? false) ? safeBg : warnBg,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: (isSafe ?? false) ? Colors.green : Colors.red,
+                      color: (isSafe ?? false) ? safeBorder : warnBorder,
                     ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        (isSafe ?? false)
-                            ? 'No known interactions or allergy conflicts detected.'
-                            : 'Safety warning: review flagged conflicts below.',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: (isSafe ?? false)
-                              ? Colors.green.shade800
-                              : Colors.red.shade800,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              (isSafe ?? false)
+                                  ? 'No known interactions or allergy conflicts detected.'
+                                  : 'Safety warning: review flagged conflicts below.',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: (isSafe ?? false) ? safeFg : warnFg,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Chip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(
+                              isHybrid ? 'AI + Rules' : 'Local Rules',
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                          ),
+                        ],
                       ),
                       for (final item in interactions) ...[
                         const SizedBox(height: 8),
                         Text(
-                          '• Drug Interaction (${item['severity'] ?? 'warning'}): ${item['pair'] ?? item['drugs'] ?? ''} — ${item['description'] ?? item['message'] ?? ''}',
-                          style: const TextStyle(fontSize: 12.5),
+                          '• ${item['title'] ?? 'Drug Interaction'} (${item['severity'] ?? 'warning'})'
+                          '${item['involved_drugs'] is List ? ': ${(item['involved_drugs'] as List).join(' + ')}' : ''}\n'
+                          '  ${item['description'] ?? ''}',
+                          style: TextStyle(fontSize: 12.5, color: warnFg),
                         ),
                       ],
                       for (final item in allergyConflicts) ...[
                         const SizedBox(height: 8),
                         Text(
-                          '• Allergy Conflict (${item['severity'] ?? 'urgent'}): ${item['medication'] ?? ''} vs ${item['allergy'] ?? ''} — ${item['description'] ?? item['message'] ?? ''}',
-                          style: const TextStyle(fontSize: 12.5),
+                          '• ${item['title'] ?? 'Allergy Conflict'} (${item['severity'] ?? 'urgent'})'
+                          '${item['medication'] != null ? ': ${item['medication']} vs ${item['allergy'] ?? ''}' : ''}\n'
+                          '  ${item['description'] ?? ''}',
+                          style: TextStyle(fontSize: 12.5, color: warnFg),
+                        ),
+                      ],
+                      if (disclaimer != null && disclaimer.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          disclaimer,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ],

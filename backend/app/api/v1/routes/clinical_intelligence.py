@@ -625,24 +625,16 @@ def approve_clinical_summary(
 # 4. Medication Safety & Drug-Drug / Allergy Interaction Checks
 # -------------------------------------------------------------
 @router.post("/safety/check-medications", tags=["vitals & safety"])
-def check_medication_safety(
+async def check_medication_safety(
     payload: SafetyInteractionCheckRequest,
     current_user: User = Depends(require_roles("patient", "doctor")),
 ) -> dict[str, Any]:
-    """Clinically evaluate drug-drug collisions and allergy cross-reactivities."""
-    interactions = HealthcareSafetyEngine.check_medication_interactions(payload.medications)
-    allergy_conflicts: list[dict[str, Any]] = []
-
-    for med in payload.medications:
-        allergy_conflicts.extend(HealthcareSafetyEngine.check_allergies(med, payload.patient_allergies))
-
-    is_safe = len(interactions) == 0 and len(allergy_conflicts) == 0
-    return {
-        "is_safe": is_safe,
-        "drug_interactions": interactions,
-        "allergy_conflicts": allergy_conflicts,
-        "requires_prescriber_acknowledgement": not is_safe,
-    }
+    """Clinically evaluate drug-drug collisions and allergy cross-reactivities (hybrid LLM + rules)."""
+    return await HealthcareSafetyEngine.check_medications_hybrid(
+        payload.medications,
+        payload.patient_allergies,
+        llm_client=llm_client,
+    )
 
 
 # -------------------------------------------------------------
