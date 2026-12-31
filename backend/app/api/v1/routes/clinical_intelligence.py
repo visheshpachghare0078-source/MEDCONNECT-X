@@ -520,7 +520,7 @@ def delete_patient_vital(
 # 3. Clinical Summary Generation & Doctor Human-In-The-Loop Approval
 # -------------------------------------------------------------
 @router.post("/clinical-summaries", response_model=ClinicalSummaryResponse, status_code=status.HTTP_201_CREATED, tags=["clinical ai"])
-def create_clinical_summary(
+async def create_clinical_summary(
     payload: ClinicalSummaryCreate,
     current_user: User = Depends(require_roles("doctor")),
 ) -> ClinicalSummaryResponse:
@@ -540,6 +540,69 @@ def create_clinical_summary(
                 or appointment.connection_id != active_connection_id
             ):
                 raise HTTPException(status_code=403, detail="Appointment is not authorized for this patient.")
+
+    # Optional LLM synthesis when Gemini/LLM API is configured (always human-in-the-loop).
+    history_summary = payload.medical_history_summary
+    assessment = payload.assessment
+    plan = payload.plan
+    missing_info = payload.missing_information
+    if llm_client.is_configured():
+        enforce_user_rate_limit(
+            current_user.id,
+            scope="ai.clinical_summary",
+            max_requests=settings.llm_user_rate_limit,
+            window_seconds=settings.llm_user_rate_window_seconds,
+        )
+        try:
+            llm_result = await llm_client.generate_structured_json(
+                system_prompt=(
+                    "You are a clinical documentation assistant helping a licensed doctor draft a "
+                    "human-in-the-loop consultation summary. Based ONLY on the supplied inputs, "
+                    "synthesize concise draft sections. Do NOT claim a confirmed diagnosis, do NOT "
+                    "invent patient facts or test results, and do NOT prescribe specific medication "
+                    "dosages. Mark follow-up questions clearly under missing_information. "
+                    "Return JSON with string fields: medical_history_summary, assessment, plan, "
+                    "missing_information."
+                ),
+                user_prompt=json.dumps(
+                    {
+                        "chief_complaint": payload.chief_complaint,
+                        "symptoms": payload.symptoms,
+                        "doctor_draft_history": payload.medical_history_summary,
+                        "doctor_draft_assessment": payload.assessment,
+                        "doctor_draft_plan": payload.plan,
+                    },
+                    ensure_ascii=False,
+                ),
+                schema={
+                    "type": "object",
+                    "properties": {
+                        "medical_history_summary": {"type": "string"},
+                        "assessment": {"type": "string"},
+                        "plan": {"type": "string"},
+                        "missing_information": {"type": "string"},
+                    },
+                    "required": [
+                        "medical_history_summary",
+                        "assessment",
+                        "plan",
+                        "missing_information",
+                    ],
+                },
+            )
+            if isinstance(llm_result, dict):
+                if not history_summary and isinstance(llm_result.get("medical_history_summary"), str):
+                    history_summary = llm_result["medical_history_summary"].strip() or history_summary
+                if not assessment and isinstance(llm_result.get("assessment"), str):
+                    assessment = llm_result["assessment"].strip() or assessment
+                if not plan and isinstance(llm_result.get("plan"), str):
+                    plan = llm_result["plan"].strip() or plan
+                if not missing_info and isinstance(llm_result.get("missing_information"), str):
+                    missing_info = llm_result["missing_information"].strip() or missing_info
+        except Exception as exc:
+            logger.warning("Clinical summary LLM synthesis skipped: %s", type(exc).__name__)
+
+    with SessionLocal() as session:
         summary = ClinicalSummary(
             id=summary_id,
             patient_id=payload.patient_id,
@@ -547,10 +610,10 @@ def create_clinical_summary(
             appointment_id=payload.appointment_id,
             chief_complaint=payload.chief_complaint,
             symptoms_json=json.dumps(payload.symptoms),
-            medical_history_summary=payload.medical_history_summary,
-            assessment=payload.assessment,
-            plan=payload.plan,
-            missing_information=payload.missing_information,
+            medical_history_summary=history_summary,
+            assessment=assessment,
+            plan=plan,
+            missing_information=missing_info,
             is_doctor_approved=False,
             created_at=now,
         )
