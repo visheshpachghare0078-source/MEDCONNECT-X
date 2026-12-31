@@ -204,12 +204,15 @@ class CareNavigatorResponse(BaseModel):
 # 1. Natural Language Smart Intake (NLP Engine)
 # -------------------------------------------------------------
 @router.post("/ai/smart-intake", response_model=StructuredIntakeResult, tags=["clinical ai"])
-def process_smart_intake(
+async def process_smart_intake(
     payload: NaturalLanguageIntakeRequest,
     current_user: User = Depends(require_roles("patient", "doctor")),
 ) -> StructuredIntakeResult:
-    """Parse unstructured multi-lingual patient complaints into validated clinical structures."""
-    return NLPEngine.extract_structured_intake(payload.statement)
+    """Parse unstructured multi-lingual patient complaints using hybrid LLM + local rules."""
+    return await NLPEngine.extract_structured_intake_hybrid(
+        payload.statement,
+        llm_client=llm_client,
+    )
 
 
 @router.post("/ai/request-category", tags=["coordination ai"])
