@@ -64,13 +64,20 @@ class LLMClient:
         if not self.is_configured():
             logger.info("LLM API key not configured; falling back to offline heuristic processor.")
             return {}
-        if len(system_prompt) + len(user_prompt) > self.max_input_chars:
+        effective_system_prompt = system_prompt
+        if schema:
+            effective_system_prompt = (
+                f"{system_prompt}\n\n"
+                "Return ONLY a valid JSON object strictly matching this JSON schema:\n"
+                f"{json.dumps(schema, ensure_ascii=False)}"
+            )
+        if len(effective_system_prompt) + len(user_prompt) > self.max_input_chars:
             raise ValueError("LLM input exceeds the configured character limit.")
 
         from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI
 
         messages = [
-            {"role": "system", "content": system_prompt},
+            {"role": "system", "content": effective_system_prompt},
             {"role": "user", "content": user_prompt},
         ]
         max_attempts = 1 + self.max_retries

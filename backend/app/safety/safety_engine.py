@@ -357,7 +357,7 @@ class HealthcareSafetyEngine:
                     ),
                     schema=schema,
                 )
-                if isinstance(data, dict):
+                if isinstance(data, dict) and data:
                     check_method = "hybrid_llm"
                     existing_pairs = {
                         frozenset(d.lower().strip() for d in item.get("involved_drugs", []))
