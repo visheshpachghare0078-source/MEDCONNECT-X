@@ -21,6 +21,18 @@ connect_args = {"check_same_thread": False} if is_sqlite else {}
 engine_kwargs = {"connect_args": connect_args, "pool_pre_ping": True}
 if is_sqlite:
     engine_kwargs["poolclass"] = StaticPool
+else:
+    # Keep per-process pools small so Render + local Docker + migrations fit
+    # comfortably inside Supabase's Free-tier pooler limit (15 in session mode).
+    engine_kwargs.update(
+        pool_size=2,
+        max_overflow=2,
+        pool_timeout=30,
+        pool_recycle=300,
+    )
+    if database_url.port == 6543:
+        # Supabase Transaction pooler requires server-side prepared statements off.
+        connect_args["prepare_threshold"] = None
 
 engine = create_engine(database_url, **engine_kwargs)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
