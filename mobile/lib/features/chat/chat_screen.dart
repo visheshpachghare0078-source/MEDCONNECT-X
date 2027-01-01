@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
@@ -389,6 +390,130 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  static String? _sniffDocumentMime(List<int> bytes, String? extension) {
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x25 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x44 &&
+        bytes[3] == 0x46) {
+      return 'application/pdf';
+    }
+    if (bytes.length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+      return 'image/jpeg';
+    }
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'image/png';
+    }
+    final ext = extension?.toLowerCase();
+    if (ext == 'pdf') return 'application/pdf';
+    if (ext == 'jpg' || ext == 'jpeg') return 'image/jpeg';
+    if (ext == 'png') return 'image/png';
+    return null;
+  }
+
+  Future<void> _pickAndShareFromDeviceStorage() async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
+      withData: true,
+    );
+    if (picked == null || picked.files.isEmpty) return;
+    final file = picked.files.first;
+    var bytes = file.bytes;
+    if (bytes == null && file.path != null) {
+      try {
+        bytes = await File(file.path!).readAsBytes();
+      } catch (_) {
+        bytes = null;
+      }
+    }
+    if (bytes == null || bytes.isEmpty) {
+      if (mounted) setState(() => _error = 'Choose a readable PDF, JPEG, or PNG file.');
+      return;
+    }
+    final mime = _sniffDocumentMime(bytes, file.extension);
+    if (mime == null) {
+      if (mounted) {
+        setState(() => _error = 'Only PDF, JPEG, and PNG documents are supported.');
+      }
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _sending = true;
+        _error = null;
+      });
+    }
+    try {
+      String? recordId;
+      try {
+        final created = await widget.api.post(
+          'medical-records',
+          token: widget.token,
+          body: {
+            'title': file.name.trim().isEmpty
+                ? 'Shared document'
+                : file.name.trim().substring(
+                    0,
+                    file.name.trim().length > 120 ? 120 : file.name.trim().length,
+                  ),
+            'category': 'other',
+            'notes': 'Shared directly in care chat from phone storage.',
+          },
+        );
+        if (created is Map) recordId = created['id']?.toString();
+      } on ApiException catch (e) {
+        // Doctors cannot call POST /medical-records directly; attach to an existing
+        // record in this connection when available.
+        if (e.statusCode != 403) rethrow;
+        final existing = await widget.api.get(
+          'connections/${widget.connectionId}/medical-records',
+          token: widget.token,
+          query: {'limit': 1},
+        );
+        if (existing is List && existing.isNotEmpty && existing.first is Map) {
+          recordId = (existing.first as Map)['id']?.toString();
+        }
+      }
+      if (recordId == null || recordId.isEmpty) {
+        if (mounted) {
+          setState(
+            () => _error =
+                'Ask the patient to create at least one record first before uploading from phone storage.',
+          );
+        }
+        return;
+      }
+      final uploaded = await widget.api.uploadMedicalDocument(
+        medicalRecordId: recordId,
+        token: widget.token,
+        bytes: bytes,
+        filename: file.name,
+        contentType: mime,
+      );
+      if (uploaded is Map && uploaded['id'] != null) {
+        await widget.api.post(
+          _messagesPath,
+          token: widget.token,
+          body: {'attachment_document_id': uploaded['id'].toString()},
+        );
+        await _loadMessages(silent: true);
+      }
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Unable to upload and share this document.');
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   Future<void> _attachMedicalDocument() async {
     try {
       final result = await widget.api.get(
@@ -399,26 +524,6 @@ class _ChatScreenState extends State<ChatScreen> {
           .map((item) => Map<String, dynamic>.from(item as Map))
           .toList();
       if (!mounted) return;
-      if (documents.isEmpty) {
-        await showDialog<void>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            icon: const Icon(Icons.folder_open_outlined),
-            title: const Text('No files available to share'),
-            content: const Text(
-              'First, open Records and attach a PDF, JPEG, or PNG to a '
-              'medical record. Then return to this chat and tap the paperclip.',
-            ),
-            actions: [
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Got it'),
-              ),
-            ],
-          ),
-        );
-        return;
-      }
       final selected = await showModalBottomSheet<Map<String, dynamic>>(
         context: context,
         showDragHandle: true,
@@ -429,14 +534,36 @@ class _ChatScreenState extends State<ChatScreen> {
               const ListTile(
                 leading: Icon(Icons.attachment_rounded),
                 title: Text(
-                  'Share a medical record document',
+                  'Share a document',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 subtitle: Text(
-                  'Scanned with ClamAV & stored in private storage.',
+                  'Pick from your phone storage or share an existing app record.',
                 ),
               ),
               const Divider(height: 1),
+              ListTile(
+                leading: const CircleAvatar(
+                  child: Icon(Icons.folder_open_rounded, size: 20),
+                ),
+                title: const Text(
+                  'Choose from phone storage',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text('Upload PDF, JPEG, or PNG directly'),
+                trailing: const Icon(Icons.upload_file_rounded, size: 18),
+                onTap: () => Navigator.pop(context, const {'_pick_device': true}),
+              ),
+              if (documents.isNotEmpty) ...[
+                const Divider(height: 1),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 10, 16, 4),
+                  child: Text(
+                    'Existing app records',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
               ...documents.map((document) {
                 final title =
                     document['record_title'] as String? ?? 'Medical document';
@@ -469,6 +596,10 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       );
       if (selected == null) return;
+      if (selected['_pick_device'] == true) {
+        await _pickAndShareFromDeviceStorage();
+        return;
+      }
       await widget.api.post(
         _messagesPath,
         token: widget.token,
