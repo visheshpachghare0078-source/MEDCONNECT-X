@@ -415,10 +415,10 @@ class _ChatScreenState extends State<ChatScreen> {
     return null;
   }
 
-  Future<void> _pickAndShareFromDeviceStorage() async {
+  Future<void> _pickAndShareFromDeviceStorage({bool galleryOnly = false}) async {
     final picked = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
+      type: galleryOnly ? FileType.image : FileType.custom,
+      allowedExtensions: galleryOnly ? null : const ['pdf', 'jpg', 'jpeg', 'png'],
       withData: true,
     );
     if (picked == null || picked.files.isEmpty) return;
@@ -544,6 +544,18 @@ class _ChatScreenState extends State<ChatScreen> {
               const Divider(height: 1),
               ListTile(
                 leading: const CircleAvatar(
+                  child: Icon(Icons.photo_library_outlined, size: 20),
+                ),
+                title: const Text(
+                  'Choose photo from gallery',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text('Select JPEG or PNG from Photos / Gallery'),
+                trailing: const Icon(Icons.image_outlined, size: 18),
+                onTap: () => Navigator.pop(context, const {'_pick_gallery': true}),
+              ),
+              ListTile(
+                leading: const CircleAvatar(
                   child: Icon(Icons.folder_open_rounded, size: 20),
                 ),
                 title: const Text(
@@ -596,6 +608,10 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       );
       if (selected == null) return;
+      if (selected['_pick_gallery'] == true) {
+        await _pickAndShareFromDeviceStorage(galleryOnly: true);
+        return;
+      }
       if (selected['_pick_device'] == true) {
         await _pickAndShareFromDeviceStorage();
         return;
